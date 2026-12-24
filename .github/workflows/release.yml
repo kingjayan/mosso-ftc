@@ -3,9 +3,9 @@ on:
   push:
     tags: ['v*']
 permissions:
-  contents: write
+  contents: read
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,8 +20,20 @@ jobs:
           grep -qx "version = \"$v\"" python/pyproject.toml
           grep -qx "__version__ = \"$v\"" python/src/flywheel_tuner/__init__.py
       - run: ./gradlew build :sim:installDist
-      - run: pip install -e 'python[dev]' && cd python && ruff check . && pytest -q
+      - run: pip install -e 'python[dev]' && playwright install --with-deps chromium && cd python && ruff check . && pytest -q
       - run: pipx run build python
-      - run: gh release create "$GITHUB_REF_NAME" --generate-notes core/build/libs/*.jar ftc/build/libs/*.jar python/dist/*.whl
+      - run: mkdir out && cp core/build/libs/*.jar ftc/build/libs/*.jar python/dist/*.whl out/
+      - uses: actions/upload-artifact@v4
+        with: {name: release, path: out}
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: release, path: out}
+      - run: gh release create "$GITHUB_REF_NAME" --generate-notes out/*
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
