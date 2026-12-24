@@ -125,7 +125,9 @@ function testList(el, speeds, feed) {
   el.innerHTML = Object.entries(PLANS).map(([k, [t, d]]) => `<div class="test"><h3>${t}</h3><p class="dim small">${d}</p><button class="key" data-plan="${k}"><span>Hold to start</span></button></div>`).join('');
   const all = [...el.querySelectorAll('button')];
   for (const b of all) hold(b, () => feed.run(b.dataset.plan, list(speeds.value)));
-  return (ready, tuned) => { for (const b of all) b.disabled = !ready || (!tuned && b.dataset.plan != 'characterize'); };
+  const allow = (ready, tuned) => { for (const b of all) b.disabled = !ready || (!tuned && b.dataset.plan != 'characterize'); };
+  allow(false);
+  return allow;
 }
 
 function segment(el, options, value, change) {

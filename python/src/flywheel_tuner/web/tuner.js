@@ -84,6 +84,8 @@ $('stop').onclick = stop;
 addEventListener('keydown', e => { if (e.key == 'Escape' && moving(feed.s)) stop(); });
 
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
+const driveStats = (e, p, l) => { $('l-stats').innerHTML = stat('Error', e, 'RPM') + stat('Power', p, '%') + stat('Loop time', l, 'ms'); };
+driveStats('-', '-', '-');
 function onLive(f, fresh) {
   showBar(f);
   const s = f.s, on = moving(s), auto = S?.auto && !S.auto.done;
@@ -97,7 +99,7 @@ function onLive(f, fresh) {
     $('spin').firstChild.textContent = !s?.online ? 'Robot is not ready' : auto ? 'Auto Tune is active' : !tuned ? 'Run Auto Tune first' : s.mode == 'spin' ? 'Hold to restart' : 'Hold to spin';
     allow(ready, tuned);
     $('shot-keys').hidden = !(s?.mode == 'run' && !auto);
-    $('l-stats').innerHTML = stat('Error', on ? Math.round(f.last(2) - f.last(1)) : '-', 'RPM') + stat('Power', s?.online && f.last(3) != null ? Math.round(f.last(3) * 100) : '-', '%') + stat('Loop time', s?.online ? num(s.loopMs, 2) : '-', 'ms');
+    driveStats(on ? Math.round(f.last(2) - f.last(1)) : '-', s?.online && f.last(3) != null ? Math.round(f.last(3) * 100) : '-', s?.online ? num(s.loopMs, 2) : '-');
   }
   tune();
 }
