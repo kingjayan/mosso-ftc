@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 from plant import Truth, record, steps
 
@@ -45,8 +48,8 @@ def test_low_rating_makes_a_tag_count_more():
     assert pipeline.feedback_weights(w, [{"rating": 1, "tags": []}]) == w
 
 
-@pytest.mark.parametrize("bad", [{"gains": {"kp": 1}}, {"controler": "hub"}, {"gains": 3},
-                                 {"controller": "hub", "limits": {"maxPower": 0.5}}, {"controller": "hub", "hardware": {"encoder": "x"}}])
+# The Java test uses the same file.
+@pytest.mark.parametrize("bad", json.loads((Path(__file__).parents[2] / "testdata/bad_configs.json").read_text()), ids=json.dumps)
 def test_bad_config_is_rejected(bad):
     with pytest.raises(ValueError):
         config.check(bad)

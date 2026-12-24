@@ -1,0 +1,21 @@
+[
+  {"motor": {"freeRpm": 0}},
+  {"motor": {"ticksPerRev": 0}},
+  {"motor": {"gearRatio": -1}},
+  {"limits": {"maxRpm": 0}},
+  {"limits": {"maxPower": 1.2}},
+  {"limits": {"minPower": 0.1}},
+  {"voltage": {"exponent": 1.8}},
+  {"voltage": {"nominal": 3}},
+  {"gains": {"kP": -1}},
+  {"gains": {"kp": 1}},
+  {"gains": 3},
+  {"controler": "hub"},
+  {"controller": "other"},
+  {"filter": {"windowS": 0}},
+  {"feedforward": {"mode": "lut"}},
+  {"lut": {"rpm": [2, 1], "power": [0, 1]}},
+  {"hardware": {"motors": ["a", "b"], "reversed": [false]}},
+  {"controller": "hub", "limits": {"maxPower": 0.5}},
+  {"controller": "hub", "hardware": {"encoder": "x"}}
+]

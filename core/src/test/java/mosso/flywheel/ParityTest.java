@@ -1,6 +1,7 @@
 package mosso.flywheel;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -10,6 +11,19 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 
 public class ParityTest {
+    @Test
+    public void badConfigsAreRejected() throws Exception {
+        JSONArray bad = new JSONArray(new String(Files.readAllBytes(Paths.get(System.getProperty("testdata"), "bad_configs.json")), "UTF-8"));
+        for (int i = 0; i < bad.length(); i++) {
+            try {
+                FlywheelConfig.fromJson(bad.getJSONObject(i).put("schema", 1).toString());
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            fail(bad.getString(i));
+        }
+    }
+
     @Test
     public void javaAndPythonControllersAgree() throws Exception {
         JSONObject d = new JSONObject(new String(Files.readAllBytes(Paths.get(System.getProperty("testdata"), "parity.json")), "UTF-8"));
