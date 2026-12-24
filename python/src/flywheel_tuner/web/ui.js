@@ -18,6 +18,79 @@ const GAINS = [
   ['hub', 'Hub PIDF', [['hub', 'p', 'P', ''], ['hub', 'i', 'I', ''], ['hub', 'd', 'D', ''], ['hub', 'f', 'F', '']]]
 ];
 
+// Look and feel. Each browser keeps its own choice.
+const media = q => matchMedia(q), root = document.documentElement;
+const look = {theme: 'system', motion: media('(prefers-reduced-motion:reduce)').matches ? 'less' : 'full', touch: true, sound: false};
+try { Object.assign(look, JSON.parse(localStorage.mosso)); } catch {}
+function paint() {
+  root.dataset.theme = look.theme == 'system' ? media('(prefers-color-scheme:light)').matches ? 'light' : 'dark' : look.theme;
+  root.dataset.motion = look.motion;
+  document.querySelector('meta[name=theme-color]').content = css('--bg') || '#000';
+  for (const c of charts) c.u.redraw(false);
+}
+function setLook(k, v) { look[k] = v; try { localStorage.mosso = JSON.stringify(look); } catch {} paint(); }
+let audio, lastTick = 0;
+function tick(pitch = 2400, ms = 3) {
+  if (performance.now() - lastTick < 28) return;
+  lastTick = performance.now();
+  if (look.touch) navigator.vibrate?.(ms);
+  if (!look.sound) return;
+  audio ??= new AudioContext();
+  audio.resume();
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(pitch, t);
+  o.frequency.exponentialRampToValueAtTime(pitch / 4, t + .02);
+  g.gain.setValueAtTime(.09, t);
+  g.gain.exponentialRampToValueAtTime(.0001, t + .03);
+  o.connect(g).connect(audio.destination);
+  o.start(t);
+  o.stop(t + .035);
+}
+
+// The o is a whole note and a wheel. Its angle follows the flywheel.
+const WHEEL = '<path class="wheel" fill-rule="evenodd" d="M-26.2 0a26.2 26.2 0 1 1 52.4 0a26.2 26.2 0 1 1-52.4 0ZM-9.8-13.9A17 9.6 54.8 1 1 9.8 13.9A17 9.6 54.8 1 1-9.8-13.9Z"/>';
+const S_PATH = 'M24.1 1.2Q19.3 1.2 15.1-.2Q10.8-1.7 7.7-4.4Q4.5-7.1 2.9-11L14.9-16.3Q16.3-13.8 18.8-12.3Q21.2-10.8 24.1-10.8Q27-10.8 28.6-11.7Q30.2-12.6 30.2-14.3Q30.2-15.9 28.8-16.8Q27.3-17.7 24.7-18.3L20.3-19.5Q13.2-21.3 9.2-25.5Q5.3-29.6 5.3-35.1Q5.3-42.8 10.4-47Q15.5-51.2 24.8-51.2Q29.8-51.2 33.8-49.8Q37.9-48.4 40.7-45.8Q43.5-43.3 44.7-40L33-34.9Q32.3-36.9 29.9-38.1Q27.5-39.2 24.9-39.2Q22.4-39.2 21.1-38.2Q19.8-37.1 19.8-35.4Q19.8-34.1 21.2-33.2Q22.6-32.4 25.3-31.7L31.2-30.3Q36-29.1 39.1-26.6Q42.1-24 43.6-20.7Q45.1-17.5 45.1-14.1Q45.1-9.5 42.4-6Q39.7-2.6 35-.7Q30.3 1.2 24.1 1.2Z';
+const LOGO = `<svg class="logo" viewBox="5 -52 291 54" role="img" aria-label="Mosso"><path d="M5.4 0V-50H19L19.6-43.6Q21.9-47.3 25.5-49.3Q29-51.2 33.4-51.2Q39.5-51.2 43.6-48.6Q47.7-46.1 49.6-40.7Q51.9-45.8 55.9-48.5Q59.9-51.2 65.1-51.2Q74-51.2 78.5-45.7Q83.1-40.1 83.1-28.6V0H68.7V-25.6Q68.7-30.1 67.7-32.7Q66.7-35.3 65-36.5Q63.2-37.6 60.8-37.7Q56.2-37.8 53.8-34.9Q51.4-32 51.4-26.3V0H37V-25.6Q37-30.1 36-32.7Q35.1-35.3 33.3-36.5Q31.6-37.6 29.1-37.7Q24.6-37.8 22.2-34.9Q19.8-32 19.8-26.3V0Z"/><g transform="translate(116.8 -25)">${WHEEL}</g><path transform="translate(145.9)" d="${S_PATH}"/><path transform="translate(193.1)" d="${S_PATH}"/><g transform="translate(269.4 -25)">${WHEEL}</g></svg>`;
+const roll = {rate: 0, angle: 0, on: false, set(rate) {
+  roll.rate = Math.abs(rate) > .01 && look.motion == 'full' ? rate : 0;
+  if (!roll.rate || roll.on) return;
+  roll.on = true;
+  let last = performance.now();
+  requestAnimationFrame(function step(now) {
+    roll.angle = (roll.angle + roll.rate * .4 * Math.min(50, now - last)) % 360;
+    last = now;
+    for (const w of document.querySelectorAll('.wheel')) w.setAttribute('transform', `rotate(${roll.angle.toFixed(1)})`);
+    if (roll.rate) requestAnimationFrame(step); else roll.on = false;
+  });
+}};
+
+// Moves the raised key below the selected item.
+function glide(el, to, move) {
+  let t = el.querySelector(':scope>.thumb');
+  if (!t) { t = document.createElement('i'); t.className = 'thumb'; el.prepend(t); }
+  t.hidden = !to;
+  if (!to) return;
+  t.classList.toggle('move', !!move && !!t.style.width);
+  Object.assign(t.style, {left: to.offsetLeft + 'px', top: to.offsetTop + 'px', width: to.offsetWidth + 'px', height: to.offsetHeight + 'px'});
+}
+
+function settings(open) {
+  const d = document.createElement('dialog');
+  d.setAttribute('aria-labelledby', 'look-h');
+  const row = (t, p, c) => `<div class="set"><div><h3>${t}</h3>${p ? `<p class="dim small">${p}</p>` : ''}</div>${c}</div>`;
+  const sw = (k, t, p) => `<label class="set"><span><b>${t}</b><br><span class="dim small">${p}</span></span><input type="checkbox" class="switch" data-look="${k}"></label>`;
+  d.innerHTML = `<div class="stack"><h2 id="look-h">Look and feel</h2>${row('Theme', '', '<div data-seg="theme"></div>')}${row('Motion', 'Less keeps fades and removes movement.', '<div data-seg="motion"></div>')}
+    ${navigator.vibrate ? sw('touch', 'Vibration', 'The knob and the hold buttons vibrate on a phone.') : ''}${sw('sound', 'Click sounds', 'The knob and the keys click.')}<div><button class="key main">Done</button></div></div>`;
+  document.body.append(d);
+  segment(d.querySelector('[data-seg=theme]'), [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], look.theme, v => setLook('theme', v));
+  segment(d.querySelector('[data-seg=motion]'), [['full', 'Full'], ['less', 'Less'], ['off', 'Off']], look.motion, v => setLook('motion', v));
+  for (const i of d.querySelectorAll('[data-look]')) { i.checked = look[i.dataset.look]; i.onchange = () => { setLook(i.dataset.look, i.checked); tick(1200); }; }
+  d.querySelector('.key').onclick = () => d.close();
+  open.onclick = () => d.showModal();
+}
+addEventListener('pointerdown', e => { if (look.sound && e.target.closest('.key:enabled,a.key,.chip,.seg button')) tick(1200, 0); });
+
 let toastTimer;
 function toast(text) {
   $('toast').textContent = text;
@@ -34,7 +107,7 @@ function hold(b, run) {
   const down = () => {
     if (b.disabled || timer) return;
     b.classList.add('held');
-    timer = setTimeout(() => { up(); act(run)(); }, 700);
+    timer = setTimeout(() => { up(); tick(700, 18); act(run)(); }, 700);
   };
   const short = () => { if (timer) toast('Hold the button to start the motor'); up(); };
   const key = e => e.key == ' ' || e.key == 'Enter';
@@ -52,10 +125,12 @@ function segment(el, options, value, change) {
   el.className = 'seg';
   el.setAttribute('role', 'group');
   el.innerHTML = options.map(([k, t]) => `<button type="button" data-k="${k}">${esc(t)}</button>`).join('');
-  const set = v => { el.value = v; for (const b of el.children) b.setAttribute('aria-pressed', b.dataset.k == v); };
-  for (const b of el.children) b.onclick = () => { set(b.dataset.k); change?.(b.dataset.k); };
+  const keys = [...el.children], place = move => glide(el, keys.find(b => b.dataset.k == el.value), move);
+  const set = v => { el.value = v; for (const b of keys) b.setAttribute('aria-pressed', b.dataset.k == v); place(true); };
+  for (const b of keys) b.onclick = () => { set(b.dataset.k); change?.(b.dataset.k); };
   el.set = set;
   set(value);
+  new ResizeObserver(() => place(false)).observe(el);
 }
 
 const charts = new Set();
@@ -66,11 +141,11 @@ function chart(el, title, x, series, h = 240) {
   el.append(box);
   const axis = {stroke: () => css('--dim'), font: '13px Figtree', grid: {stroke: () => css('--line'), width: 1}, ticks: {show: false}};
   const u = new uPlot({
-    width: Math.max(240, box.clientWidth), height: h, scales: {x: {time: false}}, cursor: {points: {size: 8}},
+    width: Math.max(240, box.clientWidth), height: h, scales: {x: {time: false}}, legend: {markers: {stroke: (_, i) => i ? `var(${series[i - 1][1] || '--s' + i})` : 'transparent'}}, cursor: {points: {size: 8}},
     axes: [{...axis, label: x, labelFont: '13px Figtree', labelSize: 20, size: 32}, {...axis, size: 60}],
     series: [{label: x, value: (_, v) => num(v)}, ...series.map((s, i) => ({
       label: s[0], stroke: () => css(s[1] || '--s' + (i + 1)), width: 2, dash: s[2] ? [6, 5] : undefined,
-      points: {show: !!s[3], size: 8}, paths: s[3] ? () => null : undefined, value: (_, v) => num(v)
+      points: {show: !!s[3], size: 8, fill: () => css('--panel')}, paths: s[3] ? () => null : undefined, value: (_, v) => num(v)
     }))]
   }, [[], ...series.map(() => [])], box);
   const c = {el, u, fit() { if (box.clientWidth > 50 && box.clientWidth != u.width) u.setSize({width: box.clientWidth, height: h}); }};
@@ -84,29 +159,31 @@ function clear(el) {
 }
 const shown = u => u.root.offsetParent !== null;
 
+const defs = id => `<defs>
+  <linearGradient id="${id}Rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--rim1)"/><stop offset=".5" style="stop-color:var(--rim2)"/><stop offset="1" style="stop-color:var(--rim3)"/></linearGradient>
+  <linearGradient id="${id}Face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--face1)"/><stop offset="1" style="stop-color:var(--face2)"/></linearGradient>
+  <filter id="${id}Drop" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="12" stdDeviation="10" style="flood-color:var(--shade)"/></filter></defs>`;
 function dial(el, change) {
   const C = 180, R = 158, A0 = 135, SWEEP = 270;
   const at = (a, r) => [C + r * Math.cos(a * Math.PI / 180), C + r * Math.sin(a * Math.PI / 180)].map(v => v.toFixed(1)).join(' ');
   const arc = `M${at(A0, R)}A${R} ${R} 0 1 1 ${at(A0 + SWEEP, R)}`;
   const marks = [...Array(41).keys()].map(i => {
     const a = A0 + SWEEP * i / 40, big = i % 10 == 0;
-    return `<path d="M${at(a, 142)}L${at(a, big ? 130 : 136)}" stroke="${big ? '#a1a1a8' : '#4a4a50'}" stroke-width="2" stroke-linecap="round"/>`;
+    return `<path class="m" d="M${at(a, 142)}L${at(a, big ? 129 : 136)}" stroke-width="${big ? 3 : 2}" stroke-linecap="round"/>`;
   }).join('');
   el.classList.add('dial');
-  el.innerHTML = `<svg viewBox="0 0 360 360" aria-hidden="true"><defs>
-    <linearGradient id="dRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b4b51"/><stop offset=".5" stop-color="#1b1b1e"/><stop offset="1" stop-color="#09090a"/></linearGradient>
-    <linearGradient id="dFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#29292d"/><stop offset="1" stop-color="#131315"/></linearGradient>
-    <filter id="dDrop" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#000" flood-opacity=".85"/></filter></defs>
-    <path d="${arc}" fill="none" stroke="#050506" stroke-width="16" stroke-linecap="round"/><path d="${arc}" fill="none" stroke="#29292d" stroke-width="11" stroke-linecap="round"/>
-    <path class="now" d="${arc}" pathLength="100" fill="none" stroke="#338ced" stroke-width="12" stroke-linecap="round"/>
-    ${marks}<g filter="url(#dDrop)"><circle class="rim" cx="180" cy="180" r="120" fill="url(#dRim)"/></g><circle cx="180" cy="180" r="117" fill="url(#dFace)"/>
-    <g class="hand"><circle cx="283" cy="180" r="6" fill="#0b0b0c"/><path d="M278 184a6 6 0 0 0 10 0" fill="none" stroke="#5a5a61" stroke-width="1.5"/><path d="M346 180H328" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g></svg>
+  el.innerHTML = `<svg viewBox="0 0 360 360" aria-hidden="true">${defs('d')}
+    <g fill="none" stroke-linecap="round"><path d="${arc}" style="stroke:var(--groove)" stroke-width="16"/><path d="${arc}" style="stroke:var(--groove2)" stroke-width="11"/>
+    <path class="now" d="${arc}" pathLength="100" style="stroke:var(--s1)" stroke-width="12"/></g>
+    ${marks}<g class="cap"><g filter="url(#dDrop)"><circle class="rim" cx="180" cy="180" r="120" fill="url(#dRim)"/></g><circle cx="180" cy="180" r="117" fill="url(#dFace)"/></g>
+    <g class="hand"><circle cx="283" cy="180" r="6" style="fill:var(--dent)"/><path d="M278 184a6 6 0 0 0 10 0" fill="none" style="stroke:var(--lip)" stroke-width="1.5"/><path d="M346 180H328" style="stroke:var(--ink)" stroke-width="4" stroke-linecap="round"/></g></svg>
     <div class="read"><b>0</b><span></span></div>`;
   for (const [k, v] of Object.entries({role: 'slider', tabindex: 0, 'aria-label': 'Target speed, RPM', 'aria-valuemin': 0})) el.setAttribute(k, v);
-  const now = el.querySelector('.now'), hand = el.querySelector('.hand'), big = el.querySelector('b'), small = el.querySelector('span');
+  const dots = [...el.querySelectorAll('.m')], now = el.querySelector('.now'), hand = el.querySelector('.hand'), big = el.querySelector('b'), small = el.querySelector('span');
   const d = {max: 5000, target: 0, set(v) {
     d.target = Math.max(0, Math.min(d.max, Math.round(v / 50) * 50));
-    hand.setAttribute('transform', `rotate(${A0 + SWEEP * d.target / d.max} 180 180)`);
+    hand.style.transform = `rotate(${A0 + SWEEP * d.target / d.max}deg)`;
+    dots.forEach((m, i) => m.classList.toggle('lit', i / 40 <= d.target / d.max + 1e-6));
     el.setAttribute('aria-valuenow', d.target);
     el.setAttribute('aria-valuemax', d.max);
     d.show(d.rpm, d.live);
@@ -118,19 +195,21 @@ function dial(el, change) {
     big.textContent = Math.round(live ? rpm : d.target);
     small.textContent = live ? `Target ${d.target} RPM` : 'Target RPM';
   }};
+  const user = v => { const old = d.target; d.set(v); if (d.target != old) tick(); };
   const turn = e => {
     const b = el.getBoundingClientRect(), x = e.clientX - b.x - b.width / 2, y = e.clientY - b.y - b.height / 2;
     if (Math.hypot(x, y) < b.width * .12) return;
     let a = (Math.atan2(y, x) * 180 / Math.PI - A0 + 720) % 360;
     if (a > SWEEP) a = a > SWEEP + 45 ? 0 : SWEEP;
-    if (Math.abs(a / SWEEP * d.max - d.target) < d.max * .6 || !e.drag) d.set(a / SWEEP * d.max);
+    if (Math.abs(a / SWEEP * d.max - d.target) < d.max * .6 || !e.drag) user(a / SWEEP * d.max);
   };
   el.onpointerdown = e => { el.setPointerCapture(e.pointerId); turn(e); };
-  el.onpointermove = e => { if (el.hasPointerCapture(e.pointerId)) { e.drag = true; turn(e); } };
-  el.onpointerup = () => change?.(d.target);
+  el.onpointermove = e => { if (el.hasPointerCapture(e.pointerId)) { e.drag = true; el.classList.add('drag'); turn(e); } };
+  el.onpointerup = () => { el.classList.remove('drag'); change?.(d.target); };
+  el.onpointercancel = () => el.classList.remove('drag');
   el.onkeydown = e => {
     const n = {ArrowUp: 50, ArrowRight: 50, ArrowDown: -50, ArrowLeft: -50, PageUp: 500, PageDown: -500}[e.key];
-    if (n) { e.preventDefault(); d.set(d.target + n); change?.(d.target); }
+    if (n) { e.preventDefault(); user(d.target + n); change?.(d.target); }
   };
   d.set(2500);
   return d;
@@ -173,7 +252,10 @@ const isTuned = c => c.controller == 'hub' ? c.hub.f || c.hub.p : c.feedforward.
 const moving = s => !!s?.online && (s.mode == 'spin' || s.mode == 'run');
 function showBar(f) {
   const s = f.s, on = s?.online, rpm = on ? f.last(2) ?? 0 : 0, target = on ? f.last(1) ?? 0 : 0, max = f.max || 5000;
-  $('b-lamp').className = 'lamp ' + (!on ? '' : s.mode == 'fault' ? 'bad' : moving(s) || rpm > 60 ? 'run' : 'on');
+  // A dialog covers the Stop button, so it closes when the motor turns.
+  if (moving(s)) for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  roll.set(Math.abs(rpm) > 30 ? rpm / max : 0);
+  $('b-lamp').setAttribute('class', 'lamp ' + (!on ? '' : s.mode == 'fault' ? 'bad' : moving(s) || rpm > 60 ? 'run' : 'on'));
   $('b-title').textContent = !s ? 'Robot is not connected' : !on ? 'OpMode is off' : s.mode == 'fault' ? 'Motor stopped' : s.mode == 'run' ? 'Test active' : s.mode == 'spin' ? 'Motor on' : rpm > 60 ? 'Flywheel still turns' : 'Robot ready';
   const text = !s ? 'Connect to the robot Wi-Fi' : s.segment || s.message;
   $('b-text').textContent = text[0].toUpperCase() + text.slice(1);
@@ -184,7 +266,7 @@ function showBar(f) {
   $('b-max').textContent = max + ' RPM';
   $('b-volts').textContent = on && f.last(4) != null ? f.last(4).toFixed(1) + ' V' : '';
 }
-const BAR = `<div class="who" role="status"><i class="lamp" id="b-lamp"></i><div><b id="b-title">Connecting</b><span id="b-text"></span></div></div>
+const BAR = `<div class="who" role="status"><svg class="lamp" id="b-lamp" viewBox="-30 -30 60 60" fill="currentColor" aria-hidden="true">${WHEEL}</svg><div><b id="b-title">Connecting</b><span id="b-text"></span></div></div>
   <div class="meter"><b id="b-rpm">-</b><div class="track"><i id="b-now"></i><u id="b-target" hidden></u></div><span id="b-max"></span></div>
   <div class="out"><span id="b-volts"></span><button class="key stop" id="stop" title="Esc">Stop</button></div>`;
 
@@ -208,3 +290,6 @@ function gainFields(el, ready) {
     }
   };
 }
+
+paint();
+media('(prefers-color-scheme:light)').addEventListener('change', paint);
