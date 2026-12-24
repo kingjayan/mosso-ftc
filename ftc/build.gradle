@@ -28,4 +28,10 @@ dependencies {
     compileOnly 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'
 }
 
-configurations.compileClasspath.attributes.attribute(artifactType, 'jar')
+// This makes sure that the examples compile.
+sourceSets.test.java.srcDir rootProject.file('examples')
+
+configurations {
+    testCompileOnly.extendsFrom compileOnly
+    [compileClasspath, testCompileClasspath].each { it.attributes.attribute(artifactType, 'jar') }
+}
