@@ -24,7 +24,7 @@ def java(c, package="org.firstinspires.ftc.teamcode"):
         ("feedforward", "FlywheelConfig.Feedforward." + f["mode"].upper()),
         *[(k, _n(f[k])) for k in ("kS", "kV", "kA", "maxAccel")],
         ("lutRpm", "new double[]{%s}" % ", ".join(map(_n, t["rpm"]))),
-        ("lutPower", "new double[]{%s}" % ", ".join(map(_n, t["power"]))), ("lutLearnRate", _n(t.get("learnRate", 0))),
+        ("lutPower", "new double[]{%s}" % ", ".join(map(_n, t["power"]))),
         ("source", "FlywheelConfig.Source." + e["source"].upper()),
         *[(k, _n(e[k])) for k in ("windowS", "velocityTauS", "derivativeTauS")],
         ("nominalVolts", _n(v["nominal"])), ("voltageExponent", _n(v["exponent"])),

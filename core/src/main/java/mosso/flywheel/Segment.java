@@ -6,6 +6,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public final class Segment {
     public enum Kind { POWER, VELOCITY, COAST }
@@ -46,13 +47,13 @@ public final class Segment {
     }
 
     JSONObject toJson() throws JSONException {
-        return new JSONObject().put("label", label).put("kind", kind.name().toLowerCase()).put("from", from)
+        return new JSONObject().put("label", label).put("kind", kind.name().toLowerCase(Locale.ROOT)).put("from", from)
                 .put("to", to).put("s", seconds).put("above", above).put("below", below).put("settle", settle);
     }
 
     static Segment fromJson(JSONObject o) throws JSONException {
         double to = o.optDouble("to", 0);
-        Segment s = new Segment(o.getString("label"), Kind.valueOf(o.getString("kind").toUpperCase()),
+        Segment s = new Segment(o.getString("label"), Kind.valueOf(o.getString("kind").toUpperCase(Locale.ROOT)),
                 o.optDouble("from", to), to, o.getDouble("s"));
         s.above = o.optDouble("above", 0);
         s.below = o.optDouble("below", 0);
