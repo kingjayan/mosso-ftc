@@ -1,3 +1,4 @@
+import contextlib
 import threading
 
 from . import data, evaluate, ident, lut, pipeline
@@ -21,6 +22,7 @@ class AutoTune:
         self._reply = None
         self._stop = False
         self.on_wait = None
+        self.original = None
 
     def say(self, step, progress=None, detail=""):
         if self._stop:
@@ -58,6 +60,9 @@ class AutoTune:
 
         name, text = self.robot.run(plan, show, lambda: self._stop, **args)
         path = self.store.add_raw(name, text)
+        end = text.rstrip().rsplit(",", 1)[-1]
+        if end != "ok":
+            raise ValueError(f"the robot did not complete the {plan} plan: {end}")
         run = data.read(path)
         if not run.usable:
             raise ValueError("the data is not usable: " + "; ".join(str(i) for i in run.issues))
@@ -66,8 +71,8 @@ class AutoTune:
     def run(self):
         try:
             self._run()
-        except Cancelled as e:
-            self.status["error"] = str(e)
+        except (Cancelled, KeyboardInterrupt) as e:
+            self.status["error"] = str(e) or "stopped by the user"
         except Exception as e:
             self.status["error"] = f"{type(e).__name__}: {e}" if not isinstance(e, (ValueError, RuntimeError)) else str(e)
         if self.status["error"]:
@@ -75,12 +80,19 @@ class AutoTune:
                 self.robot.stop()
             except Exception:
                 self.status["error"] += ". The stop command failed. Press STOP on the Driver Station"
+            if self.original:
+                with contextlib.suppress(Exception):
+                    self.robot.push(self.original, save=False)
         self.status["done"] = True
         return self.status
 
     def _run(self):
-        base = merge(self.robot.config(), {"controller": self.opts["controller"]})
-        self.robot.push(base)
+        original = self.robot.config()
+        if original["hardware"]["brake"]:
+            raise ValueError("set hardware.brake to false. The model needs free coast data")
+        base = merge(original, {"controller": self.opts["controller"]})
+        self.robot.push(base, save=False)
+        self.original = original
         files = [self._plan("collect motor data", "characterize")]
         files += self._more_data(files, base)
         self.say("read the data", 0.0)
@@ -117,6 +129,7 @@ class AutoTune:
         # The new result must be better on the robot. If not, keep the old result.
         a, b = (self._step_score(x) for x in (old, new))
         if b <= 1.05 * a:
+            self.status["result"] = new["id"]
             return new, True
         self.say(f"keep {old['id']}: the refined result is worse on the robot ({b:.2f} against {a:.2f})")
         return old, False
@@ -127,11 +140,13 @@ class AutoTune:
         return evaluate.measured(run, ident.Model.load(r["model"]))["score"]
 
     def _validate(self, r):
-        self.robot.push(r["config"])
+        self.robot.push(r["config"], save=False)
         s = sorted(r["speeds"])
         rpm = [s[0], s[len(s) // 2], s[-1]] if len(s) > 2 else s
         path = self._plan("validate on the robot", "validate", rpm=rpm)
-        return pipeline.validate(self.store, r["id"], [path])
+        r = pipeline.validate(self.store, r["id"], [path])
+        self.status["result"] = self.status["result"] or r["id"]
+        return r
 
     @staticmethod
     def _needs_refine(r):
@@ -145,7 +160,7 @@ class AutoTune:
     def _shoot(self, r):
         speeds = self.opts["speeds"] or [r["speeds"][len(r["speeds"]) // 2]]
         text = (f"Load balls. The flywheel holds {', '.join(f'{s:.0f}' for s in speeds)} RPM for {self.shoot_seconds} s each. "
-                "Feed single balls, 1 s apart or more.")
+                "Feed single balls, 1 s apart or more. For the next speed, press RIGHT on the gamepad or Next speed.")
         for _ in range(1 + self.max_refine):
             if self._ask("shoot", text)["action"] != "continue":
                 return r

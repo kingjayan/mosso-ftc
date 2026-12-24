@@ -133,6 +133,11 @@ def cmd_export(a, store):
     _write(a.out, export.java(c, a.package) if a.java else json.dumps(c, indent=2))
 
 
+def _confirm(a):
+    print("WARNING: the flywheel will turn at high speed. Remove balls and keep clear.")
+    return a.yes or input("Type yes to start: ").strip().lower() == "yes"
+
+
 def cmd_robot(a, store):
     robot = Robot(a.robot)
     if a.action == "state":
@@ -148,6 +153,8 @@ def cmd_robot(a, store):
     elif a.action == "stop":
         robot.stop()
     elif a.action == "run":
+        if not _confirm(a):
+            return 1
         extra = {"rpm": a.speeds} if a.speeds else {}
         name, text = robot.run(a.item, lambda s: _bar(s["segment"], 0), **extra)
         print(store.add_raw(name, text))
@@ -156,8 +163,8 @@ def cmd_robot(a, store):
 def cmd_auto(a, store):
     from .autotune import AutoTune
 
-    print(f"WARNING: the flywheel will turn at high speed. Remove balls and keep clear.\nStart the Flywheel Tuner OpMode at {a.robot}.")
-    if not a.yes and input("Type yes to start: ").strip().lower() != "yes":
+    print(f"Start the Flywheel Tuner OpMode at {a.robot}.")
+    if not _confirm(a):
         return 1
     t = AutoTune(store, Robot(a.robot), a.controller or "custom", a.speeds, a.effort, tuple(a.presets.split(",")), not a.no_shooting,
                  ff_mode=a.ff, voltage=a.voltage, name=a.name, weights=a.weights)
@@ -184,7 +191,7 @@ def cmd_auto(a, store):
     t.say = show
     s = t.run()
     if s["error"]:
-        raise RobotError(s["error"])
+        raise RobotError(s["error"] + (f". The last validated result is {s['result']}" if s["result"] else ""))
     _finish(store.load(s["result"]), store)
 
 
@@ -272,6 +279,7 @@ def main(argv=None):
     s.add_argument("item", nargs="?", help="push: id or file. pull: file name. run: characterize, validate, holds or shoot")
     s.add_argument("--speeds", type=_floats)
     s.add_argument("--robot", default=DEFAULT_URL)
+    s.add_argument("--yes", action="store_true", help="do not ask before the start")
     s = add("auto", cmd_auto, "do the complete workflow with the robot")
     s.add_argument("--robot", default=DEFAULT_URL)
     s.add_argument("--no-shooting", action="store_true")
@@ -289,6 +297,8 @@ def main(argv=None):
     except (ValueError, RobotError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        return 130
 
 
 if __name__ == "__main__":
