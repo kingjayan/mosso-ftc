@@ -19,6 +19,7 @@ public final class TunerSession {
     private static final double BEAT_TIMEOUT = 2.0;
 
     private final FlywheelIO io;
+    private final HubDriver hub;
     private final File dir;
     private final ConcurrentLinkedQueue<JSONObject> commands = new ConcurrentLinkedQueue<>();
     private final ExecutorService writer = Executors.newSingleThreadExecutor(r -> {
@@ -51,7 +52,6 @@ public final class TunerSession {
     private boolean needsBeat;
     private double lastLive;
     private double command;
-    private double lastHubTps = Double.NaN;
     private int marks;
     private double stallTime;
     private double wrongTime;
@@ -64,6 +64,7 @@ public final class TunerSession {
 
     public TunerSession(FlywheelIO io, FlywheelConfig config, File dir) {
         this.io = io;
+        hub = new HubDriver(io);
         this.dir = dir;
         apply(config.copy());
     }
@@ -73,8 +74,7 @@ public final class TunerSession {
         if (controller == null) controller = new FlywheelController(c);
         else controller.setConfig(c);
         position.setWindow(c.windowS);
-        io.setHubGains(c.hubP, c.hubI, c.hubD, c.hubF);
-        lastHubTps = Double.NaN;
+        hub.configChanged();
     }
 
     public void post(JSONObject cmd) { commands.add(cmd); }
@@ -133,9 +133,7 @@ public final class TunerSession {
             controller.setTargetVelocity(target);
             double u = controller.update(t, rpm, volts);
             if (config.controller == FlywheelConfig.Controller.HUB) {
-                double tps = config.rpmToTps(target);
-                if (tps != lastHubTps) io.setHubVelocity(tps);
-                lastHubTps = tps;
+                hub.run(config, target, controller.voltageScale(volts));
                 power = Double.NaN;
             } else {
                 power = u;
@@ -144,7 +142,7 @@ public final class TunerSession {
         } else {
             controller.setTargetVelocity(0);
             controller.update(t, rpm, volts);
-            lastHubTps = Double.NaN;
+            hub.release();
             io.setPower(power);
         }
 
@@ -295,7 +293,7 @@ public final class TunerSession {
     private void stop(String text) {
         io.setPower(0);
         command = 0;
-        lastHubTps = Double.NaN;
+        hub.release();
         if (mode == Mode.RUN) finish("stopped", text);
         mode = Mode.IDLE;
         message = text;
