@@ -1,0 +1,13 @@
+.gradle/
+build/
+*.class
+.idea/
+*.iml
+local.properties
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+/runs/

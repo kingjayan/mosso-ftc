@@ -1,0 +1,2 @@
+rootProject.name = 'mosso-flywheel'
+include 'core', 'ftc', 'sim'

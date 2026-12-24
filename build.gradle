@@ -1,0 +1,32 @@
+ext.sdkVersion = '12.0.0'
+
+subprojects {
+    group = 'com.github.kingjayan.mosso-ftc'
+    version = '0.1.0'
+
+    repositories {
+        mavenCentral()
+    }
+
+    apply plugin: 'java-library'
+    apply plugin: 'maven-publish'
+
+    tasks.withType(JavaCompile).configureEach {
+        options.release = 8
+        options.encoding = 'UTF-8'
+        options.compilerArgs << '-Xlint:all,-options,-deprecation,-classfile,-processing'
+    }
+
+    java { withSourcesJar() }
+
+    base { archivesName = "flywheel-${project.name}" }
+
+    publishing {
+        publications {
+            maven(MavenPublication) {
+                from components.java
+                artifactId = "flywheel-${project.name}"
+            }
+        }
+    }
+}

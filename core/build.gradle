@@ -1,0 +1,11 @@
+dependencies {
+    // Android supplies org.json. This copy has the same checked exceptions.
+    compileOnly 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'
+    testImplementation 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+test {
+    systemProperty 'testdata', rootProject.file('testdata').path
+    testLogging { events 'failed'; exceptionFormat 'full' }
+}
