@@ -12,11 +12,11 @@
 
 1. Add the motor to the robot configuration.
 2. Start the **Flywheel Tuner** OpMode.
-3. Set the motor, ratio, maximum speed and motor names in the **Auto Tune** tab. Send them, then start the OpMode again.
+3. In **Tune**, open **Change setup**. Set the motor, ratio, maximum speed and motor names. Send them, then start the OpMode again.
 
 | Case | What to do |
 |---|---|
-| Two motors on one shaft | Enter both names. Set `reversed` for each motor. |
+| Two motors on one shaft | Add both motors. Set **Reverse** for each motor. |
 | External encoder | `flywheel new --encoder <port name> --encoder-ticks <ticks>`, then `flywheel robot push flywheel.json`. |
 | Motor that is not in `flywheel motors` | Set `freeRpm` and `ticksPerRev` in the JSON config. |
 
@@ -26,7 +26,7 @@ A new motor or ratio clears the gains. A new motor name does not.
 
 ## Auto Tune
 
-Auto Tune tests gains in memory. It changes the match config on the robot only after it is complete. If it stops early, the match config does not change. You can open the last validated result in **Results** and send it.
+Auto Tune tests gains in memory. It changes the match config on the robot only after it is complete. If it stops early, the match config does not change. You can open the last validated result in **Library** and send it.
 
 In the shooting test, feed single balls, 1 s apart or more. Press RIGHT on the gamepad for the next speed.
 
@@ -42,15 +42,26 @@ After the test, select the problems that you saw. Each problem increases its wei
 
 If you press B, Auto Tune also stops.
 
+## Page
+
+| Part | Use |
+|---|---|
+| Tune | Auto Tune and the robot setup |
+| Drive | Turn the knob to set a speed, run one test, or change gains by hand |
+| Library | Results and recordings. Compare results, or tune from recordings |
+| Bottom bar | Speed, battery and **Stop**, on all pages |
+
+A button that starts the motor works only if you hold it. **Esc** stops the motor.
+
 ## Results
 
 The tool saves data in the folder `runs`, in the folder where you start it. Use `--runs <folder>` for a different place. The first run after installation is about 15 s slower.
 
 A report shows one of these:
 
-- **Simulation only:** no test on a robot.
+- **Not tested:** simulation only.
 - **Simulated robot:** a test with the desktop simulator.
-- **Physical measurement:** a test on your robot. Only this shows real performance.
+- **Tested on robot:** a test on your robot. Only this shows real performance.
 
 The simulation score includes shots and difficult conditions. The robot score includes only speed steps. Do not compare one with the other.
 
