@@ -11,7 +11,8 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 
 LOG = """window.L=[];for(const n of ['pointerdown','pointerup','pointerout','pointercancel','blur','scroll'])addEventListener(n,e=>L.push([n,Math.round(performance.now()),e.target?.dataset?.plan||e.target?.id||e.target?.tagName,Math.round(scrollY),Math.round(e.clientY||0)]),true);
-document.addEventListener('DOMContentLoaded',()=>{const t=document.getElementById('toast');new MutationObserver(()=>L.push(['toast',Math.round(performance.now()),t.textContent])).observe(t,{childList:true});for(const b of document.querySelectorAll('[data-plan=holds]'))new MutationObserver(()=>L.push(['attr',Math.round(performance.now()),b.className,b.disabled])).observe(b,{attributes:true})})"""
+document.addEventListener('DOMContentLoaded',()=>{const t=document.getElementById('toast');new MutationObserver(()=>L.push(['toast',Math.round(performance.now()),t.textContent])).observe(t,{childList:true});for(const b of document.querySelectorAll('[data-plan=holds]'))new MutationObserver(()=>L.push(['attr',Math.round(performance.now()),b.className,b.disabled])).observe(b,{attributes:true});
+const Z=new Map(),o=new ResizeObserver(es=>{for(const e of es){const h=Math.round(e.contentRect.height),q=Z.get(e.target);Z.set(e.target,h);if(q!==undefined&&q!=h&&q&&h)L.push(['size',Math.round(performance.now()),e.target.tagName+'#'+e.target.id+'.'+e.target.className,q,h,e.target.textContent.slice(0,60)])}});for(const e of document.querySelectorAll('main *'))o.observe(e);new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType==1){o.observe(n);for(const c of n.querySelectorAll('*'))o.observe(c)}}).observe(document.querySelector('main'),{childList:true,subtree:true})})"""
 
 
 @pytest.fixture
@@ -25,7 +26,7 @@ def page():
         page.on("dialog", lambda d: d.accept())
         page.add_init_script(LOG)
         yield page
-        print(page.evaluate("[innerWidth,innerHeight,scrollY,document.activeElement.id,document.querySelector('[data-plan=holds]').getBoundingClientRect().y,document.getElementById('toast').textContent,document.getElementById('l-speeds')?.value,L.slice(-40)]"))
+        print(page.evaluate("[innerWidth,innerHeight,scrollY,document.activeElement.id,document.querySelector('[data-plan=holds]').getBoundingClientRect().y,document.getElementById('toast').textContent,document.getElementById('l-speeds')?.value,L.slice(-60)]"))
         browser.close()
         assert not page.errors
 
