@@ -1,0 +1,20 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: ./gradlew build
+      - run: pipx run build python
+      - run: gh release create "$GITHUB_REF_NAME" --generate-notes core/build/libs/*.jar ftc/build/libs/*.jar python/dist/*.whl
+        env:
+          GH_TOKEN: ${{ github.token }}
