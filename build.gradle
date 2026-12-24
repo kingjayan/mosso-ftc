@@ -5,7 +5,8 @@ subprojects {
     version = '0.1.0'
 
     repositories {
-        mavenCentral()
+        // The SDK module files offer only Android variants. The POM files have no such limit.
+        mavenCentral { metadataSources { mavenPom(); artifact(); ignoreGradleMetadataRedirection() } }
     }
 
     apply plugin: 'java-library'
