@@ -1,14 +1,38 @@
 # Contributing
 
-- Comments are one line, and few. No JavaDoc.
-- Use ASD-STE100 simplified technical English in comments and documents.
-- Robot code is Java 8. Do not allocate memory in the controller. Do not use the network in the motor loop.
-- If you change the controller, change it in Java and in `sim.py`. Then run `python python/tests/make_parity.py`.
-- Name simulated results as simulated. Do not add motor data without a source.
-- Commit messages are short and lowercase.
+## Structure
+
+```
+core/     Java 8. Controller, config, logs, test plans, web API. No FTC classes.
+ftc/      SDK adapter, tuner OpMode, Flywheel class for teams.
+sim/      The same robot code with a simulated flywheel.
+python/   Data checks, model, optimizer, reports, CLI, web page.
+examples/ Java files that CI compiles and puts in the robot project.
+```
+
+The robot and the computer exchange only JSON configs and CSV logs. The motor loop never waits for the network.
+
+## Test
 
 ```
 ./gradlew build :sim:installDist
 pip install -e 'python[dev]'
 cd python && ruff check . && pytest
 ```
+
+`python python/bench/optimizers.py` compares optimizers and controllers in simulation.
+
+## Rules
+
+- Comments have one line. Use few of them. Do not use JavaDoc.
+- Use ASD-STE100 in documents and in text on the screen.
+- Do not allocate memory in the controller.
+- The controller is in Java and in `sim.py`. Change both, then run `python python/tests/make_parity.py`.
+- Name simulated results as simulated. Give a source for motor data.
+- Use short, lowercase commit messages. Write `fixes #n` for an issue.
+
+## Release
+
+Set the same version in `build.gradle`, `python/pyproject.toml` and `flywheel_tuner/__init__.py`. Then push the tag `v<version>` from `main`.
+
+`main` also updates the `robot-controller` branch. Do not edit that branch.
