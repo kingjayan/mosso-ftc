@@ -3,36 +3,35 @@ import numpy as np
 from . import sim
 from .optimize import make_weights
 
-SHOT_WINDOW = 0.06
 
-
-def find_shots(t, w, goal, min_drop):
-    # A shot is a fast drop from near the goal. The time constant of a coast is much longer.
+def find_shots(t, smooth, w, goal, min_drop):
+    # Finds a fast drop in the smooth speed, then measures it in the speed with less delay.
     shots = []
     n = len(t)
     i = 0
     while i < n - 1:
-        a = int(np.searchsorted(t, t[i] - 0.12))
-        before = w[a:i + 1].max()
-        if before - w[i] > min_drop * goal and before > 0.93 * goal:
-            top = a + int(np.argmax(w[a:i + 1]))
-            j = i
-            while j < n - 1 and (w[j + 1] <= w[j] or w[j + 1:j + 6].min() < w[j]):
-                j += 1
-            back = np.flatnonzero(w[j:] >= goal * (1 - max(0.015, 30 / goal)))
-            k = j + int(back[0]) if len(back) else n - 1
-            shots.append({"t": float(t[top]), "drop": float((w[top] - w[j]) / goal), "low": float(w[j]),
-                          "recovery": float(t[k] - t[top]) if len(back) else None})
-            i = k + 1
-        else:
+        a = int(np.searchsorted(t, t[i] - 0.15))
+        before = smooth[a:i + 1].max()
+        if before - smooth[i] <= min_drop * goal or before < 0.93 * goal:
             i += 1
+            continue
+        end = int(np.searchsorted(t, t[i] + 0.12)) + 1
+        j = a + int(np.argmin(w[a:end]))
+        # The mean before the shot has less noise than the peak.
+        top = float(np.mean(w[max(0, int(np.searchsorted(t, t[a] - 0.2))):a + 1]))
+        start = int(np.flatnonzero(w[a:j + 1] >= top - 0.25 * (top - w[j]))[-1]) + a if (w[a:j + 1] >= top - 0.25 * (top - w[j])).any() else a
+        back = np.flatnonzero(w[j:] >= goal * (1 - max(0.015, 30 / goal)))
+        k = j + int(back[0]) if len(back) else n - 1
+        shots.append({"t": float(t[start]), "drop": float((top - w[j]) / goal), "low": float(w[j]),
+                      "recovery": float(t[k] - t[start]) if len(back) else None})
+        # The window must not see this shot again.
+        i = max(k + 1, int(np.searchsorted(t, t[k] + 0.17)))
     return shots
 
 
 def shooting(run):
     out = []
-    speed = run.velocity(SHOT_WINDOW)
-    step = 1 / SHOT_WINDOW / run.tps
+    speed, smooth = run.velocity(0.06), run.velocity(0.1)
     for i, s in enumerate(run.segments):
         r = run.rows(i)
         if s["label"] != "shoot" or len(r) < 100:
@@ -41,9 +40,11 @@ def shooting(run):
         near = np.flatnonzero(np.abs(w / goal - 1) < 0.02)
         if not len(near):
             continue
-        # Two encoder steps of noise plus normal ripple must not look like a shot.
-        limit = max(0.025, 2.2 * step / goal + 0.005)
-        shots = find_shots(t[near[0]:], w[near[0]:], goal, limit)
+        # Noise comes from the upper half, because shots only decrease the speed.
+        q = smooth[r][near[0]:]
+        high = q[q >= np.median(q)] - np.median(q)
+        limit = max(0.025, 7 * 1.4826 * float(np.median(high)) / goal)
+        shots = find_shots(t[near[0]:], q, w[near[0]:], goal, limit)
         done = [x for x in shots if x["recovery"] is not None]
         rec = [x["recovery"] for x in done]
         out.append({"rpm": goal, "min_drop": limit, "shots": len(shots), "marked": int(np.nanmax(run.data["mark"][r]) - np.nanmin(run.data["mark"][r])),
