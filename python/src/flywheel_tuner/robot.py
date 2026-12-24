@@ -24,7 +24,7 @@ class Robot:
 
     def _call(self, path, body=None):
         data = None if body is None else json.dumps(body).encode()
-        req = urllib.request.Request(self.url + "/flywheel" + path, data, {"Content-Type": "application/json"})
+        req = urllib.request.Request(self.url + "/flywheel" + path, data, {"Content-Type": "application/json", "X-Flywheel": "1"})
         try:
             with self.open(req, timeout=self.timeout) as r:
                 return r.read().decode("utf-8")
@@ -42,8 +42,9 @@ class Robot:
     def config(self):
         return json.loads(self._call("/config"))
 
-    def push(self, config):
-        self._call("/config", config)
+    def push(self, config, save=True):
+        # save=False tests a config. The match config on the robot does not change.
+        self._call("/config" + ("" if save else "?save=0"), config)
 
     def command(self, **cmd):
         self._call("/command", cmd)
@@ -58,13 +59,19 @@ class Robot:
         return self._call("/run?name=" + urllib.parse.quote(name))
 
     def run(self, plan, progress=None, cancelled=None, limit=600, **args):
-        # Starts a plan, waits, and returns (name, csv text). A short network loss does not stop the run.
+        # Starts a plan, waits, and returns (name, csv text). The robot stops if it gets no beat for 5 s.
         state = self.state(1 << 60)
         if not state["online"]:
             raise RobotError(state["message"])
         old = state["lastRun"]
         self.command(cmd="start", plan=plan, **args)
-        end = time.monotonic() + limit
+        try:
+            return self._wait(old, progress, cancelled, time.monotonic() + limit)
+        except KeyboardInterrupt:
+            self.stop()
+            raise
+
+    def _wait(self, old, progress, cancelled, end):
         errors = 0
         while time.monotonic() < end:
             time.sleep(0.2)
@@ -73,6 +80,8 @@ class Robot:
                 raise RobotError("stopped by the user")
             try:
                 state = self.state(1 << 60)
+                if state["online"]:
+                    self.command(cmd="beat")
                 errors = 0
             except RobotError:
                 errors += 1
@@ -85,7 +94,7 @@ class Robot:
                 raise RobotError(state["message"])
             if progress:
                 progress(state)
-            if state["mode"] == "idle" and state["message"].startswith("rejected"):
+            if state["mode"] == "idle" and state["message"].startswith(("rejected", "cannot save")):
                 raise RobotError(state["message"])
             if state["mode"] == "idle" and not state["saving"] and state["lastRun"] != old:
                 return state["lastRun"], self.fetch(state["lastRun"])
