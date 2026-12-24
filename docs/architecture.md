@@ -63,7 +63,7 @@ The hand rule has no voltage compensation. It does not represent a good hand tun
 
 ### Gain schedule
 
-Not included. Separate gains for each speed gave a better score but the same shot recovery. One set of gains is easier to test.
+Not included. Separate gains for each speed gave a better score at 3 of 4 speeds, but the same shot recovery. One set of gains is easier to test.
 
 ### Velocity
 
