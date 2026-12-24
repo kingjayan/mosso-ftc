@@ -5,6 +5,7 @@
 - Remove all balls before each test, unless the test asks for balls.
 - Keep hands, hair and clothing away from the flywheel.
 - Hold the Driver Station. Press STOP if you see a problem.
+- Auto Tune starts the motor again after it calculates. It counts down 5 s on the page.
 - The motor stops if the computer stops: after 2 s in a spin, after 5 s in a test plan. A plan that you start on the gamepad does not use the computer and does not have this stop.
 - All devices on the robot Wi-Fi can use the tuner page while the tuner OpMode is active.
 
@@ -12,7 +13,7 @@
 
 1. Add the motor to the robot configuration.
 2. Start the **Mosso Tuner** OpMode.
-3. In **Tune**, open **Change setup**. Set the motor, ratio, maximum speed and motor names. Send them, then start the OpMode again.
+3. In **Tune**, open **Robot setup** or **Change setup**. Set the motor, ratio, maximum speed and motor names. Send them, then stop and start the OpMode. The tuner does not start the motor before that.
 
 | Case | What to do |
 |---|---|
@@ -28,14 +29,16 @@ A new motor or ratio clears the gains. A new motor name does not.
 
 Auto Tune tests gains in memory. It changes the match config on the robot only after it is complete. If it stops early, the match config does not change. You can open the last validated result in **Library** and send it.
 
+While Auto Tune is active, you cannot send a setup or gains to the robot.
+
 In the shooting test, feed single balls, 1 s apart or more. Press RIGHT on the gamepad for the next speed.
 
 After the test, select the problems that you saw. Each problem increases its weights in the next optimization. A low rating makes the problems count more. A rating without a problem only goes into the report.
 
 | Gamepad 1 | Function |
 |---|---|
-| Y | Characterize: open-loop test for the model |
-| X | Validate: speed steps with the current gains |
+| Hold Y | Characterize: open-loop test for the model |
+| Hold X | Validate: speed steps with the current gains |
 | A | Mark a shot |
 | RIGHT | Next speed |
 | B | Stop |
@@ -57,6 +60,8 @@ A button that starts the motor works only if you hold it. **Esc** stops the moto
 The wheel in the logo turns when the flywheel turns.
 
 ## Results
+
+A tune can use only recordings from one robot setup. It does not accept simulated and real recordings together.
 
 The tool saves data in the folder `runs`, in the folder where you start it. Use `--runs <folder>` for a different place. The first run after installation is about 15 s slower.
 
@@ -147,7 +152,7 @@ With `minPower` 0, the flywheel slows down only by friction.
 | `lut` | table |
 | `regression_lut` | `kS + kV * reference + table correction` |
 
-**Hub PIDF.** The hub calculates in ticks/s, and 32767 is full power. Its F is not kV: `F = 32767 * power / ticks_per_second`. In hub mode the custom gains control only the encoder fault behavior. The hub uses only the motor encoder and cannot limit power, so the config check rejects `encoder`, `encoderReversed` and `maxPower` below 1. REV does not publish the hub cycle time. The optimizer tries 20 ms and 50 ms.
+**Hub PIDF.** The hub calculates in ticks/s, and 32767 is full power. Its F is not kV: `F = 32767 * power / ticks_per_second`. In hub mode the custom gains control only the encoder fault behavior. With two or more motors, each motor must have its encoder cable, because the hub controls each motor alone. If one speed is missing, the fault behavior starts. The hub uses only the motor encoder and cannot limit power, so the config check rejects `encoder`, `encoderReversed` and `maxPower` below 1. REV does not publish the hub cycle time. The optimizer tries 20 ms and 50 ms.
 
 **Faults.** With an encoder fault, the controller uses only feedforward. Above 120 % of `maxRpm`, power is 0. The tuner stops the motor for each of these faults, for a low battery and for a wrong direction.
 
@@ -167,7 +172,7 @@ With `minPower` 0, the flywheel slows down only by friction.
 | `mosso robot push <id>` | Sends gains to the robot |
 | `mosso robot pull` | Copies all logs from the robot |
 
-`flywheel <command> --help` shows all options.
+`mosso <command> --help` shows all options.
 
 ## Log files
 
@@ -204,6 +209,8 @@ Hub PIDF logs can validate gains, but they cannot fit the model.
 | wrong direction | Change `reversed` or `encoderReversed`. |
 | low battery | Charge the battery. The limit is `minVolts`. |
 | ... is not known | A name in the config is wrong. Capital letters are important. |
+| the robot setup changed | Stop the OpMode and start it again. |
+| the encoder value is not valid | Examine the encoder cable of each motor. |
 | cannot connect | Connect to the robot Wi-Fi and start the tuner OpMode. |
 | the model misses the holdout data | Examine the belt, the hub and the bearings. |
 | The tool does not find the shots | It finds speed losses of 6 to 20 % in simulation. Very small losses are not visible. |
