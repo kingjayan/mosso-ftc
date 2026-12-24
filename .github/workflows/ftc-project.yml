@@ -23,6 +23,8 @@ jobs:
           apk=$(find "$RUNNER_TEMP/ftc/TeamCode/build" -name '*.apk' | head -1)
           unzip -l "$apk" | grep mosso/flywheel/index.html
           unzip -l "$apk" | grep mosso/flywheel/uplot.js
+          unzip -l "$apk" | grep mosso/flywheel/ui.js
+          unzip -l "$apk" | grep mosso/flywheel/figtree.woff2
           unzip -p "$apk" 'classes*.dex' | grep -aq 'Lmosso/flywheel/ftc/FlywheelWeb;'
           unzip -p "$apk" 'classes*.dex' | grep -aq 'Lmosso/flywheel/ftc/FlywheelTuner;'
       - run: tar czf project.tgz -C "$RUNNER_TEMP/ftc" --exclude=./.git --exclude=./.github --exclude=.gradle --exclude=build --exclude=local.properties .

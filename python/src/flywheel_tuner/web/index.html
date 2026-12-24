@@ -2,202 +2,179 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
 <title>Flywheel Tuner</title>
 <link rel="stylesheet" href="uplot.css">
-<script src="uplot.js"></script>
+<link rel="stylesheet" href="ui.css">
 <style>
-:root{color-scheme:light dark;--page:#f9f9f9;--card:#fff;--ink:#191919;--dim:#666;--line:#e7e7e7;--axis:#c2c2c2;--s1:#257de0;--s2:#f47230;--s3:#00b894;--bad:#dc3c3d;--good:#006c10}
-@media(prefers-color-scheme:dark){:root{--page:#0b0b0b;--card:#191919;--ink:#efefef;--dim:#9c9c9c;--line:#303030;--axis:#474747;--s1:#338ced;--s2:#e76624;--s3:#00a888;--bad:#eb6263;--good:#53c556}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-header h1{font-size:16px;margin:0}
-nav{display:flex;gap:4px;flex-wrap:wrap}
-nav button{border:0;background:none;padding:6px 10px;border-radius:6px}
-nav button[aria-current=page]{background:var(--line);font-weight:600}
-main{max-width:1200px;margin:0 auto;padding:16px}
-section{display:none}section.on{display:block}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
-.card h2{font-size:15px;margin:0 0 10px}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px}
-label{display:grid;gap:3px;color:var(--dim);font-size:12px}
-label.in{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink)}
-input,select,button,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--axis);border-radius:6px;padding:6px 9px;max-width:100%}
-input[type=number]{width:128px}
-button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
-button.go{background:#1b64be;border-color:#1b64be;color:#fff}
-button.stop{background:#c42f30;border-color:#c42f30;color:#fff;font-weight:600}
-:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
-th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--dim);font-weight:500;font-size:12px}
-.scroll{overflow-x:auto}
-.dim{color:var(--dim)}.bad{color:var(--bad)}.good{color:var(--good)}
-.warn{border-left:3px solid #fbb315;padding:4px 10px;margin:4px 0}
-.tiles{display:flex;flex-wrap:wrap;gap:10px 28px;margin-bottom:8px}
-.tiles div{min-width:90px}.tiles b{display:block;font-size:20px;font-weight:600}
-progress{width:100%;height:8px}
-pre{overflow:auto;max-height:460px;font-size:12px;margin:0}
-.chart h3{font-size:13px;margin:0 0 2px;font-weight:600}
-.u-legend{font-size:12px;text-align:left!important}
-#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:9px 14px;border-radius:8px;display:none;max-width:90vw;z-index:9}
+body{display:grid;grid-template-columns:280px minmax(0,1fr);gap:12px;padding:12px 12px 104px;min-height:100vh}
+aside{position:sticky;top:12px;height:calc(100vh - 116px);display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:12px}
+aside .panel{padding:14px;border-radius:26px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px;letter-spacing:-.01em;padding:14px 14px 6px}
+.brand svg{width:28px;height:28px}
+nav{display:grid;gap:4px}
+nav a{display:flex;align-items:center;gap:14px;min-height:48px;padding:0 14px;border-radius:16px;text-decoration:none;font-weight:600;color:var(--dim)}
+nav a:hover{color:var(--ink)}
+nav a[aria-current]{color:var(--ink);background:linear-gradient(#2c2c30,#222225);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 8px rgba(0,0,0,.5)}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#recent{overflow:auto;display:grid;align-content:start;gap:2px}
+#recent h2{font-size:14px;color:var(--dim);font-weight:600;padding:6px 14px 8px;letter-spacing:0}
+#recent p{padding:0 14px}
+#recent a,.item{display:grid;gap:1px;padding:10px 14px;border-radius:16px;text-decoration:none}
+#recent a:hover,.item:hover{background:#202023}
+#recent a[aria-current]{background:#242428}
+#recent span{font-size:14px;color:var(--dim)}
+main{padding:40px 44px 72px;border-radius:var(--r-l);background:linear-gradient(#151517,#0c0c0d 320px);box-shadow:var(--edge)}
+main>section{max-width:1080px;margin:0 auto}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
+main .panel{background:linear-gradient(#1c1c1f,#161618 120px)}
+.facts{display:grid;gap:14px;margin:0}
+.facts div{display:flex;justify-content:space-between;gap:16px}
+.facts dt{color:var(--dim)}.facts dd{margin:0;text-align:right;font-weight:500;overflow-wrap:anywhere}
+.todo{display:grid;gap:12px;padding:0;margin:0;list-style:none}
+.todo li{display:grid;grid-template-columns:40px 1fr;gap:18px;align-items:center;padding:20px 22px;border-radius:var(--r-m);background:var(--well);box-shadow:var(--sunk)}
+.todo li>i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:linear-gradient(#35353a,#252529);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 3px 6px #000}
+.todo li.ok>i{color:#0a0a0b;background:linear-gradient(#fff,#d6d6dc)}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:0;margin:0;list-style:none}
+.steps li{display:grid;gap:10px;font-size:15px;font-weight:600;color:#85858d}
+.steps li.on,.steps li.ok{color:var(--ink)}
+.steps .track i{transition:width .3s}
+.steps li.ok .track i{width:100%;background:#d6d6dc}
+.steps li.wait .track i{width:36%;animation:wait 1.4s ease-in-out infinite alternate}
+@keyframes wait{to{left:64%}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-radius:var(--r-s);padding:4px;background:var(--well);box-shadow:var(--sunk)}
+.chips input{flex:1;min-width:150px;background:none;box-shadow:none;min-height:40px}
+.chips:focus-within{outline:3px solid #fff;outline-offset:3px}.chips input:focus{outline:0}
+.chips .chip{min-height:40px;border-radius:12px}
+.list{display:grid;gap:4px}
+.item{grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 16px}
+.item a{display:grid;text-decoration:none;min-height:44px;align-content:center}
+.item a b{font-weight:600}.item a span{color:var(--dim);font-size:14px}
+.badge{font-size:14px;font-weight:600;padding:5px 12px;border-radius:99px;background:#2a2a2e;color:#d2d2d8;white-space:nowrap}
+.badge.real{background:#15331d;color:#8be3a1}
+.empty{display:grid;gap:14px;justify-items:start;padding:32px;border-radius:var(--r-m);background:var(--well);box-shadow:var(--sunk)}
+.tests{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.test{display:grid;gap:6px;align-content:start;grid-template-rows:auto 1fr auto;padding:20px;border-radius:var(--r-m);background:var(--well);box-shadow:var(--sunk)}
+.test .key{margin-top:12px}
+.motor{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:12px;align-items:center}
+dialog{color:inherit;border:0;padding:32px;width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 40px);border-radius:var(--r-l);background:linear-gradient(#232327,#18181a 140px);box-shadow:var(--edge),0 40px 80px #000}
+dialog::backdrop{background:rgba(0,0,0,.72)}
+.rate{display:flex;gap:8px}.rate .chip{width:48px;padding:0}
+@media(max-width:1180px){.split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:820px){
+  body{display:block;padding:8px 8px 172px}
+  aside{position:fixed;z-index:21;inset:auto 0 80px;top:auto;height:auto;display:block}
+  aside .brand,#recent{display:none}
+  aside .panel{border-radius:0;padding:6px 10px;background:#161618;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+  nav{grid-template-columns:repeat(3,1fr)}nav a{justify-content:center;gap:8px;padding:0;min-height:46px}
+  main{padding:26px 16px 32px;border-radius:26px}
+  #toast{bottom:156px}
+  .steps li{font-size:13px}
+  .item{gap:12px;padding:10px 6px}.item{grid-template-columns:auto minmax(0,1fr)}.item .badge{grid-column:2;justify-self:start}
+}
 </style>
-<header>
-  <h1>Flywheel Tuner</h1>
-  <nav id="nav"></nav>
-  <span id="link" class="dim" style="margin-left:auto"></span>
-  <button class="stop" id="stop">STOP motor</button>
-</header>
+<aside>
+  <div class="brand"><svg viewBox="0 0 28 28" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="14" r="11.5"/><circle cx="14" cy="14" r="3"/><path d="M14 2.5V11M4 19.8l7.4-4.3M24 19.8l-7.4-4.3"/></svg>Flywheel Tuner</div>
+  <nav class="panel" aria-label="Main">
+    <a href="#tune"><svg viewBox="0 0 24 24"><path d="M5 21v-7M5 10V3M12 21v-9M12 8V3M19 21v-5M19 12V3M2 14h6M9 8h6M16 16h6"/></svg>Tune</a>
+    <a href="#drive"><svg viewBox="0 0 24 24"><path d="M4 18a9.5 9.5 0 1 1 16 0M12 14l4-5"/><circle cx="12" cy="14.5" r="1.5"/></svg>Drive</a>
+    <a href="#library"><svg viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 4.5 20 20"/></svg>Library</a>
+  </nav>
+  <div class="panel" id="recent"></div>
+</aside>
 <main>
-<section id="auto">
-  <div class="card">
-    <h2>Auto Tune</h2>
-    <p>Start the <b>Flywheel Tuner</b> OpMode on the Driver Station first. The robot collects data, this computer finds the gains, and the robot tests them.</p>
-    <div class="row">
-      <label>Robot address<input id="url" size="26"></label><button id="connect">Connect</button>
-    </div><br>
-    <div class="row">
-      <label>Controller<select id="a-ctl"><option value="custom">Custom (recommended)</option><option value="hub">Built-in hub PIDF</option></select></label>
-      <label>Shooting speeds, RPM (optional)<input id="a-speeds" placeholder="2500, 3200, 4000"></label>
-      <label>Search<select id="a-effort"><option>quick</option><option selected>normal</option><option>thorough</option></select></label>
-      <label class="in"><input type="checkbox" id="a-shoot" checked>Test with balls</label>
-    </div>
-    <p class="warn">The flywheel turns at high speed. Remove all balls. Keep hands, hair and clothing away.</p>
-    <div class="row"><label class="in"><input type="checkbox" id="a-clear">The area is clear</label><button class="go" id="a-go" disabled>Start Auto Tune</button><button id="a-next" hidden>Next speed</button><button id="a-cancel" hidden>Cancel</button></div>
+<section id="p-tune">
+  <div id="t-connect" class="stack" hidden>
+    <h1 tabindex="-1">Connect your robot</h1>
+    <ol class="todo">
+      <li id="s-wifi"><i>1</i><div><h3>Join the robot Wi-Fi on this computer</h3><p class="dim">The page connects automatically.</p></div></li>
+      <li id="s-op"><i>2</i><div><h3>Start the Flywheel Tuner OpMode</h3><p class="dim">On the Driver Station, select it in the TeleOp list. Then press INIT and Start.</p></div></li>
+    </ol>
+    <details><summary>Different robot address</summary><form class="row end" id="url-form"><label class="f" style="flex:1;max-width:340px">Address<input id="url" autocomplete="off"></label><button class="key">Use this address</button></form></details>
   </div>
-  <div class="card" id="a-status" hidden><h2 id="a-step"></h2><progress id="a-bar" max="1"></progress><p id="a-detail" class="dim"></p><div id="a-ask"></div><ol id="a-log" class="dim"></ol></div>
-  <div class="card"><h2>Robot setup</h2><p class="dim">The values come from the robot. A new motor or ratio clears the gains.</p>
-    <div class="row"><label>Motor<select id="c-motor"></select></label><label>Flywheel turns / motor turn<input id="c-ratio" type="number" value="1" step="any"></label>
-    <label>Max flywheel RPM<input id="c-max" type="number" placeholder="80 % of free"></label><label>Motor names<input id="c-names" value="flywheel"></label>
-    <label>Reversed (1 or 0)<input id="c-rev" value="0" size="6"></label><button id="c-send" disabled>Send to robot</button></div></div>
+
+  <div id="t-ready" class="stack" hidden>
+    <div class="stack tight"><h1 tabindex="-1">Tune your flywheel</h1><p class="lead">The robot measures the motor, this computer finds the gains, and the robot tests them.</p></div>
+    <div class="split">
+      <div class="panel stack">
+        <div class="stack tight"><label class="f" for="speed-in">Shooting speeds</label><div class="chips" id="speeds"><input id="speed-in" inputmode="numeric" placeholder="For example 2500, 3200"></div><p class="dim small">Speeds that you use in a match, in RPM. If you do not know them, keep this empty.</p></div>
+        <label class="toggle"><input type="checkbox" class="switch" id="a-shoot" checked><span><b>Test with balls</b><br><span class="dim small">After the first tune, the page tells you when to load balls.</span></span></label>
+        <details><summary>More options</summary><div class="stack">
+          <div class="stack tight"><h3>Controller</h3><div><div id="a-ctl"></div></div><p class="dim small">Custom runs in your robot code and corrects for battery voltage. Hub PIDF runs in the hub.</p></div>
+          <div class="stack tight"><h3>Search</h3><div><div id="a-effort"></div></div><p class="dim small">A longer search tries more gains.</p></div>
+        </div></details>
+        <p class="note"><span>The flywheel turns at high speed. Remove all balls, and keep hands, hair and clothing away.</span></p>
+        <div class="row"><button class="key main big" id="a-go"><span>Hold to start</span></button></div>
+      </div>
+      <div class="panel stack"><h2>Robot setup</h2><dl class="facts" id="facts"></dl><button class="key" id="setup-open">Change setup</button></div>
+    </div>
+  </div>
+
+  <div id="t-run" class="stack" hidden>
+    <div class="stack tight"><h1 tabindex="-1" id="run-title"></h1><p class="lead" id="run-text"></p></div>
+    <ol class="steps" id="run-steps"></ol>
+    <div id="run-ask" class="panel stack" hidden></div>
+    <div class="panel"><div id="run-chart"></div></div>
+    <div class="row"><button class="key main" id="a-next" hidden>Next speed</button><button class="key" id="a-cancel">Cancel Auto Tune</button></div>
+  </div>
+
+  <div id="t-done" class="stack" hidden></div>
 </section>
-<section id="live">
-  <div class="card"><div class="tiles" id="l-tiles"></div><div class="row">
-    <label>Target RPM<input id="l-rpm" type="number" value="2500" step="50"></label><button class="go" id="l-spin">Spin</button>
-    <label>Plan<select id="l-plan"><option>characterize</option><option>validate</option><option>holds</option><option>shoot</option></select></label>
-    <label>Speeds (optional)<input id="l-speeds" placeholder="2500, 3500"></label><button id="l-run">Run plan</button><button id="l-mark">Mark a shot</button><button id="l-next">Next speed</button>
-  </div><p class="dim">The motor stops 2 s (spin) or 5 s (plan) after this page closes or loses its connection.</p></div>
-  <div class="card chart" id="l-vel"></div><div class="two"><div class="card chart" id="l-pow"></div><div class="card chart" id="l-volt"></div></div>
-  <div class="card"><h2>Gains</h2><div class="row" id="g-fields"></div><p></p><div class="row"><button id="g-load">Read from robot</button><button class="go" id="g-send">Send to robot</button></div></div>
+
+<section id="p-drive" class="stack" hidden>
+  <h1 tabindex="-1">Drive</h1>
+  <div class="split" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))">
+    <div class="panel stack"><div id="dial"></div>
+      <div class="row" style="justify-content:center"><button class="key main big" id="spin"><span>Hold to spin</span></button></div>
+      <p class="dim small" style="text-align:center">Turn the knob to set the speed. The motor stops 2&nbsp;s after this page closes.</p></div>
+    <div class="panel stack"><div id="l-vel"></div><div class="stats" id="l-stats"></div></div>
+  </div>
+  <div class="panel stack"><div class="row"><h2>Tests</h2><label class="f push" style="grid-auto-flow:column;align-items:center">Speeds, RPM<input id="l-speeds" placeholder="Automatic" style="width:190px"></label></div>
+    <div class="tests" id="tests"></div>
+    <div class="row" id="shot-keys" hidden><button class="key" id="l-mark">Mark a shot</button><button class="key" id="l-next">Next speed</button></div></div>
+  <details class="panel" id="gains"><summary><h2>Gains on the robot</h2></summary><div class="stack"><div id="g-fields" class="stack"></div><div class="row"><button class="key main" id="g-send" disabled>Send to robot</button><button class="key" id="g-load">Discard changes</button></div></div></details>
 </section>
-<section id="data">
-  <div class="card"><h2>Data</h2><div class="row"><label>Add CSV logs<input type="file" id="d-file" accept=".csv" multiple></label><button id="d-pull">Copy new runs from robot</button></div><br><div id="d-list" class="scroll"></div></div>
-  <div class="card"><h2>Tune from selected data</h2><div class="row">
-    <label>Controller<select id="t-ctl"><option value="custom">custom</option><option value="hub">hub</option></select></label>
-    <label>Parameters<select id="t-params"><option value="">All (default)</option><option value="pd">kP, kD</option><option value="pd,i">kP, kI, kD</option><option value="filter">Filters</option><option value="ff">kS, kV</option><option value="hub,hub_f">Hub PIDF</option></select></label>
-    <label>Feedforward<select id="t-ff"><option>auto</option><option>regression</option><option>lut</option><option>regression_lut</option></select></label>
-    <label>Voltage<select id="t-volt"><option>auto</option><option>off</option></select></label>
-    <label>Speeds<input id="t-speeds" placeholder="default"></label>
-    <label>Shot speed loss, %<input id="t-drop" type="number" placeholder="auto"></label>
-    <label>Search<select id="t-effort"><option>quick</option><option selected>normal</option><option>thorough</option></select></label>
-    <label>Name<input id="t-name" value="tuned" size="10"></label></div>
-    <details><summary>Objective weights</summary><div class="row" id="t-weights"></div></details><br>
-    <button class="go" id="t-go">Tune</button> <span id="job" class="dim"></span></div>
-  <div class="card" id="v-info" hidden></div>
-  <div id="v-charts"></div>
+
+<section id="p-library" class="stack" hidden>
+  <div class="row"><h1 tabindex="-1">Library</h1><div class="push"><div id="lib-kind"></div></div></div>
+  <div id="lib-results" class="panel stack"></div>
+  <div id="lib-data" class="panel stack" hidden>
+    <div class="row"><button class="key" id="d-pull">Copy from robot</button><label class="key">Add CSV files<input type="file" id="d-file" accept=".csv" multiple></label><button class="key main push" id="d-tune" disabled>Tune from selected</button></div>
+    <p id="job" class="dim" role="status" hidden></p>
+    <div id="d-list" class="list"></div><p class="dim small" id="folder"></p>
+  </div>
 </section>
-<section id="results"><div class="card"><h2>Results</h2><div id="r-list" class="scroll"></div><br><button id="r-compare">Compare selected</button></div><div id="r-view"></div></section>
+<section id="p-view" class="stack" hidden></section>
 </main>
+<div class="bar" id="bar"></div>
 <div id="toast" role="status"></div>
-<script>
-const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const num=(v,d=3)=>v==null?'-':Number(v).toLocaleString('en',{maximumSignificantDigits:d+1,useGrouping:false});
-const pct=v=>v==null?'-':(v*100).toFixed(2)+' %',list=s=>s.split(/[ ,]+/).filter(Boolean).map(Number);
-let toastT;function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>$('toast').style.display='none',6000)}
-async function api(path,body,raw){const o=body===undefined?{}:{method:'POST',headers:{'X-Flywheel':'1'},body:raw?body:JSON.stringify(body)};
-  const r=await fetch('/api/'+path,o),j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j}
-const act=f=>async e=>{try{await f(e)}catch(x){toast(x.message)}};
-const tabs={auto:'Auto Tune',live:'Live',data:'Data',results:'Results'};let tab='auto';
-for(const[k,v]of Object.entries(tabs)){const b=document.createElement('button');b.textContent=v;b.dataset.k=k;b.onclick=()=>show(k);$('nav').append(b)}
-function show(k){tab=k;document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==k));document.querySelectorAll('nav button').forEach(b=>b.dataset.k==k?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(k=='data')files();if(k=='results')results();for(const c of charts)c.fit()}
-const charts=new Set();
-function chart(el,title,x,series,h=210){el.innerHTML='<h3>'+esc(title)+'</h3>';const box=document.createElement('div');el.append(box);
-  const axis={stroke:()=>css('--dim'),grid:{stroke:()=>css('--line'),width:1},ticks:{stroke:()=>css('--axis'),width:1}};
-  const c={el,fit(){const w=el.clientWidth-30;if(w>50)u.setSize({width:w,height:h})}};
-  const u=new uPlot({width:Math.max(260,el.clientWidth-30),height:h,scales:{x:{time:false}},cursor:{points:{size:8}},legend:{show:true},
-    axes:[{...axis,label:x,labelSize:18,size:34},{...axis,size:58}],
-    series:[{label:x,value:(_,v)=>num(v)},...series.map((s,i)=>({label:s[0],stroke:()=>css(s[1]||'--s'+(i+1)),width:2,dash:s[2]?[6,4]:undefined,points:{show:!!s[3],size:8},paths:s[3]&&s[3]!='line'?()=>null:undefined,value:(_,v)=>num(v)}))]},[[],...series.map(()=>[])],box);
-  c.u=u;charts.add(c);return u}
-const drop=el=>{for(const c of[...charts])if(el.contains(c.el)){c.u.destroy();charts.delete(c)}el.innerHTML=''};
-addEventListener('resize',()=>charts.forEach(c=>c.fit()));
-matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>charts.forEach(c=>c.u.redraw()));
 
-const vel=chart($('l-vel'),'Speed, RPM','Time, s',[['Target','--s2',1],['Measured','--s1']],260),pow=chart($('l-pow'),'Motor power','Time, s',[['Power','--s1']]),volt=chart($('l-volt'),'Battery, V','Time, s',[['Voltage','--s1']]);
-let live=[[],[],[],[],[]],since=0,spinning=false,t0=null,polling=false;
-async function poll(){if(polling)return;polling=true;try{const s=await api('robot/state?since='+since);
-  if(s.online){if(s.next<since){since=0;live=live.map(()=>[]);t0=null}else since=s.next;for(const r of s.rows){t0??=r[0];live[0].push(r[0]-t0);for(let i=1;i<5;i++)live[i].push(r[i])}
-    const n=live[0].length-750;if(n>0)live.forEach(a=>a.splice(0,n));
-    if(tab=='live'){vel.setData([live[0],live[1],live[2]]);pow.setData([live[0],live[3]]);volt.setData([live[0],live[4]]);const k=live[0].length-1;
-      if(k>=0)$('l-tiles').innerHTML=[['Speed',num(live[2][k])+' RPM'],['Target',num(live[1][k])+' RPM'],['Power',num(live[3][k],2)],['Battery',num(live[4][k],2)+' V'],['Loop',s.loopMs+' ms']].map(a=>`<div><span class="dim">${a[0]}</span><b>${a[1]}</b></div>`).join('')}
-    if(spinning){if(s.mode=='spin'||s.mode=='run')api('robot/command',{cmd:'beat'}).catch(()=>{});else if(s.mode=='fault')spinning=false}}
-  $('link').textContent=(s.online?'Robot: ':'Robot connected. ')+(s.segment||s.message);$('link').className=s.mode=='fault'?'bad':'dim'}
-  catch(e){$('link').textContent='Robot is not connected';$('link').className='dim'}if(!haveSetup&&!first&&$('link').textContent!='Robot is not connected')try{await readSetup()}catch{}polling=false;setTimeout(poll,tab=='live'||spinning?120:700)}
-$('stop').onclick=act(async()=>{spinning=false;try{await api('auto/cancel',{})}catch{}await api('robot/command',{cmd:'stop'});toast('Stop sent')});
-$('l-spin').onclick=act(async()=>{if(!confirm('The flywheel will turn. Is the area clear?'))return;await api('robot/command',{cmd:'spin',rpm:+$('l-rpm').value});spinning=true});
-$('l-run').onclick=act(async()=>{const b={cmd:'start',plan:$('l-plan').value},r=list($('l-speeds').value);if(r.length)b.rpm=r;if(!confirm('The flywheel will turn at high speed. Is the area clear?'))return;await api('robot/command',b);spinning=true});
-$('l-mark').onclick=act(()=>api('robot/command',{cmd:'mark'}));$('l-next').onclick=act(()=>api('robot/command',{cmd:'next'}));
+<dialog id="setup" aria-labelledby="setup-h"><form class="stack">
+  <h2 id="setup-h">Robot setup</h2>
+  <label class="f">Motor<select id="c-motor"></select></label>
+  <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><label class="f">Flywheel turns for each motor turn<input id="c-ratio" type="number" step="any" min="0"></label><label class="f">Maximum flywheel RPM<input id="c-max" type="number" min="0" step="any" placeholder="80 % of free speed"></label></div>
+  <div class="stack tight"><h3>Motors in the robot configuration</h3><div class="stack tight" id="c-motors"></div><div><button type="button" class="key" id="c-add">Add motor</button></div></div>
+  <p class="note" id="c-warn" hidden><span>A new motor or ratio clears the gains on the robot.</span></p>
+  <div class="row"><button class="key main" id="c-send">Send to robot</button><button type="button" class="key" data-close>Cancel</button></div>
+</form></dialog>
 
-const G=[['gains','kP'],['gains','kI'],['gains','kD'],['gains','iZone'],['feedforward','kS'],['feedforward','kV'],['feedforward','kA'],['feedforward','maxAccel'],['filter','windowS'],['filter','velocityTauS'],['filter','derivativeTauS'],['voltage','exponent'],['hub','p'],['hub','i'],['hub','d'],['hub','f']];let cfg;
-const NAMES={kP:'kP, power/RPM',kI:'kI, power/(RPM s)',kD:'kD, power s/RPM',iZone:'I zone, RPM',kS:'kS, power',kV:'kV, power/RPM',kA:'kA, power s/RPM',maxAccel:'Max accel, RPM/s',windowS:'Speed window, s',velocityTauS:'Speed filter, s',derivativeTauS:'D filter, s',exponent:'Voltage exponent'};
-const gid=g=>'g-'+g.join('-');
-$('g-fields').innerHTML='<label>Controller<select id="g-ctl"><option>custom</option><option>hub</option></select></label><label>Velocity<select id="g-src"><option>hub</option><option>position</option></select></label><label>Feedforward<select id="g-mode"><option>regression</option><option>lut</option><option>regression_lut</option></select></label>'+G.map(g=>`<label>${g[0]=='hub'?'hub '+g[1].toUpperCase():NAMES[g[1]]||g[1]}<input type="number" step="any" id="${gid(g)}"></label>`).join('');
-async function readCfg(){cfg=await api('robot/config');for(const g of G)$(gid(g)).value=+Number(cfg[g[0]][g[1]]).toPrecision(6);$('g-ctl').value=cfg.controller;$('g-src').value=cfg.filter.source;$('g-mode').value=cfg.feedforward.mode}
-$('g-load').onclick=act(readCfg);
-$('g-send').onclick=act(async()=>{if(!cfg)throw Error('Read the gains from the robot first');for(const g of G){const v=$(gid(g)).value;if(v==='')throw Error(g[1]+' is empty');if(+Number(cfg[g[0]][g[1]]).toPrecision(6)!=+v)cfg[g[0]][g[1]]=+v}
-  cfg.controller=$('g-ctl').value;cfg.filter.source=$('g-src').value;cfg.feedforward.mode=$('g-mode').value;cfg.name='manual';await api('robot/config',cfg);toast('Gains sent')});
-
-$('connect').onclick=act(async()=>{await api('robot/url',{url:$('url').value});since=0;haveSetup=false;const s=await api('robot/state?since=0');toast(s.online?'Connected':'Connected. '+s.message)});
-$('a-clear').onchange=()=>$('a-go').disabled=!$('a-clear').checked;
-$('a-go').onclick=act(async()=>{await api('auto/start',{controller:$('a-ctl').value,speeds:list($('a-speeds').value),effort:$('a-effort').value,shooting:$('a-shoot').checked,clear:$('a-clear').checked});$('a-clear').checked=false;$('a-go').disabled=true;asked=null;seen=null});
-$('a-next').onclick=act(()=>api('robot/command',{cmd:'next'}));
-$('a-cancel').onclick=act(()=>api('auto/cancel',{}));
-$('c-send').onclick=act(async()=>{const m=$('c-names').value.split(/[ ,]+/).filter(Boolean),r=list($('c-rev').value);const c=await api('robot/setup',{motor:$('c-motor').value,ratio:+$('c-ratio').value,maxRpm:+$('c-max').value||null,hardware:{motors:m,reversed:m.map((_,i)=>!!r[i])}});toast((c.cleared?'Setup sent. The gains are cleared, because the motor or ratio changed. ':'Setup sent. The gains did not change. ')+'Start the OpMode again');});
-async function readSetup(){const h=await api('robot/setup');$('c-motor').value=h.motor;$('c-ratio').value=+h.ratio.toFixed(6);$('c-max').value=h.maxRpm;$('c-names').value=h.motors.join(', ');$('c-rev').value=h.reversed.map(x=>x?1:0).join(', ');$('c-send').disabled=!$('c-motor').value;haveSetup=true}
-let haveSetup=false,asked=null,seen=null,first=true,tags=[];
-async function status(){try{const s=await api('state');if(first){first=false;$('url').value=s.robot;tags=s.tags;$('c-motor').innerHTML=Object.entries(s.motors).map(([k,m])=>`<option value="${esc(k)}">${esc(m.name)}</option>`).join('');$('t-weights').innerHTML=Object.entries(s.weights).map(([k,v])=>`<label>${k.replace('_',' ')}<input type="number" min="0" step="0.5" data-w="${k}" value="${v}"></label>`).join('')}
-  const a=s.auto;$('a-status').hidden=!a;$('a-cancel').hidden=!a||a.done;$('a-next').hidden=!a||a.done||a.step!='shoot'||!!a.wait;if(a){$('a-step').textContent=a.error?'Stopped: '+a.error:a.step;$('a-step').className=a.error?'bad':'';$('a-bar').hidden=a.done;$('a-bar').value=a.progress;if(!a.done&&!a.progress)$('a-bar').removeAttribute('value');$('a-detail').textContent=a.detail;$('a-log').innerHTML=a.log.map(x=>`<li>${esc(x)}</li>`).join('');
-    const w=a.wait?a.wait.kind+a.log.length:null;if(w!=asked){asked=w;ask(a.wait)}if(a.done&&a.error&&a.result)$('a-detail').textContent='The last validated result is '+a.result+'. Open it in Results.';if(a.done&&!a.error&&a.result&&seen!=a.result){seen=a.result;if(tab=='auto'){show('results');open_(a.result)}}}
-  const j=s.job;$('job').textContent=j.name?(j.error?'Error: '+j.error:j.done?'Complete':`${j.step} ${Math.round(j.progress*100)} %`):'';$('job').className=j.error?'bad':'dim';$('t-go').disabled=!j.done;
-  if(waiting&&j.done){waiting=false;if(j.error)toast(j.error);else{show('results');open_(j.result)}}}catch{$('link').textContent='The tuner program is not running'}setTimeout(status,600)}
-const rate=()=>'<div class="row"><label title="A low rating makes the selected problems count more">Rating (5 = good)<select data-rate><option value="">-</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>'+tags.map(t=>`<label class="in"><input type="checkbox" data-tag="${t}">${t}</label>`).join('')+'<label>Note<input data-note></label><label class="in"><input type="checkbox" data-reject>reject</label></div>';
-const fb=el=>({rating:+el.querySelector('[data-rate]').value||null,tags:[...el.querySelectorAll('[data-tag]:checked')].map(x=>x.dataset.tag),note:el.querySelector('[data-note]').value,reject:el.querySelector('[data-reject]').checked});
-function ask(w){const e=$('a-ask');if(!w){e.innerHTML='';return}e.innerHTML='<p>'+esc(w.text)+'</p>'+(w.kind=='rate'?rate():'')+'<br><div class="row"></div>';const r=e.lastChild;
-  for(const[t,a]of w.kind=='rate'?[['Accept','accept'],['Refine','refine']]:[['Start the shooting test','continue'],['Skip','skip']]){const b=document.createElement('button');b.textContent=t;if(a=='continue'||a=='accept')b.className='go';b.onclick=act(()=>api('auto/answer',{action:a,feedback:w.kind=='rate'?fb(e):{}}));r.append(b)}}
-
-let waiting=false;
-const picked=(el,n)=>[...el.querySelectorAll(`input[name=${n}]:checked`)].map(x=>x.value);
-async function files(){const f=(await api('data')).files.reverse(),old=picked($('d-list'),'f');$('d-list').innerHTML=f.length?'<table><tr><th></th><th>File</th><th></th></tr>'+f.map(n=>`<tr><td><input type="checkbox" name="f" aria-label="select ${esc(n)}" value="${esc(n)}" ${old.includes(n)?'checked':''}></td><td>${esc(n)}</td><td><button data-v="${esc(n)}">View</button></td></tr>`).join('')+'</table>':'<p class="dim">No data. Run a plan on the robot, or add a CSV log.</p>';
-  $('d-list').querySelectorAll('[data-v]').forEach(b=>b.onclick=act(()=>view(b.dataset.v,$('v-charts'),$('v-info'))))}
-async function view(n,el,info,model){const v=await api('data/view?name='+encodeURIComponent(n)+(model?'&model='+model:'')),c=v.columns;drop(el);if(info){info.hidden=false;info.innerHTML=`<h2>${esc(n)}</h2><p><b class="${v.usable?'good':'bad'}">${v.usable?'Usable':'Not usable'}</b>${v.simulated?' (simulated robot)':''}. ${v.timing.rows} rows, loop ${num(v.timing.median_ms,2)} ms, max ${num(v.timing.max_ms,2)} ms.</p>`+v.issues.map(i=>`<p class="warn">${esc(i)}</p>`).join('')+v.shots.map(s=>`<p>${s.rpm} RPM: ${s.shots} shots, speed loss ${pct(s.drop)}, recovery ${num(s.recovery)} s</p>`).join('')}
-  const add=(t,s,d)=>{const x=document.createElement('div');x.className='card chart';el.append(x);chart(x,t,'Time, s',s).setData([c.t,...d])};
-  add('Speed, RPM',[['Target','--s2',1],['Measured','--s1']],[c.target,c.rpm]);if(c.residual)add('Model error in open loop, RPM',[['Model - measured','--s1']],[c.residual]);add('Acceleration, RPM/s',[['Acceleration','--s1']],[c.accel]);if(c.power.filter(a=>a!=null).length>c.t.length/2)add('Motor power',[['Power','--s1']],[c.power]);add('Battery, V',[['Voltage','--s1']],[c.volts]);if(c.amps.some(a=>a!=null))add('Motor current, A',[['Current','--s1']],[c.amps])}
-$('d-file').onchange=act(async e=>{for(const f of e.target.files)await api('data?name='+encodeURIComponent(f.name.replace(/[^\w.-]/g,'_')),await f.text(),true);e.target.value='';files()});
-$('d-pull').onclick=act(async()=>{const n=(await api('robot/pull',{})).names;toast(n.length+' new files');files()});
-$('t-go').onclick=act(async()=>{const f=picked($('d-list'),'f');if(!f.length)throw Error('Select one or more data files');const w={};document.querySelectorAll('[data-w]').forEach(i=>{if(i.value!=i.defaultValue)w[i.dataset.w]=+i.value});
-  await api('tune',{files:f,controller:$('t-ctl').value,params:$('t-params').value,ff_mode:$('t-ff').value,voltage:$('t-volt').value,speeds:list($('t-speeds').value).length?list($('t-speeds').value):null,drop:+$('t-drop').value/100,effort:$('t-effort').value,name:$('t-name').value||'tuned',weights:Object.keys(w).length?w:null,presets:['balanced','fast','smooth']});waiting=true});
-
-async function results(){const r=(await api('results')).results,old=picked($('r-list'),'r');$('r-list').innerHTML=r.length?'<table><tr><th></th><th>Result</th><th>Controller</th><th>Motor</th><th>Model</th><th>Simulation score</th><th>Robot score</th><th>Evidence</th><th></th></tr>'+r.map(x=>`<tr><td><input type="checkbox" name="r" aria-label="select ${esc(x.id)}" value="${esc(x.id)}" ${old.includes(x.id)?'checked':''}></td><td>${esc(x.id)}</td><td>${esc(x.controller)}</td><td>${esc(x.motor)}</td><td>${esc(x.confidence)}</td><td>${num(x.simulated)}</td><td>${num(x.measured)}</td><td>${esc(x.evidence)}</td><td><button data-o="${esc(x.id)}">Open</button></td></tr>`).join('')+'</table><p class="dim">A lower score is better. The simulation score includes shots and hard conditions. The robot score includes only speed steps. Do not compare one with the other.</p>':'<p class="dim">No results. Use Auto Tune, or tune from data.</p>';
-  $('r-list').querySelectorAll('[data-o]').forEach(b=>b.onclick=act(()=>open_(b.dataset.o)))}
-$('r-compare').onclick=act(async()=>{const ids=picked($('r-list'),'r');if(ids.length<2)throw Error('Select two or more results');const c=await api('compare?ids='+ids.join(','));drop($('r-view'));const k=Object.keys(c.rows[0]).filter(x=>x!='id');
-  $('r-view').innerHTML='<div class="card"><h2>Comparison</h2>'+(c.same_conditions?'<p class="good">The conditions are the same.</p>':c.warnings.map(w=>`<p class="warn">Not the same conditions. ${esc(w)}</p>`).join(''))+'<div class="scroll"><table><tr><th></th>'+c.rows.map(r=>`<th>${esc(r.id)}</th>`).join('')+'</tr>'+k.map(n=>`<tr><th>${esc(n)}</th>${c.rows.map(r=>`<td>${typeof r[n]=='number'?num(r[n]):Array.isArray(r[n])?r[n].map(v=>num(v)).join(' '):esc(r[n]??'-')}</td>`).join('')}</tr>`).join('')+'</table></div></div>'});
-async function open_(id){const r=await api('result?id='+id),v=$('r-view');drop(v);const m=r.measured,ev=m?(m.simulated?'Tested on a simulated robot':'Measured on the robot'):'Simulation only. Not tested on a robot';
-  v.innerHTML=`<div class="card"><h2>${esc(id)}</h2><p><b class="${m&&!m.simulated?'good':''}">${ev}</b></p>${r.warnings.map(w=>`<p class="warn">${esc(w)}</p>`).join('')}
-  <div class="tiles">${(r.config.controller=='hub'?['p','i','d','f'].map(k=>['hub '+k.toUpperCase(),r.config.hub[k]]):[...['kP','kI','kD'].map(k=>[k,r.config.gains[k]]),...['kS','kV'].map(k=>[k,r.config.feedforward[k]])]).map(a=>`<div><span class="dim">${a[0]}</span><b>${num(a[1],2)}</b></div>`).join('')}</div>
-  <div class="row"><button class="go" id="r-send">Send to robot</button>${['config.json','TunedFlywheel.java','report.txt'].map(n=>`<a href="/api/file?id=${id}&name=${n}">${n}</a>`).join('')}</div></div>
-  <div class="card"><h2>Candidates in simulation</h2><div class="scroll"><table><tr><th></th><th>Score</th><th>Failed</th><th>Recovery after limit</th><th>Settle after limit</th><th>Overshoot</th><th>Ripple</th><th></th></tr>${r.candidates.map((c,i)=>{const q=c.robust.median;return`<tr><td>${esc(c.name)}</td><td>${num(c.robust.score)}</td><td>${pct(c.robust.fail_share)}</td><td>${num(q.recovery)} s</td><td>${num(q.settle)} s</td><td>${pct(q.overshoot)}</td><td>${pct(q.oscillation)}</td><td>${i==r.chosen?'<b>in use</b>':`<button data-c="${i}">Use</button>`}</td></tr>`}).join('')}</table></div><p class="dim">"Limit" is the time that the motor needs at full power.</p></div>
-  ${m?`<div class="card"><h2>${m.simulated?'Simulated robot':'Measured'} steps</h2><div class="scroll"><table><tr><th>From</th><th>To, RPM</th><th>Rise</th><th>Settle after limit</th><th>Overshoot</th><th>Error</th><th>Ripple</th></tr>${m.steps.map(s=>`<tr><td>${num(s.start)}</td><td>${num(s.rpm)}</td><td>${num(s.rise_total,2)} s</td><td>${num(s.settle,2)} s</td><td>${pct(s.overshoot)}</td><td>${pct(s.steady_error)}</td><td>${pct(s.oscillation)}</td></tr>`).join('')}</table></div>${r.shooting.map(s=>`<p>${s.rpm} RPM: ${s.shots} shots, speed loss ${pct(s.drop)}, recovery ${num(s.recovery)} s (sd ${num(s.recovery_std)})</p>`).join('')}</div>`:''}
-  <div class="two"><div class="card chart" id="r-lut"></div><div class="card chart" id="r-conv"></div></div><div id="r-run"></div>
-  <div class="card"><h2>Driver feedback</h2><div id="r-fb">${rate()}</div><br><button id="r-refine">Refine with all data</button></div>
-  <div class="card"><details><summary>Report</summary><pre id="r-rep"></pre></details></div>`;
-  const ps=r.points,x=[...new Set([...(r.lut?r.lut.rpm:[]),...ps.map(p=>p.rpm)])].sort((a,b)=>a-b),f=r.config.feedforward,at=(q)=>{const l=r.lut;if(!l||q<l.rpm[0]||q>l.rpm.at(-1))return null;let i=0;while(i<l.rpm.length-2&&q>l.rpm[i+1])i++;return l.power[i]+(q-l.rpm[i])/(l.rpm[i+1]-l.rpm[i])*(l.power[i+1]-l.power[i])};
-  chart($('r-lut'),'Feedforward power at 12 V','Speed, RPM',[['Measured','--s2',0,'dots'],['kS + kV','--s1'],['LUT','--s3',1]]).setData([x,x.map(q=>ps.find(p=>p.rpm==q)?.power??null),x.map(q=>f.kS+f.kV*q),x.map(at)]);
-  const n=Math.max(...r.candidates.map(c=>c.history.length));chart($('r-conv'),'Optimizer cost','Generation',r.candidates.map(c=>[c.name])).setData([[...Array(n).keys()],...r.candidates.map(c=>[...c.history,...Array(n-c.history.length).fill(null)])]);
-  const run=m?m.run:r.data.find(d=>d.usable)?.name;if(run)view(run,$('r-run'),null,id).catch(()=>{});
-  $('r-send').onclick=act(async()=>{await api('robot/result',{id});toast('Config sent to robot')});v.querySelectorAll('[data-c]').forEach(b=>b.onclick=act(async()=>{await api('choose',{id,index:+b.dataset.c});open_(id)}));
-  $('r-refine').onclick=act(async()=>{const q=fb($('r-fb'));q.candidate=r.candidates[r.chosen].name;await api('refine',{id,feedback:q.rating||q.tags.length||q.reject||q.note?[q]:[]});waiting=true;toast('Refine started')});
-  $('r-rep').textContent=await(await fetch(`/api/file?id=${id}&name=report.txt&show=1`)).text()}
-show('auto');status();poll();
-</script>
+<dialog id="tune-from" aria-labelledby="tf-h"><form class="stack">
+  <h2 id="tf-h">Tune from recordings</h2>
+  <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+    <label class="f">Name<input id="t-name" value="tuned"></label>
+    <label class="f">Speeds, RPM<input id="t-speeds" placeholder="Automatic"></label>
+    <label class="f">Controller<select id="t-ctl"><option value="custom">Custom</option><option value="hub">Hub PIDF</option></select></label>
+    <label class="f">Search<select id="t-effort"><option value="quick">Quick</option><option value="normal" selected>Normal</option><option value="thorough">Thorough</option></select></label>
+  </div>
+  <details><summary>More options</summary><div class="stack"><div class="fields">
+    <label class="f">Change only<select id="t-params"><option value="">All gains</option><option value="pd">kP, kD</option><option value="pd,i">kP, kI, kD</option><option value="filter">Filters</option><option value="ff">kS, kV</option><option value="hub,hub_f">Hub PIDF</option></select></label>
+    <label class="f">Feedforward<select id="t-ff"><option value="auto">Automatic</option><option value="regression">kS + kV</option><option value="lut">Table</option><option value="regression_lut">kS + kV + table</option></select></label>
+    <label class="f">Battery correction<select id="t-volt"><option value="auto">Automatic</option><option value="off">Off</option></select></label>
+    <label class="f">Speed loss for each shot, %<input id="t-drop" type="number" placeholder="Automatic"></label></div>
+    <h3>Importance</h3><div class="fields" id="t-weights"></div></div></details>
+  <div class="row"><button class="key main" id="t-go">Start</button><button type="button" class="key" data-close>Cancel</button></div>
+</form></dialog>
+<script src="uplot.js"></script>
+<script src="ui.js"></script>
+<script src="tuner.js"></script>
 </html>

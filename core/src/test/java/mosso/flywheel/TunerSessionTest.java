@@ -185,6 +185,7 @@ public class TunerSessionTest {
 
     @Test
     public void webPageIsInTheJar() {
-        assertEquals(200, new TunerApi(folder.getRoot()).handle("GET", "/flywheel/uplot.js", null, "", false).code);
+        for (String name : new String[]{"uplot.js", "uplot.css", "ui.js", "ui.css", "figtree.woff2"})
+            assertEquals(name, 200, new TunerApi(folder.getRoot()).handle("GET", "/flywheel/" + name, null, "", false).code);
     }
 }

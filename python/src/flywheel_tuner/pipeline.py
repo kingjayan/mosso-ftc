@@ -166,7 +166,7 @@ def attach(result, run, model):
         result["prediction"] = evaluate.prediction(run, model)
         result["config"]["meta"]["evidence"] = "simulated robot" if run.simulated else "measured"
         if result["prediction"] and result["prediction"]["rms_pct"] > 4:
-            result["warnings"].append(f"{MISS} {result['prediction']['rms_pct']:.1f} %. Refine with this run")
+            result["warnings"].append(f"{MISS} {result['prediction']['rms_pct']:.1f} %. Tune again with this run")
     s = evaluate.shooting(run)
     if s:
         result["shooting"] = s
@@ -236,7 +236,7 @@ def finish(store, result, previous=None):
         text = "shot drop: assumed, because there is no shooting data"
         if len(drops) >= 3:
             typical = sorted(drops)[len(drops) // 2]
-            text = f"shot drop: the optimizer assumed {result['shot_drop']['value']:.0%}, the shots show {typical:.0%}. Refine to use it"
+            text = f"shot drop: the optimizer assumed {result['shot_drop']['value']:.0%}, the shots show {typical:.0%}. Tune again to use it"
         result["warnings"].append(text)
     result["config"] = check(result["config"])
     store.save(result, report.text(result), export.java(result["config"]))
