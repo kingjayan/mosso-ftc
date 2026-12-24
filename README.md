@@ -39,8 +39,8 @@ Install before you connect to the robot network. After that, the tool does not n
 2. Connect the computer to the robot Wi-Fi.
 3. Start the **Flywheel Tuner** OpMode.
 4. Run `flywheel serve`. A page opens at http://127.0.0.1:8787.
-5. Set the motor, ratio and motor names. Send them to the robot. Start the OpMode again.
-6. Press **Start Auto Tune**.
+5. Open **Change setup**. Set the motor, ratio and motor names, and send them. Start the OpMode again.
+6. Hold **Hold to start** until the test starts.
 
 At the end, the robot saves the result in `/sdcard/FIRST/flywheel/flywheel.json`.
 The robot also has its own page at http://192.168.43.1:8080/flywheel. It does not need the computer.
@@ -82,3 +82,4 @@ flywheel export <id> --java -o TunedFlywheel.java
 
 - [User guide](docs/guide.md)
 - [Contributing](CONTRIBUTING.md)
+- [License: MIT](LICENSE), [third-party code](THIRD_PARTY.md)
