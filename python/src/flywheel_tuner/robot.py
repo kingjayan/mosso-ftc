@@ -1,3 +1,4 @@
+import contextlib
 import json
 import time
 import urllib.error
@@ -29,10 +30,8 @@ class Robot:
                 return r.read().decode("utf-8")
         except urllib.error.HTTPError as e:
             text = e.read().decode("utf-8", "replace")
-            try:
+            with contextlib.suppress(ValueError, KeyError, TypeError):
                 text = json.loads(text)["error"]
-            except (ValueError, KeyError, TypeError):
-                pass
             raise RobotError(f"the robot refused: {text}") from None
         except (urllib.error.URLError, OSError) as e:
             raise RobotError(f"cannot connect to {self.url}: {getattr(e, 'reason', e)}") from None
