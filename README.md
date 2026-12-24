@@ -42,7 +42,7 @@ Install before you connect to the robot network. After that, the tool does not n
 5. Set the motor, ratio and motor names. Send them to the robot. Start the OpMode again.
 6. Press **Start Auto Tune**.
 
-The robot saves the result in `/sdcard/FIRST/flywheel/flywheel.json`.
+At the end, the robot saves the result in `/sdcard/FIRST/flywheel/flywheel.json`.
 The robot also has its own page at http://192.168.43.1:8080/flywheel. It does not need the computer.
 
 ## Use
@@ -55,7 +55,7 @@ flywheel.update();
 if (flywheel.atSpeed(40)) feed();
 ```
 
-See [examples](examples) and [integration](docs/integration.md).
+See [examples](examples) and the [user guide](docs/guide.md).
 
 ## Try it without a robot
 
@@ -80,8 +80,5 @@ flywheel export <id> --java -o TunedFlywheel.java
 
 ## Documents
 
-- [Architecture and decisions](docs/architecture.md)
-- [Controller equations and units](docs/controller.md)
-- [Integration](docs/integration.md)
-- [Log format](docs/data-format.md)
-- [Limits](docs/limits.md)
+- [User guide](docs/guide.md)
+- [Contributing](CONTRIBUTING.md)
