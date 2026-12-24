@@ -1,3 +1,4 @@
+import contextlib
 import json
 import threading
 import urllib.parse
@@ -69,6 +70,9 @@ class App:
             return self.robot.state(int(q.get("since", 0)))
         if path == "/api/robot/config":
             return self.robot.config()
+        if path == "/api/robot/setup":
+            c = self.robot.config()
+            return {**c["hardware"], "motor": c["motor"]["model"], "ratio": self.ratio(c), "maxRpm": c["limits"]["maxRpm"]}
         if path == "/api/data":
             return {"files": self.store.raw_files()}
         if path == "/api/data/view":
@@ -103,9 +107,8 @@ class App:
         if path == "/api/robot/pull":
             have = set(s.raw_files())
             return {"names": [s.add_raw(n, self.robot.fetch(n)).name for n in self.robot.runs() if n not in have]}
-        if path == "/api/config/new":
-            return config.new(b.get("motor", "gobilda-5203-6000"), float(b.get("ratio", 1)), b.get("maxRpm") or None,
-                              hardware=b.get("hardware", {}))
+        if path == "/api/robot/setup":
+            return self.setup(b)
         if path == "/api/tune":
             paths = [s.raw_path(n) for n in b["files"]]
             args = {k: b[k] for k in ("controller", "speeds", "params", "weights", "effort", "ff_mode", "voltage", "drop", "name") if b.get(k)}
@@ -132,6 +135,26 @@ class App:
                 raise ValueError("Auto Tune is not active")
             return {"ok": True}
         return None
+
+    def setup(self, b):
+        # New motor values make the old gains wrong, so they are cleared. A different name or direction keeps them.
+        old = self.robot.config()
+        m = old["motor"]
+        same = b["motor"] == m["model"] and abs(float(b["ratio"]) - self.ratio(old)) < 1e-6
+        hardware = config.merge(old["hardware"], b["hardware"])
+        if same:
+            c = config.merge(old, {"hardware": hardware, "limits": {"maxRpm": float(b.get("maxRpm") or old["limits"]["maxRpm"])}})
+        elif hardware["encoder"]:
+            raise ValueError("this robot has an external encoder. Use the command flywheel new to change the motor or ratio")
+        else:
+            c = config.new(b["motor"], float(b["ratio"]), b.get("maxRpm") or None, hardware=hardware)
+        self.robot.push(config.check(c))
+        return {"cleared": not same}
+
+    @staticmethod
+    def ratio(c):
+        m = config.motors().get(c["motor"]["model"])
+        return c["motor"]["freeRpm"] / m["free_rpm"] if m else c["motor"]["gearRatio"]
 
     def view(self, name, model_id=None, points=1500):
         r = data.read(self.store.raw_path(name))
@@ -172,10 +195,6 @@ def handler(app, port):
             self.wfile.write(body)
 
         def handle_any(self, method):
-            # This page can start a motor, so other web sites must not have access.
-            origin = self.headers.get("Origin")
-            if self.headers.get("Host") not in hosts or (origin and urllib.parse.urlparse(origin).netloc not in hosts):
-                return self.reply(403, {"error": "this address is not permitted"})
             u = urllib.parse.urlparse(self.path)
             q = dict(urllib.parse.parse_qsl(u.query))
             body = ""
@@ -185,8 +204,12 @@ def handler(app, port):
                     self.close_connection = True
                     return self.reply(413, {"error": "the file is too large"})
                 body = self.rfile.read(size).decode("utf-8", "replace")
-                if self.headers.get("X-Flywheel") != "1":
-                    return self.reply(403, {"error": "the X-Flywheel header is missing"})
+            # This page can start a motor, so other web sites must not have access.
+            origin = self.headers.get("Origin")
+            if self.headers.get("Host") not in hosts or (origin and urllib.parse.urlparse(origin).netloc not in hosts):
+                return self.reply(403, {"error": "this address is not permitted"})
+            if method == "POST" and self.headers.get("X-Flywheel") != "1":
+                return self.reply(403, {"error": "the X-Flywheel header is missing"})
             try:
                 if method == "GET" and u.path in STATIC:
                     name, mime = STATIC[u.path]
@@ -223,13 +246,13 @@ def make_server(store, port, robot_url):
 def serve(store, port, robot_url, browser=True):
     server = make_server(store, port, robot_url)
     url = f"http://127.0.0.1:{server.server_address[1]}"
-    print(f"{url}  (Ctrl+C to stop)")
+    print(f"{url}  (Ctrl+C to stop)\nresults: {store.root.resolve()}")
     if browser:
         webbrowser.open(url)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        auto = server.app.auto
-        if auto and not auto.status["done"]:
-            auto.cancel()
-            auto.robot.stop()
+        if server.app.auto:
+            server.app.auto.cancel()
+        with contextlib.suppress(RobotError):
+            server.app.robot.stop()
