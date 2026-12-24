@@ -1,0 +1,157 @@
+package mosso.flywheel;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.nio.charset.StandardCharsets;
+
+public class TunerSessionTest {
+    @Rule public TemporaryFolder folder = new TemporaryFolder();
+    private final Plant io = new Plant();
+    private TunerSession s;
+    private double t;
+
+    static class Plant implements FlywheelIO {
+        double w, ticks, power, volts = 12.5, sign = 1, hub = Double.NaN;
+
+        void step(double dt) {
+            w += dt * (4300 * power - 0.8 * w - (w > 0 ? 60 : 0));
+            ticks += sign * w * dt * 28 / 60;
+        }
+
+        @Override public double positionTicks() { return Math.floor(ticks); }
+        @Override public double velocityTps() { return sign * w * 28 / 60; }
+        @Override public double volts() { return volts; }
+        @Override public double amps() { return Double.NaN; }
+        @Override public void setPower(double p) { power = p; }
+        @Override public void setHubVelocity(double tps) { hub = tps; }
+        @Override public void setHubGains(double p, double i, double d, double f) {}
+    }
+
+    @Before
+    public void setUp() {
+        FlywheelConfig c = new FlywheelConfig();
+        c.kP = 0.002;
+        c.kV = 1.9e-4;
+        s = new TunerSession(io, c, folder.getRoot());
+        TunerApi.attach(s);
+    }
+
+    private void run(double seconds) {
+        for (double end = t + seconds; t < end; t += 0.01) {
+            io.step(0.01);
+            s.tick(t);
+        }
+    }
+
+    private void send(String json) throws Exception { s.post(new JSONObject(json)); }
+
+    private void waitForSave() throws Exception {
+        for (int i = 0; i < 200 && s.isSaving(); i++) Thread.sleep(10);
+    }
+
+    @Test
+    public void characterizeRunsAndSaves() throws Exception {
+        send("{cmd:start,plan:characterize}");
+        run(1);
+        assertEquals(TunerSession.Mode.RUN, s.getMode());
+        run(90);
+        waitForSave();
+        assertEquals("run complete", s.getMessage());
+        TunerApi.Reply r = new TunerApi(folder.getRoot()).handle("GET", "/flywheel/run", "name=" + s.getLastRun(), "");
+        String csv = new String(r.body, StandardCharsets.UTF_8);
+        assertTrue(csv.startsWith("#{"));
+        assertTrue(csv.trim().endsWith(",ok"));
+        assertEquals(0, io.power, 0);
+    }
+
+    @Test
+    public void stopCutsPowerAndKeepsData() throws Exception {
+        send("{cmd:start,plan:validate}");
+        run(1);
+        send("{cmd:stop}");
+        run(0.02);
+        assertEquals(0, io.power, 0);
+        waitForSave();
+        assertFalse(s.getLastRun().isEmpty());
+    }
+
+    @Test
+    public void spinStopsWithoutTheWebPage() throws Exception {
+        send("{cmd:spin,rpm:2000}");
+        run(1.5);
+        assertTrue(io.power > 0);
+        send("{cmd:beat}");
+        run(1.5);
+        assertTrue(io.power > 0);
+        run(1);
+        assertEquals(0, io.power, 0);
+        assertEquals(TunerSession.Mode.IDLE, s.getMode());
+    }
+
+    @Test
+    public void faultsCutPower() throws Exception {
+        io.sign = 0;
+        send("{cmd:spin,rpm:2000,beat:false}");
+        run(2);
+        assertFault("encoder");
+        io.sign = -1;
+        send("{cmd:spin,rpm:2000,beat:false}");
+        run(2);
+        assertFault("direction");
+        io.sign = 1;
+        io.volts = 8;
+        send("{cmd:spin,rpm:2000,beat:false}");
+        run(1);
+        assertFault("battery");
+        io.volts = 12.5;
+        io.w = 6500;
+        send("{cmd:spin,rpm:2000,beat:false}");
+        run(0.05);
+        assertFault("overspeed");
+    }
+
+    private void assertFault(String text) {
+        assertEquals(TunerSession.Mode.FAULT, s.getMode());
+        assertTrue(s.getMessage(), s.getMessage().contains(text));
+        assertEquals(0, io.power, 0);
+        io.w = 0;
+    }
+
+    @Test
+    public void unsafeCommandsAreRejected() throws Exception {
+        TunerApi api = new TunerApi(folder.getRoot());
+        String[] bad = {"{\"cmd\":\"start\",\"segments\":[{\"label\":\"x\",\"kind\":\"power\",\"to\":1.5,\"s\":1}]}",
+                "{\"cmd\":\"start\",\"segments\":[{\"label\":\"x\",\"kind\":\"velocity\",\"to\":9000,\"s\":1}]}",
+                "{\"cmd\":\"start\",\"segments\":[{\"label\":\"x\",\"kind\":\"power\",\"to\":0.5,\"s\":1e9}]}",
+                "{\"cmd\":\"start\",\"plan\":\"nothing\"}", "{"};
+        for (String b : bad) assertEquals(b, 400, api.handle("POST", "/flywheel/command", null, b).code);
+        assertEquals(400, api.handle("GET", "/flywheel/run", "name=../../etc/passwd", "").code);
+        send("{cmd:spin,rpm:99999}");
+        run(0.1);
+        assertEquals(0, io.power, 0);
+    }
+
+    @Test
+    public void hubControllerUsesHubVelocity() throws Exception {
+        FlywheelConfig c = new FlywheelConfig();
+        c.controller = FlywheelConfig.Controller.HUB;
+        c.hubF = 12;
+        s.postConfig(c);
+        send("{cmd:spin,rpm:3000,beat:false}");
+        run(0.1);
+        assertEquals(1400, io.hub, 1e-9);
+    }
+
+    @Test
+    public void webPageIsInTheJar() {
+        assertEquals(200, new TunerApi(folder.getRoot()).handle("GET", "/flywheel/uplot.js", null, "").code);
+    }
+}
