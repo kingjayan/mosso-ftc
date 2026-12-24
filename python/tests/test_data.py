@@ -107,6 +107,7 @@ def test_measured_steps_have_real_values():
 def test_rise_time_comes_from_the_encoder():
     r = data.read(record(Truth(), steps(3000, 3060, 2000, s=4.0), tuned(), plan="validate"))
     m = evaluate.measured(r, ident.identify([data.read(record(Truth()))]))
+    assert all(x["overshoot"] < 0.01 for x in m["steps"][:2])
     near = next(x for x in m["steps"] if x["rpm"] == 3060)
     assert near["rise_total"] == 0 and near["rise"] == 0
     speed = r.velocity(0.06)
