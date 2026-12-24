@@ -98,24 +98,28 @@ public class FlywheelControllerTest {
     }
 
     @Test
-    public void lutLearningMovesTowardTheNeededPowerAndIsLimited() {
-        FlywheelConfig c = config();
-        c.feedforward = FlywheelConfig.Feedforward.LUT;
-        c.lutRpm = new double[]{1000, 3000, 5000};
-        c.lutPower = new double[]{0.2, 0.55, 0.95};
-        c.lutLearnRate = 0.5;
-        FlywheelController f = new FlywheelController(c);
+    public void nanSpeedIsAFaultUntilAGoodValue() {
+        FlywheelController f = new FlywheelController(config());
         f.setTargetVelocity(3000);
-        for (int i = 0; i < 1000; i++) f.update(i * 0.01, 2990, 12);
-        double y = f.getLut().get(3000, true);
-        assertTrue(y > 0.57 && y <= 0.6001);
+        f.update(0, 3000, 12);
+        assertTrue(f.atSpeed(50));
+        f.update(0.01, Double.NaN, 12);
+        assertTrue(f.hasEncoderFault());
+        assertFalse(f.atSpeed(50));
+        f.update(0.02, 3000, 12);
+        assertFalse(f.hasEncoderFault());
+        assertTrue(f.atSpeed(50));
     }
 
     @Test
     public void badConfigsAreRejected() {
         String[] bad = {"{\"schema\":2}", "{\"schema\":1,\"limits\":{\"maxPower\":2}}", "{\"schema\":1,\"gains\":{\"kP\":-1}}", "{",
                 "{\"schema\":1,\"lut\":{\"rpm\":[2,1],\"power\":[0,1]}}", "{\"schema\":1,\"feedforward\":{\"mode\":\"lut\"}}",
-                "{\"schema\":1,\"motor\":{\"ticksPerRev\":8192}}", "{\"schema\":1,\"controller\":\"magic\"}"};
+                "{\"schema\":1,\"motor\":{\"ticksPerRev\":8192}}", "{\"schema\":1,\"controller\":\"magic\"}",
+                "{\"schema\":1,\"gains\":{\"kp\":1}}", "{\"schema\":1,\"controler\":\"hub\"}",
+                "{\"schema\":1,\"controller\":\"hub\",\"limits\":{\"maxPower\":0.5}}",
+                "{\"schema\":1,\"controller\":\"hub\",\"hardware\":{\"encoder\":\"other\"}}",
+                "{\"schema\":1,\"controller\":\"hub\",\"hardware\":{\"encoderReversed\":true}}"};
         for (String s : bad) {
             try {
                 FlywheelConfig.fromJson(s);

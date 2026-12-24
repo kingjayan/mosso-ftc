@@ -312,7 +312,7 @@ def with_feedforward(c, model, line=None, table=None, mode="auto", exponent=1.0)
         if not table:
             raise ValueError("this feedforward mode needs LUT data. Run the characterize or holds plan")
         values = table["power"] if mode == "lut" else table["correction"]
-        out["lut"] = {"rpm": table["rpm"], "power": values, "learnRate": c["lut"].get("learnRate", 0.0)}
+        out["lut"] = {"rpm": table["rpm"], "power": values}
     mid = 0.65 * top
     out["hub"]["f"] = 32767 * (line[0] / mid + line[1]) / tps_per_rpm(c)
     return check(out)

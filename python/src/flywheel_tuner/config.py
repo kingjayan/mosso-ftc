@@ -15,7 +15,7 @@ DEFAULT = {
     "controller": "custom",
     "gains": {"kP": 0.0, "kI": 0.0, "kD": 0.0, "iZone": 0.0, "iMax": 0.2},
     "feedforward": {"mode": "regression", "kS": 0.0, "kV": 0.0, "kA": 0.0, "maxAccel": 0.0},
-    "lut": {"rpm": [], "power": [], "learnRate": 0.0},
+    "lut": {"rpm": [], "power": []},
     "filter": {"source": "hub", "windowS": 0.03, "velocityTauS": 0.0, "derivativeTauS": 0.02},
     "voltage": {"nominal": 12.0, "exponent": 0.0},
     "hub": {"p": 0.0, "i": 0.0, "d": 0.0, "f": 0.0},
@@ -90,8 +90,6 @@ def problems(c):
         out.append("controller or filter.source is not known")
     if f["windowS"] <= 0 or f["velocityTauS"] < 0 or f["derivativeTauS"] < 0:
         out.append("filter times are not valid")
-    if not 0 <= lut.get("learnRate", 0) <= 1:
-        out.append("lut.learnRate must be in [0, 1]")
     if c["feedforward"]["mode"] not in ("regression", "lut", "regression_lut"):
         out.append("feedforward.mode is not known")
     if len(lut["rpm"]) != len(lut["power"]) or any(b <= a for a, b in zip(lut["rpm"], lut["rpm"][1:])):
@@ -100,10 +98,28 @@ def problems(c):
         out.append("lut mode needs 2 or more points")
     if not out and lim["maxRpm"] * tps_per_rpm(c) > 32767 and (f["source"] == "hub" or c["controller"] == "hub"):
         out.append("hub velocity overflows at maxRpm. Use the position source and the custom controller")
+    h = c["hardware"]
+    if c["controller"] == "hub" and (h["encoderReversed"] or h["encoder"] not in ("", *h["motors"][:1])):
+        out.append("the hub controller uses only the motor encoder. Clear hardware.encoder and hardware.encoderReversed")
+    if c["controller"] == "hub" and lim["maxPower"] < 1:
+        out.append("the hub controller cannot limit power. Set limits.maxPower to 1")
+    return out
+
+
+def unknown(c, known, path=""):
+    out = []
+    for k, v in c.items():
+        if k not in known:
+            out.append(f"{path}{k} is not known")
+        elif k != "meta" and isinstance(known[k], dict):
+            out += unknown(v, known[k], f"{path}{k}.") if isinstance(v, dict) else [f"{path}{k} must be an object"]
     return out
 
 
 def check(c):
+    bad = unknown(c, DEFAULT)
+    if bad:
+        raise ValueError("config: " + "; ".join(bad))
     c = merge(DEFAULT, c)
     p = problems(c)
     if p:
