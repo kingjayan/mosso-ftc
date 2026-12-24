@@ -66,7 +66,7 @@ public final class TunerApi {
 
     private Reply state(String query) throws JSONException {
         TunerSession s = session;
-        if (s == null) return json(200, new JSONObject().put("online", false).put("message", "start the Flywheel Tuner OpMode"));
+        if (s == null) return json(200, new JSONObject().put("online", false).put("message", "start the Mosso Tuner OpMode"));
         return json(200, s.state(Long.parseLong(param(query, "since", "0"))));
     }
 
@@ -76,7 +76,7 @@ public final class TunerApi {
         if (s != null && s.getMode() == TunerSession.Mode.RUN) return error(409, "a run is active");
         // save=0 tests a config. The match config on disk does not change.
         boolean save = !"0".equals(param(query, "save", "1"));
-        if (!save && s == null) return error(409, "start the Flywheel Tuner OpMode");
+        if (!save && s == null) return error(409, "start the Mosso Tuner OpMode");
         if (save) saveConfig(dir, c);
         if (s != null) s.postConfig(c);
         return json(200, new JSONObject().put("ok", true));
@@ -84,7 +84,7 @@ public final class TunerApi {
 
     private Reply command(String body) throws JSONException {
         TunerSession s = session;
-        if (s == null) return error(409, "start the Flywheel Tuner OpMode");
+        if (s == null) return error(409, "start the Mosso Tuner OpMode");
         JSONObject o = new JSONObject(body);
         if ("start".equals(o.getString("cmd"))) {
             if (s.getMode() == TunerSession.Mode.RUN || s.isSaving()) return error(409, "the last run is not complete");

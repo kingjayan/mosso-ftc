@@ -13,7 +13,7 @@ import mosso.flywheel.FlywheelConfig;
 import mosso.flywheel.TunerApi;
 import mosso.flywheel.TunerSession;
 
-@TeleOp(name = "Flywheel Tuner", group = "tuning")
+@TeleOp(name = "Mosso Tuner", group = "tuning")
 public class FlywheelTuner extends LinearOpMode {
     @Override
     public void runOpMode() throws InterruptedException {
