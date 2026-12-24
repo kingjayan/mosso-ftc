@@ -2,51 +2,91 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
 <title>Flywheel</title>
 <link rel="stylesheet" href="/flywheel/uplot.css">
-<script src="/flywheel/uplot.js"></script>
+<link rel="stylesheet" href="/flywheel/ui.css">
 <style>
-:root{color-scheme:light dark;--page:#f9f9f9;--card:#fff;--ink:#191919;--dim:#666;--line:#e7e7e7;--axis:#c2c2c2;--s1:#257de0;--s2:#f47230;--bad:#dc3c3d}
-@media(prefers-color-scheme:dark){:root{--page:#0b0b0b;--card:#191919;--ink:#efefef;--dim:#9c9c9c;--line:#303030;--axis:#474747;--s1:#338ced;--s2:#e76624;--bad:#eb6263}}
-*{box-sizing:border-box}body{margin:0 auto;max-width:900px;padding:12px;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}h1{font-size:16px;margin:0}h2{font-size:14px;margin:0 0 6px}
-label{display:grid;gap:2px;font-size:12px;color:var(--dim)}
-input,select,button,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--axis);border-radius:6px;padding:7px 9px;max-width:100%}
-input[type=number]{width:122px}.go{background:#1b64be;border-color:#1b64be;color:#fff}.stop{background:#c42f30;border-color:#c42f30;color:#fff;font-weight:600;margin-left:auto}
-textarea{width:100%;height:220px;font:12px ui-monospace,monospace}.dim{color:var(--dim)}.bad{color:var(--bad)}.top{position:sticky;top:0;z-index:3}
-.u-legend{font-size:12px;text-align:left!important}
+body{padding:20px 16px 124px}
+main{max-width:980px;margin:0 auto}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
+.tests{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.test{display:grid;gap:6px;grid-template-rows:auto 1fr auto;padding:20px;border-radius:var(--r-m);background:var(--well);box-shadow:var(--sunk)}
+.test .key{margin-top:12px}
+#runs a{display:flex;align-items:center;min-height:44px;overflow-wrap:anywhere}
 </style>
-<div class="card top"><div class="row"><div><h1>Flywheel</h1><span id="st" class="dim">Connecting</span></div><button class="stop" id="stop">STOP motor</button></div></div>
-<div class="card"><div class="row"><label>Target RPM<input id="rpm" type="number" value="2500" step="50"></label><button class="go" id="spin">Spin</button>
-<label>Plan<select id="plan"><option>characterize</option><option>validate</option><option>holds</option><option>shoot</option></select></label><label>Speeds (optional)<input id="rpms" size="12" placeholder="2500, 3500"></label><button id="run">Run plan</button><button id="mark">Mark a shot</button><button id="next">Next speed</button></div></div>
-<div class="card"><h2>Speed, RPM</h2><div id="c1"></div></div><div class="card"><h2>Motor power</h2><div id="c2"></div></div>
-<div class="card"><h2>Gains</h2><div class="row" id="g"></div><p></p><div class="row"><button class="go" id="save">Save and apply</button><a href="/flywheel/config" download="flywheel.json">Download config</a><label>Upload config<input type="file" id="up" accept=".json"></label></div>
-<p></p><details><summary>All settings</summary><textarea id="raw" spellcheck="false" aria-label="config JSON"></textarea><button id="saveraw">Save JSON</button></details></div>
-<div class="card"><h2>Runs</h2><div id="runs"></div></div>
+<main class="stack">
+  <h1>Flywheel</h1>
+  <div class="two">
+    <div class="panel stack"><div id="dial"></div><div class="row" style="justify-content:center"><button class="key main big" id="spin"><span>Hold to spin</span></button></div>
+      <p class="dim small" style="text-align:center">Turn the knob to set the speed. The motor stops 2&nbsp;s after this page closes.</p></div>
+    <div class="panel stack"><div id="c1"></div><div id="c2"></div></div>
+  </div>
+  <div class="panel stack"><div class="row"><h2>Tests</h2><label class="f push" style="grid-auto-flow:column;align-items:center">Speeds, RPM<input id="speeds" placeholder="Automatic" style="width:150px"></label></div>
+    <p class="note"><span>The flywheel turns at high speed. Keep hands, hair and clothing away.</span></p>
+    <div class="tests" id="tests"></div>
+    <div class="row" id="shot-keys" hidden><button class="key" id="mark">Mark a shot</button><button class="key" id="next">Next speed</button></div></div>
+  <details class="panel" id="gains"><summary><h2>Gains</h2></summary><div class="stack"><div id="g" class="stack"></div>
+    <div class="row"><button class="key main" id="save" disabled>Save and use</button><a class="key" href="/flywheel/config" download="flywheel.json">Download config</a><label class="key">Upload config<input type="file" id="up" accept=".json"></label></div>
+    <details><summary>All settings</summary><div class="stack tight"><textarea id="raw" rows="16" spellcheck="false" aria-label="Config JSON"></textarea><div><button class="key" id="saveraw">Save JSON</button></div></div></details></div></details>
+  <details class="panel"><summary><h2>Recordings</h2></summary><div id="runs"></div></details>
+</main>
+<div class="bar" id="bar"></div>
+<div id="toast" role="status"></div>
+<script src="/flywheel/uplot.js"></script>
+<script src="/flywheel/ui.js"></script>
 <script>
-const $=id=>document.getElementById(id),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-async function api(p,b){const r=await fetch('/flywheel/'+p,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Flywheel':'1'},body:JSON.stringify(b)}),j=await r.json();if(!r.ok)throw Error(j.error);return j}
-const act=f=>async()=>{try{await f()}catch(e){alert(e.message)}},cmd=o=>api('command',o);
-function chart(el,s,h){const a={stroke:()=>css('--dim'),grid:{stroke:()=>css('--line'),width:1},ticks:{stroke:()=>css('--axis'),width:1}},u=new uPlot({width:el.clientWidth,height:h,scales:{x:{time:false}},axes:[{...a,size:30},{...a,size:54}],series:[{label:'Time, s',value:(_,v)=>v==null?'-':v.toFixed(2)},...s.map(q=>({label:q[0],stroke:()=>css(q[1]),width:2,dash:q[2],value:(_,v)=>v==null?'-':+v.toFixed(3)}))]},[[],...s.map(()=>[])],el);addEventListener('resize',()=>u.setSize({width:el.clientWidth,height:h}));return u}
-const a=chart($('c1'),[['Target','--s2',[6,4]],['Measured','--s1']],220),b=chart($('c2'),[['Power','--s1']],140);
-let d=[[],[],[],[]],since=0,t0=null,spin=false,last=null;
-async function poll(){try{const s=await api('state?since='+since);$('st').textContent=s.message+(s.segment?' | '+s.segment:'')+(s.online?` | loop ${s.loopMs} ms`:'');$('st').className=s.mode=='fault'?'bad':'dim';
-if(s.online){if(s.next<since){since=0;t0=null;d=d.map(()=>[])}else since=s.next;for(const r of s.rows){t0??=r[0];d[0].push(r[0]-t0);d[1].push(r[1]);d[2].push(r[2]);d[3].push(r[3])}const n=d[0].length-500;if(n>0)d.forEach(x=>x.splice(0,n));if(s.rows.length){a.setData([d[0],d[1],d[2]]);b.setData([d[0],d[3]])}
-if(spin){if(s.mode=='spin'||s.mode=='run')cmd({cmd:'beat'}).catch(()=>{});else if(s.mode=='fault')spin=false}if(s.lastRun!=last){last=s.lastRun;runs()}}}catch{$('st').textContent='No connection';$('st').className='bad'}setTimeout(poll,200)}
-$('stop').onclick=act(()=>{spin=false;return cmd({cmd:'stop'})});
-$('spin').onclick=act(async()=>{if(confirm('The flywheel will turn. Is the area clear?')){await cmd({cmd:'spin',rpm:+$('rpm').value});spin=true}});
-$('run').onclick=act(async()=>{const o={cmd:'start',plan:$('plan').value},r=$('rpms').value.split(/[ ,]+/).filter(Boolean).map(Number);if(r.length)o.rpm=r;if(confirm('The flywheel will turn at high speed. Is the area clear?')){await cmd(o);spin=true}});
-$('mark').onclick=act(()=>cmd({cmd:'mark'}));$('next').onclick=act(()=>cmd({cmd:'next'}));
-const F=[['gains','kP'],['gains','kI'],['gains','kD'],['feedforward','kS'],['feedforward','kV'],['feedforward','kA'],['voltage','exponent'],['hub','p'],['hub','i'],['hub','d'],['hub','f']];let c;
-const U={kP:'kP, power/RPM',kI:'kI, power/(RPM s)',kD:'kD, power s/RPM',kS:'kS, power',kV:'kV, power/RPM',kA:'kA, power s/RPM',exponent:'Voltage exponent'};
-$('g').innerHTML='<label>Controller<select id="ctl"><option>custom</option><option>hub</option></select></label>'+F.map(f=>`<label>${f[0]=='hub'?'hub '+f[1].toUpperCase():U[f[1]]}<input type="number" step="any" id="${f.join('-')}"></label>`).join('');
-const sig=v=>+Number(v).toPrecision(6);
-async function load(){c=await api('config');for(const f of F)$(f.join('-')).value=sig(c[f[0]][f[1]]);$('ctl').value=c.controller;$('raw').value=JSON.stringify(c,null,1)}
-$('save').onclick=act(async()=>{for(const f of F){const v=$(f.join('-')).value;if(v==='')throw Error(f[1]+' is empty');if(sig(c[f[0]][f[1]])!=+v)c[f[0]][f[1]]=+v}c.controller=$('ctl').value;await api('config',c);load()});
-$('saveraw').onclick=act(async()=>{await api('config',JSON.parse($('raw').value));load()});
-$('up').onchange=act(async()=>{await api('config',JSON.parse(await $('up').files[0].text()));load()});
-async function runs(){const r=(await api('runs')).runs.reverse().slice(0,30);$('runs').innerHTML=r.map(n=>`<div><a download="${n}" href="/flywheel/run?name=${n}">${n}</a></div>`).join('')||'<span class="dim">No runs</span>'}
-load().catch(e=>alert(e.message));runs();poll();
+async function api(p, b) {
+  const o = b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Flywheel': '1'}, body: JSON.stringify(b)};
+  let r;
+  try { r = await fetch('/flywheel/' + p, o); } catch { throw Error('The robot does not answer'); }
+  const j = await r.json();
+  if (!r.ok) throw Error(j.error);
+  return j;
+}
+$('bar').innerHTML = BAR;
+const feed = new Feed(n => api('state?since=' + n), c => api('command', c), update, () => 200);
+const vel = chart($('c1'), 'Speed, RPM', 'Time, s', [['Target', '--ref', 1], ['Measured', '--s1']], 200), pow = chart($('c2'), 'Motor power', 'Time, s', [['Power', '--s1']], 130);
+const knob = dial($('dial'), act(async v => { if (feed.s?.mode == 'spin' && feed.owner) await feed.spin(v); }));
+const stop = act(async () => { try { await feed.stop(); } catch (e) { throw Error('Stop failed. Press STOP on the Driver Station. ' + e.message); } toast('Stop sent'); });
+$('stop').onclick = stop;
+addEventListener('keydown', e => { if (e.key == 'Escape' && moving(feed.s)) stop(); });
+hold($('spin'), () => { if (!knob.target) throw Error('Set a speed with the knob'); return feed.spin(knob.target); });
+$('tests').innerHTML = Object.entries(PLANS).map(([k, [t, d]]) => `<div class="test"><h3>${t}</h3><p class="dim small">${d}</p><button class="key" data-plan="${k}"><span>Hold to start</span></button></div>`).join('');
+for (const b of $('tests').querySelectorAll('button')) hold(b, () => feed.run(b.dataset.plan, list($('speeds').value)));
+$('mark').onclick = act(() => api('command', {cmd: 'mark'}));
+$('next').onclick = act(() => api('command', {cmd: 'next'}));
+let cfg, last = null;
+const gains = gainFields($('g'), dirty => { $('save').disabled = !dirty || !cfg; });
+async function load() {
+  cfg = await api('config');
+  feed.max = knob.max = cfg.limits.maxRpm;
+  knob.set(knob.target);
+  gains.fill(cfg);
+  $('raw').value = JSON.stringify(cfg, null, 1);
+}
+const save = async c => { await api('config', c); await load(); toast('Config saved'); };
+$('save').onclick = act(() => save(gains.read(structuredClone(cfg))));
+$('saveraw').onclick = act(() => save(JSON.parse($('raw').value)));
+$('up').onchange = act(async () => { const f = $('up').files[0], t = await f.text(); $('up').value = ''; await save(JSON.parse(t)); });
+async function runs() {
+  const r = (await api('runs')).runs.reverse().slice(0, 30);
+  $('runs').innerHTML = r.map(n => `<a download="${esc(n)}" href="/flywheel/run?name=${encodeURIComponent(n)}">${esc(n)}</a>`).join('') || '<p class="dim">No recordings</p>';
+}
+function update(f, fresh) {
+  const s = f.s;
+  showBar(f);
+  knob.show(f.last(2) ?? 0, moving(s));
+  const ready = s?.online && s.mode != 'run' && !s.saving, tuned = cfg && isTuned(cfg);
+  $('spin').disabled = !ready || !tuned;
+  $('spin').firstChild.textContent = !s?.online ? 'Start the OpMode' : !tuned ? 'Enter gains first' : s.mode == 'spin' ? 'Hold to restart' : 'Hold to spin';
+  for (const b of $('tests').querySelectorAll('button')) b.disabled = !ready || (!tuned && b.dataset.plan != 'characterize');
+  $('shot-keys').hidden = s?.mode != 'run';
+  if (fresh) { vel.setData([f.d[0], f.d[1], f.d[2]]); pow.setData([f.d[0], f.d[3]]); }
+  if (s?.online && s.lastRun != last) { last = s.lastRun; runs().catch(() => {}); }
+}
+load().catch(e => toast(e.message));
+runs().catch(() => {});
+feed.poll();
 </script>
 </html>

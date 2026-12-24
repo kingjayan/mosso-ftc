@@ -14,7 +14,8 @@ import java.util.Arrays;
 
 // Routes for the web page. It has no server, so the SDK server or a test server can use it.
 public final class TunerApi {
-    public static final String[] PATHS = {"/flywheel", "/flywheel/uplot.js", "/flywheel/uplot.css", "/flywheel/state",
+    public static final String[] PATHS = {"/flywheel", "/flywheel/uplot.js", "/flywheel/uplot.css", "/flywheel/ui.js", "/flywheel/ui.css",
+            "/flywheel/figtree.woff2", "/flywheel/state",
             "/flywheel/config", "/flywheel/command", "/flywheel/runs", "/flywheel/run"};
 
     public static final class Reply {
@@ -46,6 +47,9 @@ public final class TunerApi {
                 case "/flywheel": return resource("index.html", "text/html; charset=utf-8");
                 case "/flywheel/uplot.js": return resource("uplot.js", "application/javascript");
                 case "/flywheel/uplot.css": return resource("uplot.css", "text/css");
+                case "/flywheel/ui.js": return resource("ui.js", "application/javascript");
+                case "/flywheel/ui.css": return resource("ui.css", "text/css");
+                case "/flywheel/figtree.woff2": return resource("figtree.woff2", "font/woff2");
                 case "/flywheel/state": return state(query);
                 case "/flywheel/config": return post ? saveConfig(query, body) : json(200, loadConfig(dir).toJson());
                 case "/flywheel/command": return post ? command(body) : error(405, "use POST");
