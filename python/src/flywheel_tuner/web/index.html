@@ -3,82 +3,87 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#000000">
-<title>Flywheel Tuner</title>
+<title>Mosso</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Crect x='-50' y='-50' width='100' height='100' rx='26'/%3E%3Cpath transform='scale(1.25)' fill='%23fff' fill-rule='evenodd' d='M-26.2 0a26.2 26.2 0 1 1 52.4 0a26.2 26.2 0 1 1-52.4 0ZM-9.8-13.9A17 9.6 54.8 1 1 9.8 13.9A17 9.6 54.8 1 1-9.8-13.9Z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="uplot.css">
 <link rel="stylesheet" href="ui.css">
+<script src="ui.js"></script>
 <style>
 body{display:grid;grid-template-columns:280px minmax(0,1fr);gap:12px;padding:12px 12px 104px;min-height:100vh}
 aside{position:sticky;top:12px;height:calc(100vh - 116px);display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:12px}
 aside .panel{padding:14px;border-radius:26px}
-.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px;letter-spacing:-.01em;padding:14px 14px 6px}
-.brand svg{width:28px;height:28px}
+.brand{padding:18px 16px 12px}
 nav{display:grid;gap:4px}
-nav a{display:flex;align-items:center;gap:14px;min-height:48px;padding:0 14px;border-radius:16px;text-decoration:none;font-weight:600;color:var(--dim)}
-nav a:hover{color:var(--ink)}
-nav a[aria-current]{color:var(--ink);background:linear-gradient(#2c2c30,#222225);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 8px rgba(0,0,0,.5)}
+nav a,nav button{font:inherit;border:0;background:none;cursor:pointer;display:flex;align-items:center;gap:14px;min-height:48px;padding:0 14px;border-radius:16px;text-decoration:none;font-weight:600;color:var(--dim);transition:color .2s}
+nav a:hover,nav button:hover{color:var(--ink)}
+nav a[aria-current]{color:var(--ink)}
+nav a svg,nav button svg{transition:transform .34s var(--spring)}nav :is(a,button):active svg{transform:scale(.84)}
 nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #recent{overflow:auto;display:grid;align-content:start;gap:2px}
 #recent h2{font-size:14px;color:var(--dim);font-weight:600;padding:6px 14px 8px;letter-spacing:0}
 #recent p{padding:0 14px}
 #recent a,.item{display:grid;gap:1px;padding:10px 14px;border-radius:16px;text-decoration:none}
-#recent a:hover,.item:hover{background:#202023}
-#recent a[aria-current]{background:#242428}
+#recent a:hover,.item:hover{background:var(--hover)}
+#recent a[aria-current]{background:var(--hover)}
 #recent span{font-size:14px;color:var(--dim)}
-main{padding:40px 44px 72px;border-radius:var(--r-l);background:linear-gradient(#151517,#0c0c0d 320px);box-shadow:var(--edge)}
+main{padding:40px 44px 72px;border-radius:var(--r-l);background:linear-gradient(var(--main1),var(--main2) 320px);box-shadow:var(--edge)}
 main>section{max-width:1080px;margin:0 auto}
 .split{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
-main .panel{background:linear-gradient(#1c1c1f,#161618 120px)}
 .facts{display:grid;gap:14px;margin:0}
 .facts div{display:flex;justify-content:space-between;gap:16px}
 .facts dt{color:var(--dim)}.facts dd{margin:0;text-align:right;font-weight:500;overflow-wrap:anywhere}
 .todo{display:grid;gap:12px;padding:0;margin:0;list-style:none}
 .todo li{display:grid;grid-template-columns:40px 1fr;gap:18px;align-items:center;padding:20px 22px;border-radius:var(--r-m);background:var(--well);box-shadow:var(--sunk)}
-.todo li>i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:linear-gradient(#35353a,#252529);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 3px 6px #000}
-.todo li.ok>i{color:#0a0a0b;background:linear-gradient(#fff,#d6d6dc)}
+.todo li>i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:linear-gradient(var(--key1),var(--key2));box-shadow:var(--up)}
+.todo li.ok>i{color:var(--cap-ink);background:linear-gradient(var(--cap1),var(--cap2))}
 .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:0;margin:0;list-style:none}
-.steps li{display:grid;gap:10px;font-size:15px;font-weight:600;color:#85858d}
+.steps li{display:grid;gap:10px;font-size:15px;font-weight:600;color:var(--hint)}
 .steps li.on,.steps li.ok{color:var(--ink)}
 .steps .track i{transition:width .3s}
-.steps li.ok .track i{width:100%;background:#d6d6dc}
+.steps li.ok .track i{width:100%;background:var(--ref)}
 .steps li.wait .track i{width:36%;animation:wait 1.4s ease-in-out infinite alternate}
 @keyframes wait{to{left:64%}}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-radius:var(--r-s);padding:4px;background:var(--well);box-shadow:var(--sunk)}
 .chips input{flex:1;min-width:150px;background:none;box-shadow:none;min-height:40px}
-.chips:focus-within{outline:3px solid #fff;outline-offset:3px}.chips input:focus{outline:0}
+.chips:focus-within{outline:3px solid var(--focus);outline-offset:3px}.chips input:focus{outline:0}
 .chips .chip{min-height:40px;border-radius:12px}
 .list{display:grid;gap:4px}
 .item{grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 16px}
 .item a{display:grid;text-decoration:none;min-height:44px;align-content:center}
 .item a b{font-weight:600}.item a span{color:var(--dim);font-size:14px}
-.badge{font-size:14px;font-weight:600;padding:5px 12px;border-radius:99px;background:#2a2a2e;color:#d2d2d8;white-space:nowrap}
-.badge.real{background:#15331d;color:#8be3a1}
+.badge{font-size:14px;font-weight:600;padding:5px 12px;border-radius:99px;background:var(--badge);color:var(--badge-ink);white-space:nowrap}
+.badge.real{background:var(--real);color:var(--real-ink)}
 .empty{display:grid;gap:14px;justify-items:start;padding:32px;border-radius:var(--r-m);background:var(--well);box-shadow:var(--sunk)}
 .tests{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .test{display:grid;gap:6px;align-content:start;grid-template-rows:auto 1fr auto;padding:20px;border-radius:var(--r-m);background:var(--well);box-shadow:var(--sunk)}
 .test .key{margin-top:12px}
 .motor{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:12px;align-items:center}
-dialog{color:inherit;border:0;padding:32px;width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 40px);border-radius:var(--r-l);background:linear-gradient(#232327,#18181a 140px);box-shadow:var(--edge),0 40px 80px #000}
-dialog::backdrop{background:rgba(0,0,0,.72)}
 .rate{display:flex;gap:8px}.rate .chip{width:48px;padding:0}
-@media(max-width:1180px){.split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1180px){.split{grid-template-columns:minmax(0,1fr)}.toy{display:none}}
 @media(max-width:820px){
   body{display:block;padding:8px 8px 172px}
   aside{position:fixed;z-index:21;inset:auto 0 80px;top:auto;height:auto;display:block}
   aside .brand,#recent{display:none}
-  aside .panel{border-radius:0;padding:6px 10px;background:#161618;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
-  nav{grid-template-columns:repeat(3,1fr)}nav a{justify-content:center;gap:8px;padding:0;min-height:46px}
+  aside .panel{border-radius:0;padding:6px 10px;background:var(--panel1);box-shadow:var(--edge)}
+  nav{grid-template-columns:repeat(3,1fr) 52px}nav a,nav button{justify-content:center;gap:8px;padding:0;min-height:46px}nav button span{display:none}
   main{padding:26px 16px 32px;border-radius:26px}
   #toast{bottom:156px}
   .steps li{font-size:13px}
   .item{gap:12px;padding:10px 6px}.item{grid-template-columns:auto minmax(0,1fr)}.item .badge{grid-column:2;justify-self:start}
 }
+.toy{width:min(100%,340px);aspect-ratio:1;margin:0 auto;touch-action:none;cursor:grab}
+.toy:active{cursor:grabbing}.toy svg{display:block;width:100%;overflow:visible}
+.toy .cap{transform-origin:center;transition:transform .34s var(--spring)}.toy:active .cap{transform:scale(.982);transition-duration:.06s}
+main>section:not(#p-tune,#p-view),#p-tune>div,#p-view>*{animation:rise .34s var(--out)}
+[data-motion=less] :is(main>section,#p-tune>div,#p-view>*){animation-name:fade}
 </style>
 <aside>
-  <div class="brand"><svg viewBox="0 0 28 28" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="14" r="11.5"/><circle cx="14" cy="14" r="3"/><path d="M14 2.5V11M4 19.8l7.4-4.3M24 19.8l-7.4-4.3"/></svg>Flywheel Tuner</div>
-  <nav class="panel" aria-label="Main">
+  <div class="brand" id="brand"></div>
+  <nav class="panel glide" aria-label="Main">
     <a href="#tune"><svg viewBox="0 0 24 24"><path d="M5 21v-7M5 10V3M12 21v-9M12 8V3M19 21v-5M19 12V3M2 14h6M9 8h6M16 16h6"/></svg>Tune</a>
     <a href="#drive"><svg viewBox="0 0 24 24"><path d="M4 18a9.5 9.5 0 1 1 16 0M12 14l4-5"/><circle cx="12" cy="14.5" r="1.5"/></svg>Drive</a>
     <a href="#library"><svg viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 4.5 20 20"/></svg>Library</a>
+    <button id="look"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="3"/><circle cx="8" cy="16" r="3"/></svg><span>Look and feel</span></button>
   </nav>
   <div class="panel" id="recent"></div>
 </aside>
@@ -86,11 +91,12 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
 <section id="p-tune">
   <div id="t-connect" class="stack" hidden>
     <h1 tabindex="-1">Connect your robot</h1>
-    <ol class="todo">
+    <div class="split"><div class="stack"><ol class="todo">
       <li id="s-wifi"><i>1</i><div><h3>Join the robot Wi-Fi on this computer</h3><p class="dim">The page connects automatically.</p></div></li>
-      <li id="s-op"><i>2</i><div><h3>Start the Flywheel Tuner OpMode</h3><p class="dim">On the Driver Station, select it in the TeleOp list. Then press INIT and Start.</p></div></li>
+      <li id="s-op"><i>2</i><div><h3>Start the Mosso Tuner OpMode</h3><p class="dim">On the Driver Station, select it in the TeleOp list. Then press INIT and Start.</p></div></li>
     </ol>
-    <details><summary>Different robot address</summary><form class="row end" id="url-form"><label class="f" style="flex:1;max-width:340px">Address<input id="url" autocomplete="off"></label><button class="key">Use this address</button></form></details>
+    <details><summary>Different robot address</summary><form class="row end" id="url-form"><label class="f" style="flex:1;max-width:340px">Address<input id="url" autocomplete="off"></label><button class="key">Use this address</button></form></details></div>
+    <div class="toy" id="toy" aria-hidden="true"></div></div>
   </div>
 
   <div id="t-ready" class="stack" hidden>
@@ -175,6 +181,5 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
   <div class="row"><button class="key main" id="t-go">Start</button><button type="button" class="key" data-close>Cancel</button></div>
 </form></dialog>
 <script src="uplot.js"></script>
-<script src="ui.js"></script>
 <script src="tuner.js"></script>
 </html>

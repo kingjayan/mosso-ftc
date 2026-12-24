@@ -1,10 +1,40 @@
 async function api(path, body, raw) {
   const o = body === undefined ? {} : {method: 'POST', headers: {'X-Flywheel': '1'}, body: raw ? body : JSON.stringify(body)};
   let r;
-  try { r = await fetch('/api/' + path, o); } catch { throw Error('The tuner program does not run. Start it again: flywheel serve'); }
+  try { r = await fetch('/api/' + path, o); } catch { throw Error('The tuner program does not run. Start it again: mosso serve'); }
   const j = await r.json();
   if (!r.ok) throw Error(j.error || r.status);
   return j;
+}
+// A small wheel to turn while the robot starts.
+function flick(el) {
+  el.innerHTML = `<svg viewBox="0 0 360 360">${defs('t')}<g class="cap"><circle cx="180" cy="180" r="160" fill="url(#tRim)" filter="url(#tDrop)"/><circle cx="180" cy="180" r="155" fill="url(#tFace)"/></g>
+    <g class="hub"><ellipse cx="180" cy="180" rx="102" ry="57" transform="rotate(54.8 180 180)" style="fill:var(--groove)"/><ellipse cx="180" cy="180" rx="98" ry="53" transform="rotate(54.8 180 180)" style="fill:var(--bg)"/></g></svg>`;
+  const hub = el.querySelector('.hub');
+  let a = 0, v = 0, grab = null, last = 0, seen = 0;
+  const angle = e => { const b = el.getBoundingClientRect(); return Math.atan2(e.clientY - b.y - b.height / 2, e.clientX - b.x - b.width / 2) * 180 / Math.PI; };
+  const turn = d => { a += d; hub.setAttribute('transform', `rotate(${a.toFixed(2)} 180 180)`); if (Math.abs(a - seen) > 30) { seen = a; tick(1600); } };
+  const step = now => {
+    if (grab != null) return;
+    const dt = Math.min(50, now - last);
+    last = now;
+    turn(v * dt);
+    v *= Math.exp(-dt / 1400);
+    if (Math.abs(v) > .004) requestAnimationFrame(step);
+  };
+  el.onpointerdown = e => { el.setPointerCapture(e.pointerId); grab = angle(e); v = 0; last = e.timeStamp; };
+  el.onpointermove = e => {
+    if (grab == null) return;
+    const now = angle(e), d = (now - grab + 540) % 360 - 180, dt = Math.max(1, e.timeStamp - last);
+    grab = now; last = e.timeStamp;
+    turn(d);
+    v = v * .6 + Math.max(-2, Math.min(2, d / dt)) * .4;
+  };
+  el.onpointerup = el.onpointercancel = e => {
+    if (e.timeStamp - last > 80 || look.motion != 'full') v = 0;
+    grab = null; last = performance.now();
+    requestAnimationFrame(step);
+  };
 }
 const pct = v => v == null ? '-' : num(v * 100, 1) + ' %';
 const q = encodeURIComponent;
@@ -16,7 +46,7 @@ const HELP = [
   [/direction/, 'Open the robot setup and change Reverse for the motor.'],
   [/battery|voltage/, 'Charge the battery or install a new one.'],
   [/not complete|stopped/, 'The match gains on the robot did not change.'],
-  [/connect|OpMode/, 'Connect to the robot Wi-Fi and start the Flywheel Tuner OpMode.']];
+  [/connect|OpMode/, 'Connect to the robot Wi-Fi and start the Mosso Tuner OpMode.']];
 
 const date = d => isNaN(d) ? '' : d.toLocaleString('en', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
 function resultName(id) {
@@ -36,6 +66,9 @@ const stat = (t, v, unit = '') => `<div class="stat"><span>${t}</span><b>${v}${u
 let S = null, cfg = null, motors = {}, page = '', phase = '', dismissed = false, liveOnce = false, waiting = false, openId = 0;
 
 $('bar').innerHTML = BAR;
+$('brand').innerHTML = LOGO;
+settings($('look'));
+flick($('toy'));
 const feed = new Feed(n => api('robot/state?since=' + n), c => api('robot/command', c), onLive, () => page == 'drive' || feed.owner || phase == 'run' ? 120 : 700);
 feed.max = 5000;
 const vel = chart($('l-vel'), 'Speed, RPM', 'Time, s', [['Target', '--ref', 1], ['Measured', '--s1']], 270);
@@ -51,11 +84,9 @@ const stop = act(async () => {
 $('stop').onclick = stop;
 addEventListener('keydown', e => { if (e.key == 'Escape' && moving(feed.s)) stop(); });
 
-// A dialog covers the Stop button, so it closes when the motor turns.
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 function onLive(f, fresh) {
   showBar(f);
-  if (moving(f.s)) for (const d of document.querySelectorAll('dialog[open]')) d.close();
   const s = f.s, on = moving(s), auto = S?.auto && !S.auto.done;
   if (fresh) for (const u of [vel, runVel]) if (shown(u)) u.setData([f.d[0], f.d[1], f.d[2]]);
   if (s && !liveOnce) { liveOnce = true; readConfig().catch(() => { liveOnce = false; }); }
@@ -392,9 +423,12 @@ async function openResult(id, my) {
   chart(box, m ? 'Robot test, RPM' : 'Motor data, RPM', 'Time, s', [['Target', '--ref', 1], ['Measured', '--s1']]).setData([v.columns.t, v.columns.target, v.columns.rpm]);
 }
 
+const place = move => glide(document.querySelector('nav'), document.querySelector('nav [aria-current]'), move);
+new ResizeObserver(() => place(false)).observe(document.querySelector('nav'));
 function mark() {
   const h = location.hash || '#tune', top = /^#(tune|drive)/.test(h) ? h : '#library';
   for (const a of document.querySelectorAll('nav a')) a.toggleAttribute('aria-current', a.getAttribute('href') == top);
+  place(true);
   for (const a of $('recent').querySelectorAll('a')) a.toggleAttribute('aria-current', a.getAttribute('href') == h);
 }
 const route = act(async () => {
@@ -433,7 +467,7 @@ async function status() {
   tune();
 }
 async function loop() {
-  try { await status(); } catch (e) { $('b-title').textContent = 'The tuner program does not run'; $('b-text').textContent = 'Start it again: flywheel serve'; }
+  try { await status(); } catch (e) { $('b-title').textContent = 'The tuner program does not run'; $('b-text').textContent = 'Start it again: mosso serve'; }
   setTimeout(loop, 600);
 }
 status().catch(() => {}).then(() => { route(); recent().catch(() => {}); feed.poll(); loop(); });

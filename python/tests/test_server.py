@@ -30,7 +30,7 @@ def ask(tmp_path):
 
 
 def test_page_and_state(ask):
-    assert b"Flywheel Tuner" in ask("GET", "/")[1]
+    assert b"<title>Mosso</title>" in ask("GET", "/")[1]
     for name in ("uplot.js", "uplot.css", "ui.js", "ui.css", "tuner.js", "figtree.woff2"):
         assert ask("GET", "/" + name)[0] == 200
     assert "gobilda-5203-6000" in json.loads(ask("GET", "/api/state")[1])["motors"]

@@ -11,14 +11,14 @@
 ## Robot setup
 
 1. Add the motor to the robot configuration.
-2. Start the **Flywheel Tuner** OpMode.
+2. Start the **Mosso Tuner** OpMode.
 3. In **Tune**, open **Change setup**. Set the motor, ratio, maximum speed and motor names. Send them, then start the OpMode again.
 
 | Case | What to do |
 |---|---|
 | Two motors on one shaft | Add both motors. Set **Reverse** for each motor. |
-| External encoder | `flywheel new --encoder <port name> --encoder-ticks <ticks>`, then `flywheel robot push flywheel.json`. |
-| Motor that is not in `flywheel motors` | Set `freeRpm` and `ticksPerRev` in the JSON config. |
+| External encoder | `mosso new --encoder <port name> --encoder-ticks <ticks>`, then `mosso robot push flywheel.json`. |
+| Motor that is not in `mosso motors` | Set `freeRpm` and `ticksPerRev` in the JSON config. |
 
 Keep `brake` false. The model uses the free coast of the flywheel.
 
@@ -49,9 +49,12 @@ If you press B, Auto Tune also stops.
 | Tune | Auto Tune and the robot setup |
 | Drive | Turn the knob to set a speed, run one test, or change gains by hand |
 | Library | Results and recordings. Compare results, or tune from recordings |
+| Look and feel | Theme, motion, vibration and click sounds. Each browser keeps its own settings |
 | Bottom bar | Speed, battery and **Stop**, on all pages |
 
 A button that starts the motor works only if you hold it. **Esc** stops the motor.
+
+The wheel in the logo turns when the flywheel turns.
 
 ## Results
 
@@ -78,7 +81,7 @@ Flywheel flywheel = Flywheel.load(hardwareMap);
 This reads the config on the Control Hub. It stops with an error if there is no config or if the gains are empty. To keep the gains in your code:
 
 ```
-flywheel export <id> --java -o TunedFlywheel.java
+mosso export <id> --java -o TunedFlywheel.java
 ```
 
 ```java
@@ -152,17 +155,17 @@ With `minPower` 0, the flywheel slows down only by friction.
 
 | Command | Function |
 |---|---|
-| `flywheel serve` | Web page |
-| `flywheel auto` | Auto Tune in the terminal |
-| `flywheel check run.csv` | Finds problems in a log |
-| `flywheel tune run.csv --speeds 2500,3200` | Finds gains |
-| `flywheel tune run.csv --params pd` | Changes only kP and kD |
-| `flywheel tune run.csv --weights recovery=5` | Changes the objective |
-| `flywheel validate <id> run.csv` | Adds a robot test to a result |
-| `flywheel refine <id> run.csv --tags slow --rating 2` | Tunes again with new data and feedback |
-| `flywheel compare <id> <id>` | Compares results |
-| `flywheel robot push <id>` | Sends gains to the robot |
-| `flywheel robot pull` | Copies all logs from the robot |
+| `mosso serve` | Web page |
+| `mosso auto` | Auto Tune in the terminal |
+| `mosso check run.csv` | Finds problems in a log |
+| `mosso tune run.csv --speeds 2500,3200` | Finds gains |
+| `mosso tune run.csv --params pd` | Changes only kP and kD |
+| `mosso tune run.csv --weights recovery=5` | Changes the objective |
+| `mosso validate <id> run.csv` | Adds a robot test to a result |
+| `mosso refine <id> run.csv --tags slow --rating 2` | Tunes again with new data and feedback |
+| `mosso compare <id> <id>` | Compares results |
+| `mosso robot push <id>` | Sends gains to the robot |
+| `mosso robot pull` | Copies all logs from the robot |
 
 `flywheel <command> --help` shows all options.
 
