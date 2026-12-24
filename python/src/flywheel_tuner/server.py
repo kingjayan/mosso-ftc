@@ -9,7 +9,7 @@ from importlib.resources import files
 import numpy as np
 
 from . import config, data, evaluate, ident, optimize, pipeline
-from .autotune import AutoTune
+from .autotune import AutoTune, Cancelled
 from .robot import Robot, RobotError
 from .sim import replay
 from .store import compare
@@ -26,20 +26,32 @@ class App:
         self.robot = Robot(robot_url, timeout=2.5)
         self.lock = threading.Lock()
         self.job = {"name": None, "step": "", "progress": 0.0, "done": True, "error": None, "result": None}
+        self.job_stop = False
         self.auto = None
 
+    def auto_active(self):
+        return self.auto is not None and not self.auto.status["done"]
+
     def busy(self):
-        return not self.job["done"] or (self.auto is not None and not self.auto.status["done"])
+        return not self.job["done"] or self.auto_active()
 
     def start(self, name, fn):
         with self.lock:
             if self.busy():
                 raise ValueError("another task is active")
+            self.job_stop = False
             self.job = job = {"name": name, "step": name, "progress": 0.0, "done": False, "error": None, "result": None}
 
         def work():
+            def progress(step, p):
+                if self.job_stop:
+                    raise Cancelled
+                job.update(step=step, progress=p)
+
             try:
-                job["result"] = fn(lambda step, p: job.update(step=step, progress=p))["id"]
+                job["result"] = fn(progress)["id"]
+            except Cancelled:
+                pass
             except Exception as e:
                 job["error"] = str(e) or type(e).__name__
             job["done"] = True
@@ -53,7 +65,7 @@ class App:
                 raise ValueError("another task is active")
             if not b.get("clear"):
                 raise ValueError("confirm that the area around the flywheel is clear")
-            robot = Robot(self.robot.url)
+            robot = Robot(self.robot.url, tries=4)
             state = robot.state(1 << 60)
             if not state["online"]:
                 raise RobotError(state["message"])
@@ -88,9 +100,12 @@ class App:
 
     def post(self, path, q, body):
         if path == "/api/data":
+            data.read(body if "\n" in body else body + "\n", q["name"])
             return {"name": self.store.add_raw(q["name"], body).name}
         b = json.loads(body or "{}")
         s = self.store
+        if path in ("/api/robot/url", "/api/robot/config", "/api/robot/result", "/api/robot/setup") and self.auto_active():
+            raise ValueError("Auto Tune controls the robot")
         if path == "/api/robot/url":
             self.robot = Robot(b["url"], timeout=2.5)
             return {"ok": True}
@@ -101,7 +116,7 @@ class App:
             self.robot.push(s.load(b["id"])["config"])
             return {"ok": True}
         if path == "/api/robot/command":
-            if self.auto and not self.auto.status["done"] and b.get("cmd") not in ("mark", "next", "stop"):
+            if self.auto_active() and b.get("cmd") not in ("mark", "next", "stop"):
                 raise ValueError("Auto Tune controls the robot")
             self.robot.command(**b)
             return {"ok": True}
@@ -121,12 +136,20 @@ class App:
         if path == "/api/refine":
             paths = [s.raw_path(n) for n in b.get("files", [])]
             return self.start("refine", lambda p: pipeline.refine(s, b["id"], paths, b.get("feedback", []), p))
+        if path == "/api/job/cancel":
+            self.job_stop = True
+            return {"ok": True}
+        if path == "/api/delete":
+            if self.busy():
+                raise ValueError("another task is active")
+            s.delete(b["kind"], b["name"])
+            return {"ok": True}
         if path == "/api/choose":
             return pipeline.choose(s, b["id"], int(b["index"]))
         if path == "/api/auto/start":
             return self.start_auto(b)
         if path in ("/api/auto/answer", "/api/auto/cancel"):
-            active = self.auto and not self.auto.status["done"]
+            active = self.auto_active()
             if path.endswith("cancel"):
                 if active:
                     self.auto.cancel()
@@ -200,10 +223,11 @@ def handler(app, port):
             q = dict(urllib.parse.parse_qsl(u.query))
             body = ""
             if method == "POST":
-                size = int(self.headers.get("Content-Length") or 0)
+                size = self.headers.get("Content-Length") or "0"
+                size = int(size) if size.isdecimal() else LIMIT + 1
                 if size > LIMIT:
                     self.close_connection = True
-                    return self.reply(413, {"error": "the file is too large"})
+                    return self.reply(413, {"error": "the size is not valid or the file is too large"})
                 body = self.rfile.read(size).decode("utf-8", "replace")
             # This page can start a motor, so other web sites must not have access.
             origin = self.headers.get("Origin")
@@ -226,6 +250,8 @@ def handler(app, port):
                 self.reply(502, {"error": str(e)})
             except (ValueError, KeyError, TypeError, OSError) as e:
                 self.reply(400, {"error": f"{e}" if isinstance(e, ValueError) else f"{type(e).__name__}: {e}"})
+            except Exception as e:
+                self.reply(500, {"error": f"{type(e).__name__}: {e}"})
 
         def do_GET(self):
             self.handle_any("GET")

@@ -3,6 +3,7 @@ import hashlib
 
 from . import data, evaluate, export, feedforward, ident, lut, optimize, report
 from .config import check, merge
+from .store import compare
 
 TAGS = {"slow": ("settle", "recovery", "rise"), "noisy": ("effort", "oscillation"), "overshoot": ("overshoot",),
         "drops": ("recovery", "dip"), "inaccurate": ("steady_error",)}
@@ -68,6 +69,11 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
         raise ValueError("the data has brake = true. Coast data is then not free motion. Set hardware.brake to false and record again")
     say("identify", 0.0)
     c = merge(runs[-1].config if base is None else base, {})
+    if len({r.simulated for r in runs}) > 1:
+        raise ValueError("some files are from a simulated robot and some are from a real robot. Select one type")
+    for r in runs:
+        if _setup(r.config) != _setup(c):
+            raise ValueError(f"{r.name} has a different motor, ratio or encoder. Select files from one robot setup")
     if controller:
         c["controller"] = controller
     ch = characterize(runs, c["voltage"]["nominal"], voltage)
@@ -126,6 +132,10 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
     for r in runs:
         attach(result, r, model)
     return finish(store, result, previous)
+
+
+def _setup(c):
+    return *(c["motor"][k] for k in ("freeRpm", "gearRatio", "ticksPerRev")), len(c["hardware"]["motors"])
 
 
 def _clean(o):
@@ -222,8 +232,6 @@ def finish(store, result, previous=None):
         with contextlib.suppress(ValueError):
             previous = store.load(result["previous"]["id"])
     if previous:
-        from .store import compare
-
         def score(r):
             return r["candidates"][r["chosen"]]["robust"]["score"], (r.get("measured") or {}).get("score")
 

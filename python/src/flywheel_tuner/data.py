@@ -31,7 +31,6 @@ class Run:
     segments: list
     data: dict
     plan: str = "custom"
-    unix: int = 0
     status: str = "ok"
     good: np.ndarray = None
     issues: list = field(default_factory=list)
@@ -92,7 +91,7 @@ def read(source, name=None):
     if declared is not None and declared != len(keep):
         issues.append(Issue("warning", "missing rows", f"the logger wrote {declared} rows, the file has {len(keep)}"))
     run = Run(name or (path.name if path else head.get("name", "run")), check(head["config"]), head["segments"], data,
-              head.get("plan", "custom"), head.get("unix", 0), status, issues=issues,
+              head.get("plan", "custom"), status, issues=issues,
               simulated=bool(head.get("simulated", False)))
     return validate(run)
 

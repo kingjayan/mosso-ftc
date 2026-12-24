@@ -1,12 +1,22 @@
 import hashlib
 import json
+import os
 import re
+import shutil
+import sys
 import time
 from pathlib import Path
 
 from . import __version__
 
 KEYS = (("motor", "model"), ("motor", "gearRatio"), ("motor", "ticksPerRev"), ("limits", "maxPower"))
+
+
+def _write(path, data):
+    # A crash cannot leave a part of a file.
+    part = path.with_name(path.name + ".part")
+    part.write_bytes(data.encode() if isinstance(data, str) else data)
+    os.replace(part, path)
 
 
 class Store:
@@ -23,7 +33,7 @@ class Store:
         data = text.encode()
         if path.exists() and path.read_bytes() != data:
             path = self.raw / f"{path.stem}-{hashlib.sha256(data).hexdigest()[:6]}.csv"
-        path.write_bytes(data)
+        _write(path, data)
         return path
 
     def import_file(self, path):
@@ -52,10 +62,10 @@ class Store:
         d = self.root / result["id"]
         d.mkdir(parents=True, exist_ok=True)
         result["version"] = __version__
-        (d / "result.json").write_text(json.dumps(result, indent=1, allow_nan=False) + "\n", "utf-8")
-        (d / "config.json").write_text(json.dumps(result["config"], indent=2) + "\n", "utf-8")
-        (d / "report.txt").write_text(report, "utf-8")
-        (d / "TunedFlywheel.java").write_text(java, "utf-8")
+        _write(d / "config.json", json.dumps(result["config"], indent=2) + "\n")
+        _write(d / "report.txt", report)
+        _write(d / "TunedFlywheel.java", java)
+        _write(d / "result.json", json.dumps(result, indent=1, allow_nan=False) + "\n")
         return d
 
     def load(self, run_id):
@@ -63,14 +73,34 @@ class Store:
             raise ValueError(f"result {run_id} does not exist")
         return json.loads((self.root / run_id / "result.json").read_text("utf-8"))
 
+    def delete(self, kind, name):
+        if kind == "result":
+            self.load(name)
+            shutil.rmtree(self.root / name)
+            return
+        path = self.raw_path(name)
+        used = [r["id"] for r in self._results() if name in [d["name"] for d in r["data"]]]
+        if used:
+            raise ValueError(f"the result {used[0]} uses this recording. Delete the result first")
+        path.unlink()
+
+    def _results(self):
+        for p in sorted(self.root.glob("*/result.json"), reverse=True):
+            try:
+                r = json.loads(p.read_text("utf-8"))
+                r["id"], r["config"]["name"], r["data"], r["model"]["confidence"]
+            except (ValueError, KeyError, TypeError):
+                print(f"warning: {p} is damaged", file=sys.stderr)
+                continue
+            yield r
+
     def file(self, run_id, name):
         self.load(run_id)
         return self.root / run_id / name
 
     def list(self):
         out = []
-        for p in sorted(self.root.glob("*/result.json"), reverse=True):
-            r = json.loads(p.read_text("utf-8"))
+        for r in self._results():
             out.append({"id": r["id"], "name": r["config"]["name"], "controller": r["config"]["controller"],
                         "simulated": r["candidates"][r["chosen"]]["robust"]["score"] if r.get("candidates") else None,
                         "measured": (r.get("measured") or {}).get("score"), "evidence": r["config"].get("meta", {}).get("evidence", "simulation"), "confidence": r["model"]["confidence"],
