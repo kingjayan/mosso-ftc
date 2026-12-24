@@ -1,7 +1,6 @@
 import hashlib
 import json
 import re
-import shutil
 import time
 from pathlib import Path
 
@@ -77,10 +76,6 @@ class Store:
                         "measured": (r.get("measured") or {}).get("score"), "evidence": r["config"].get("meta", {}).get("evidence", "simulation"), "confidence": r["model"]["confidence"],
                         "motor": r["config"]["motor"]["model"]})
         return out
-
-    def delete(self, run_id):
-        self.load(run_id)
-        shutil.rmtree(self.root / run_id)
 
 
 def compare(results):
