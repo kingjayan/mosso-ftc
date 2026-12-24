@@ -1,6 +1,7 @@
 import http.client
 import json
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -30,9 +31,17 @@ def ask(tmp_path):
 
 def test_page_and_state(ask):
     assert b"Flywheel Tuner" in ask("GET", "/")[1]
-    assert ask("GET", "/uplot.js")[0] == 200
+    for name in ("uplot.js", "uplot.css", "ui.js", "ui.css", "tuner.js", "figtree.woff2"):
+        assert ask("GET", "/" + name)[0] == 200
     assert "gobilda-5203-6000" in json.loads(ask("GET", "/api/state")[1])["motors"]
     assert ask("GET", "/api/none")[0] == 404
+
+
+def test_robot_and_computer_have_the_same_ui_files():
+    root = Path(__file__).parents[2]
+    for name in ("uplot.js", "uplot.css", "ui.js", "ui.css", "figtree.woff2"):
+        a = root / "core/src/main/resources/mosso/flywheel" / name
+        assert a.read_bytes() == (root / "python/src/flywheel_tuner/web" / name).read_bytes(), name
 
 
 def test_other_sites_have_no_access(ask):

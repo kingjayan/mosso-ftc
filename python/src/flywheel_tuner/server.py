@@ -14,8 +14,9 @@ from .robot import Robot, RobotError
 from .sim import replay
 from .store import compare
 
-STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/uplot.js": ("uplot.js", "application/javascript"),
-          "/uplot.css": ("uplot.css", "text/css")}
+STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/figtree.woff2": ("figtree.woff2", "font/woff2"),
+          **{f"/{n}.js": (f"{n}.js", "application/javascript") for n in ("uplot", "ui", "tuner")},
+          **{f"/{n}.css": (f"{n}.css", "text/css") for n in ("uplot", "ui")}}
 LIMIT = 64 * 1024 * 1024
 
 
@@ -65,7 +66,7 @@ class App:
     def get(self, path, q):
         if path == "/api/state":
             return {"robot": self.robot.url, "job": self.job, "auto": self.auto and self.auto.status, "motors": config.motors(),
-                    "weights": optimize.WEIGHTS, "tags": list(pipeline.TAGS)}
+                    "weights": optimize.WEIGHTS, "tags": list(pipeline.TAGS), "folder": str(self.store.root.resolve())}
         if path == "/api/robot/state":
             return self.robot.state(int(q.get("since", 0)))
         if path == "/api/robot/config":
