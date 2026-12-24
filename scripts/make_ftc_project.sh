@@ -14,6 +14,7 @@ mkdir -p "$main/resources"
 cp -R "$root/core/src/main/java/." "$root/ftc/src/main/java/." "$main/java/"
 cp -R "$root/core/src/main/resources/." "$main/resources/"
 cp "$root"/examples/*.java "$main/java/org/firstinspires/ftc/teamcode/"
+cp "$root/THIRD_PARTY.md" "$main/resources/mosso/flywheel/"
 cat > "$out/FLYWHEEL.md" <<END
 A script makes this project. Do not edit it here. Make your own copy.
 
