@@ -145,7 +145,7 @@ function chart(el, title, x, series, h = 240) {
     axes: [{...axis, label: x, labelFont: '13px Figtree', labelSize: 20, size: 32}, {...axis, size: 60}],
     series: [{label: x, value: (_, v) => num(v)}, ...series.map((s, i) => ({
       label: s[0], stroke: () => css(s[1] || '--s' + (i + 1)), width: 2, dash: s[2] ? [6, 5] : undefined,
-      points: {show: !!s[3], size: 8, fill: () => css('--panel')}, paths: s[3] ? () => null : undefined, value: (_, v) => num(v)
+      points: {show: !!s[3], size: 8, fill: () => css('--card')}, paths: s[3] ? () => null : undefined, value: (_, v) => num(v)
     }))]
   }, [[], ...series.map(() => [])], box);
   const c = {el, u, fit() { if (box.clientWidth > 50 && box.clientWidth != u.width) u.setSize({width: box.clientWidth, height: h}); }};
@@ -159,10 +159,6 @@ function clear(el) {
 }
 const shown = u => u.root.offsetParent !== null;
 
-const defs = id => `<defs>
-  <linearGradient id="${id}Rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--rim1)"/><stop offset=".5" style="stop-color:var(--rim2)"/><stop offset="1" style="stop-color:var(--rim3)"/></linearGradient>
-  <linearGradient id="${id}Face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--face1)"/><stop offset="1" style="stop-color:var(--face2)"/></linearGradient>
-  <filter id="${id}Drop" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="12" stdDeviation="10" style="flood-color:var(--shade)"/></filter></defs>`;
 function dial(el, change) {
   const C = 180, R = 158, A0 = 135, SWEEP = 270;
   const at = (a, r) => [C + r * Math.cos(a * Math.PI / 180), C + r * Math.sin(a * Math.PI / 180)].map(v => v.toFixed(1)).join(' ');
@@ -172,17 +168,16 @@ function dial(el, change) {
     return `<path class="m" d="M${at(a, 142)}L${at(a, big ? 129 : 136)}" stroke-width="${big ? 3 : 2}" stroke-linecap="round"/>`;
   }).join('');
   el.classList.add('dial');
-  el.innerHTML = `<svg viewBox="0 0 360 360" aria-hidden="true">${defs('d')}
-    <g fill="none" stroke-linecap="round"><path d="${arc}" style="stroke:var(--groove)" stroke-width="16"/><path d="${arc}" style="stroke:var(--groove2)" stroke-width="11"/>
+  el.innerHTML = `<svg viewBox="0 0 360 360" aria-hidden="true"><g fill="none" stroke-linecap="round"><path d="${arc}" style="stroke:var(--rail)" stroke-width="12"/>
     <path class="now" d="${arc}" pathLength="100" style="stroke:var(--s1)" stroke-width="12"/></g>
-    ${marks}<g class="cap"><g filter="url(#dDrop)"><circle class="rim" cx="180" cy="180" r="120" fill="url(#dRim)"/></g><circle cx="180" cy="180" r="117" fill="url(#dFace)"/></g>
-    <g class="hand"><circle cx="283" cy="180" r="6" style="fill:var(--dent)"/><path d="M278 184a6 6 0 0 0 10 0" fill="none" style="stroke:var(--lip)" stroke-width="1.5"/><path d="M346 180H328" style="stroke:var(--ink)" stroke-width="4" stroke-linecap="round"/></g></svg>
+    ${marks}<g class="hand"><path d="M346 180H328" style="stroke:var(--ink)" stroke-width="4" stroke-linecap="round"/></g></svg>
+    <div class="knob"><i class="knurl"></i><i class="face"></i></div>
     <div class="read"><b>0</b><span></span></div>`;
   for (const [k, v] of Object.entries({role: 'slider', tabindex: 0, 'aria-label': 'Target speed, RPM', 'aria-valuemin': 0})) el.setAttribute(k, v);
-  const dots = [...el.querySelectorAll('.m')], now = el.querySelector('.now'), hand = el.querySelector('.hand'), big = el.querySelector('b'), small = el.querySelector('span');
+  const dots = [...el.querySelectorAll('.m')], now = el.querySelector('.now'), hand = el.querySelector('.hand'), knurl = el.querySelector('.knurl'), big = el.querySelector('b'), small = el.querySelector('span');
   const d = {max: 5000, target: 0, set(v) {
     d.target = Math.max(0, Math.min(d.max, Math.round(v / 50) * 50));
-    hand.style.transform = `rotate(${A0 + SWEEP * d.target / d.max}deg)`;
+    hand.style.transform = knurl.style.transform = `rotate(${A0 + SWEEP * d.target / d.max}deg)`;
     dots.forEach((m, i) => m.classList.toggle('lit', i / 40 <= d.target / d.max + 1e-6));
     el.setAttribute('aria-valuenow', d.target);
     el.setAttribute('aria-valuemax', d.max);

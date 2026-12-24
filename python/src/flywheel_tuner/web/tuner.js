@@ -8,12 +8,11 @@ async function api(path, body, raw) {
 }
 // A small wheel to turn while the robot starts.
 function flick(el) {
-  el.innerHTML = `<svg viewBox="0 0 360 360">${defs('t')}<g class="cap"><circle cx="180" cy="180" r="160" fill="url(#tRim)" filter="url(#tDrop)"/><circle cx="180" cy="180" r="155" fill="url(#tFace)"/></g>
-    <g class="hub"><ellipse cx="180" cy="180" rx="102" ry="57" transform="rotate(54.8 180 180)" style="fill:var(--groove)"/><ellipse cx="180" cy="180" rx="98" ry="53" transform="rotate(54.8 180 180)" style="fill:var(--bg)"/></g></svg>`;
-  const hub = el.querySelector('.hub');
+  el.innerHTML = '<div class="knob"><i class="knurl"></i><i class="face"></i><i class="hole"></i></div>';
+  const hub = [...el.querySelectorAll('.knurl,.hole')];
   let a = 0, v = 0, grab = null, last = 0, seen = 0;
   const angle = e => { const b = el.getBoundingClientRect(); return Math.atan2(e.clientY - b.y - b.height / 2, e.clientX - b.x - b.width / 2) * 180 / Math.PI; };
-  const turn = d => { a += d; hub.setAttribute('transform', `rotate(${a.toFixed(2)} 180 180)`); if (Math.abs(a - seen) > 30) { seen = a; tick(1600); } };
+  const turn = d => { a += d; for (const h of hub) h.style.rotate = a.toFixed(2) + 'deg'; if (Math.abs(a - seen) > 30) { seen = a; tick(1600); } };
   const step = now => {
     if (grab != null) return;
     const dt = Math.min(50, now - last);
