@@ -36,6 +36,7 @@ class Run:
     good: np.ndarray = None
     issues: list = field(default_factory=list)
     usable: bool = True
+    simulated: bool = False
 
     @property
     def t(self):
@@ -91,7 +92,8 @@ def read(source, name=None):
     if declared is not None and declared != len(keep):
         issues.append(Issue("warning", "missing rows", f"the logger wrote {declared} rows, the file has {len(keep)}"))
     run = Run(name or (path.name if path else head.get("name", "run")), check(head["config"]), head["segments"], data,
-              head.get("plan", "custom"), head.get("unix", 0), status, issues=issues)
+              head.get("plan", "custom"), head.get("unix", 0), status, issues=issues,
+              simulated=bool(head.get("simulated", False)))
     return validate(run)
 
 
@@ -192,6 +194,8 @@ def steady_points(run, vnom, exponent=1.0, min_time=0.5):
         r = r[(t[r] > t[r[-1]] - 1.0) & (t[r] < t[r[-1]] - 0.06) & run.good[r]]
         if len(r) < 20 or not np.isfinite(y[r]).all():
             continue
+        if (run.data["power"][r] <= 0).mean() > 0.02:
+            continue
         slope = np.polyfit(t[r] - t[r[0]], speed[r], 1)[0]
         ticks = run.data["ticks"][r]
         rpm = (ticks[-1] - ticks[0]) / (t[r[-1]] - t[r[0]]) / run.tps
@@ -201,4 +205,4 @@ def steady_points(run, vnom, exponent=1.0, min_time=0.5):
         out.append({"run": run.name, "seg": i, "rpm": float(rpm), "power": float(y[r].mean()), "accel": float(slope),
                     "volts": float(run.data["volts"][r].mean()), "raw_power": float(run.data["power"][r].mean()),
                     "sem": float(y[r].std() / np.sqrt(max(1, len(r) / 10)) + 1e-4)})
-    return [p for p in out if abs(p["accel"]) < 0.06 * run.config["limits"]["maxRpm"]]
+    return [p for p in out if abs(p["accel"]) < 0.015 * run.config["limits"]["maxRpm"]]

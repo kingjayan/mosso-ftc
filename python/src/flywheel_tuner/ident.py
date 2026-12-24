@@ -73,7 +73,8 @@ def _holdout_segments(run):
 
 
 def identify(runs, span=0.1):
-    runs = [r for r in runs if r.usable and np.isfinite(r.data["power"]).all() and np.isfinite(r.data["volts"]).all()]
+    # Balls add torque that the model does not have.
+    runs = [r for r in runs if r.usable and r.plan != "shoot" and np.isfinite(r.data["power"]).all() and np.isfinite(r.data["volts"]).all()]
     if not runs:
         raise ValueError("no usable run with known motor power. Hub-controlled runs cannot identify the model")
     x0, _ = _guess(max(runs, key=lambda r: np.ptp(r.data["power"])))

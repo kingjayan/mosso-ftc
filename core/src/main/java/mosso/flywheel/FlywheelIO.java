@@ -16,4 +16,7 @@ public interface FlywheelIO {
     void setHubVelocity(double tps);
 
     void setHubGains(double p, double i, double d, double f);
+
+    // Simulators return true. The log keeps this value, so simulated runs cannot look like physical runs.
+    default boolean simulated() { return false; }
 }

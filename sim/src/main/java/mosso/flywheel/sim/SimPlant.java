@@ -67,6 +67,8 @@ final class SimPlant implements FlywheelIO {
         }
     }
 
+    @Override public boolean simulated() { return true; }
+
     @Override public double positionTicks() { return Math.floor(theta); }
 
     @Override public double velocityTps() { return (ring[ringAt] - ring[(ringAt + 1) % ring.length]) / 0.05; }

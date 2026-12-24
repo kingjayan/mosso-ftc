@@ -307,7 +307,7 @@ SCALES = np.array([0.1, 0.3, 0.01, 0.005, 0.004, 0.08, 0.01, 0.03, 0.5])
 @njit(cache=True)
 def measure(t, w, u, goal, band, shot_t, limit_rise, limit_recover, up):
     n = len(t)
-    first = shot_t[0] if len(shot_t) else t[n - 1] + 1
+    first = shot_t[0] if len(shot_t) else t[n - 1] + 1e-6
     m = np.zeros(9)
     rise = settle = first
     risen = False

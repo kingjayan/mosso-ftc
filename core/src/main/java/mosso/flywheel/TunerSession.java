@@ -210,7 +210,7 @@ public final class TunerSession {
                 String kind = cmd.optString("plan", "custom");
                 if (!kind.matches("[a-z]{1,20}")) throw new IllegalArgumentException("plan name is not valid");
                 runName = System.currentTimeMillis() / 1000 + "-" + kind + ".csv";
-                log.begin(runName, kind, config, plan);
+                log.begin(runName, kind, config, plan, io.simulated());
                 index = 0;
                 marks = 0;
                 runStart = t;
