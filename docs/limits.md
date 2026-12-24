@@ -7,5 +7,6 @@
 - Inertia in kg m2 uses the catalog stall torque. It has the same error as that torque.
 - A tuner cannot make recovery faster than the motor allows. If the report shows a small time after the limit, change the motor, ratio or flywheel.
 - Tune again after a change to the wheel, belt, bearings, motor or ball compression.
+- A test plan continues if the computer loses the connection. Only a spin from a web page stops automatically. Use STOP on the Driver Station.
 - The robot web page has no password. All devices on the robot network can use it while the tuner OpMode is active.
 - Tested SDK: FtcRobotController 12.0.0.
