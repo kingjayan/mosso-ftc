@@ -26,6 +26,7 @@ cd python && ruff check . && pytest
 
 - Comments have one line. Use few of them. Do not use JavaDoc.
 - Use ASD-STE100 in documents and in text on the screen.
+- UI: flat matte faces. Depth comes from the solid wall below a key, not from blur. Only round metal parts have a gradient. Colors are tokens in `ui.css`.
 - Do not allocate memory in the controller.
 - `ui.js`, `ui.css`, `figtree.woff2` and uPlot are in `core/` and in `python/`. Keep the copies the same. A test checks this.
 - The controller is in Java and in `sim.py`. Change both, then run `python python/tests/make_parity.py`.
