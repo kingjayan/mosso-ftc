@@ -1,31 +1,28 @@
 <img src="docs/mosso.svg" alt="Mosso" width="260">
 
-*Mosso* is a tempo word in sheet music. It means "with motion".
+*Mosso* is a tempo word in sheet music, meaning "with motion".
 
-This tool tunes FTC flywheel controllers from robot data.
-The robot code is Java. The optimizer is Python and runs on a computer. The robot does not need the computer in a match.
-
-**Status: there is no test on a physical robot yet.** All numbers in this repository are from simulation. Your own validation run is the only proof for your flywheel.
+This tool tunes FTC flywheel controllers from robot data using Python for analysis.
 
 ## What it does
 
-1. The robot runs a motor test and records position, power and battery voltage.
-2. The computer fits a motor and flywheel model, kS, kV, kA and a lookup table.
-3. The optimizer finds gains and filters for many speeds, voltages and loads.
-4. The robot tests the gains. You can also shoot balls.
-5. The tool fits again with the new data. It keeps the old gains if the new gains are worse on the robot.
+1. robot runs a motor test and records position, power and battery voltage.
+2. computer fits a motor and flywheel model, kS, kV, kA and a lookup table.
+3. optimizer finds gains and filters for many speeds, voltages and loads.
+4. robot tests the gains. You can also shoot balls.
+5. tool fits again with the new data. It keeps the old gains if the new gains are worse on the robot.
 
-You can use each part without the others.
+Each part is optional.
 
 ## Install
 
-Robot, one of these:
+one of the below:
 
 - **Complete project.** Use the `robot-controller` branch. GitHub Actions makes it from the current FtcRobotController.
 - **Source.** Copy `core/src/main/java/mosso` and `ftc/src/main/java/mosso` to `TeamCode/src/main/java/`. Copy `core/src/main/resources/mosso` to `TeamCode/src/main/resources/`.
 - **JAR.** Run `./gradlew build`. Put `flywheel-core-*.jar` and `flywheel-ftc-*.jar` in `TeamCode/libs`, without the `sources` files. Add `implementation fileTree(dir: 'libs', include: ['*.jar'])` to the TeamCode dependencies.
 
-Computer (Python 3.10 or later):
+On computer (requires Python 3.10 or later):
 
 ```
 pip install ./python
@@ -37,7 +34,7 @@ Install before you connect to the robot network. After that, the tool does not n
 
 **Remove all balls. Keep hands, hair and clothing away from the flywheel. Hold the Driver Station and be ready to press STOP.**
 
-1. Charge the battery.
+1. Charge and test the battery.
 2. Connect the computer to the robot Wi-Fi.
 3. Start the **Mosso Tuner** OpMode.
 4. Run `mosso serve`. A page opens at http://127.0.0.1:8787.
@@ -66,7 +63,7 @@ See [examples](examples) and the [user guide](docs/guide.md).
 mosso serve --robot 127.0.0.1:8099
 ```
 
-## Command line
+## CLI
 
 `mosso --help` shows all commands. Examples:
 
