@@ -10,6 +10,10 @@ from flywheel_tuner.store import Store
 sync_api = pytest.importorskip("playwright.sync_api")
 
 
+LOG = """window.L=[];for(const n of ['pointerdown','pointerup','pointerout','pointercancel','blur','scroll'])addEventListener(n,e=>L.push([n,Math.round(performance.now()),e.target?.dataset?.plan||e.target?.id||e.target?.tagName,Math.round(scrollY),Math.round(e.clientY||0)]),true);
+document.addEventListener('DOMContentLoaded',()=>{const t=document.getElementById('toast');new MutationObserver(()=>L.push(['toast',Math.round(performance.now()),t.textContent])).observe(t,{childList:true});for(const b of document.querySelectorAll('[data-plan=holds]'))new MutationObserver(()=>L.push(['attr',Math.round(performance.now()),b.className,b.disabled])).observe(b,{attributes:true})})"""
+
+
 @pytest.fixture
 def page():
     with sync_api.sync_playwright() as p:
@@ -19,7 +23,9 @@ def page():
         page.errors = []
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         page.on("dialog", lambda d: d.accept())
+        page.add_init_script(LOG)
         yield page
+        print(page.evaluate("[innerWidth,innerHeight,scrollY,document.activeElement.id,document.querySelector('[data-plan=holds]').getBoundingClientRect().y,document.getElementById('toast').textContent,document.getElementById('l-speeds')?.value,L.slice(-40)]"))
         browser.close()
         assert not page.errors
 
@@ -103,6 +109,7 @@ def test_drive_and_library(page, serve, robot, theme, width):
     hold(page, "[data-plan=characterize]")
     page.get_by_text("Test active").wait_for()
     page.click("#stop")
+    page.locator("[data-plan=characterize]:enabled").wait_for()
     page.get_by_text("Stop sent").wait_for()
     page.goto(s.url + "/#recordings")
     page.click("#d-pull")
