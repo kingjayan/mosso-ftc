@@ -86,7 +86,8 @@ public final class Segment {
         int n = rpm.length;
         for (double r : rpm) out.add(new Segment("step", Kind.VELOCITY, r, r, 3));
         if (n > 1) {
-            out.add(new Segment("step", Kind.VELOCITY, rpm[0], rpm[0], 4));
+            // Without braking, the flywheel needs many seconds to slow down.
+            out.add(new Segment("step", Kind.VELOCITY, rpm[0], rpm[0], 9));
             out.add(new Segment("ramp", Kind.VELOCITY, rpm[0], rpm[n - 1], 4));
             out.add(new Segment("coast", Kind.COAST, 0, 0, 3));
             out.add(new Segment("step", Kind.VELOCITY, rpm[n / 2], rpm[n / 2], 3));

@@ -1,0 +1,94 @@
+import json
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+DEFAULT_URL = "http://192.168.43.1:8080"
+
+
+class RobotError(RuntimeError):
+    pass
+
+
+class Robot:
+    def __init__(self, url=DEFAULT_URL, timeout=5.0):
+        url = url if "://" in url else "http://" + url
+        if urllib.parse.urlparse(url).scheme != "http":
+            raise ValueError("the robot address must use http")
+        self.url = url.rstrip("/")
+        self.timeout = timeout
+        # A proxy cannot reach the robot network.
+        self.open = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
+
+    def _call(self, path, body=None):
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(self.url + "/flywheel" + path, data, {"Content-Type": "application/json"})
+        try:
+            with self.open(req, timeout=self.timeout) as r:
+                return r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            text = e.read().decode("utf-8", "replace")
+            try:
+                text = json.loads(text)["error"]
+            except (ValueError, KeyError, TypeError):
+                pass
+            raise RobotError(f"the robot refused: {text}") from None
+        except (urllib.error.URLError, OSError) as e:
+            raise RobotError(f"cannot connect to {self.url}: {getattr(e, 'reason', e)}") from None
+
+    def state(self, since=0):
+        return json.loads(self._call(f"/state?since={int(since)}"))
+
+    def config(self):
+        return json.loads(self._call("/config"))
+
+    def push(self, config):
+        self._call("/config", config)
+
+    def command(self, **cmd):
+        self._call("/command", cmd)
+
+    def stop(self):
+        self.command(cmd="stop")
+
+    def runs(self):
+        return json.loads(self._call("/runs"))["runs"]
+
+    def fetch(self, name):
+        return self._call("/run?name=" + urllib.parse.quote(name))
+
+    def run(self, plan, progress=None, cancelled=None, limit=600, **args):
+        # Starts a plan, waits, and returns (name, csv text). A short network loss does not stop the run.
+        state = self.state(1 << 60)
+        if not state["online"]:
+            raise RobotError(state["message"])
+        old = state["lastRun"]
+        self.command(cmd="start", plan=plan, **args)
+        end = time.monotonic() + limit
+        errors = 0
+        while time.monotonic() < end:
+            time.sleep(0.2)
+            if cancelled and cancelled():
+                self.stop()
+                raise RobotError("stopped by the user")
+            try:
+                state = self.state(1 << 60)
+                errors = 0
+            except RobotError:
+                errors += 1
+                if errors > 25:
+                    raise
+                continue
+            if not state["online"]:
+                raise RobotError("the OpMode stopped")
+            if state["mode"] == "fault":
+                raise RobotError(state["message"])
+            if progress:
+                progress(state)
+            if state["mode"] == "idle" and state["message"].startswith("rejected"):
+                raise RobotError(state["message"])
+            if state["mode"] == "idle" and not state["saving"] and state["lastRun"] != old:
+                return state["lastRun"], self.fetch(state["lastRun"])
+        self.stop()
+        raise RobotError("the run took too long")

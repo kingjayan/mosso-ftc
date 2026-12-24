@@ -24,11 +24,11 @@ final class RunLog {
         for (int i = 0; i < CAPACITY; i++) data[i] = new double[COLUMNS.length];
     }
 
-    void begin(String name, String plan, FlywheelConfig c, List<Segment> segments) throws JSONException {
+    void begin(String name, String plan, FlywheelConfig c, List<Segment> segments, boolean simulated) throws JSONException {
         rows = 0;
         JSONArray a = new JSONArray();
         for (Segment s : segments) a.put(s.toJson());
-        header = new JSONObject().put("schema", 1).put("name", name).put("plan", plan)
+        header = new JSONObject().put("schema", 1).put("name", name).put("plan", plan).put("simulated", simulated)
                 .put("unix", System.currentTimeMillis() / 1000).put("config", c.toJson()).put("segments", a);
     }
 
