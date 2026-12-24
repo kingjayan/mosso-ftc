@@ -1,0 +1,31 @@
+import org.gradle.api.artifacts.transform.*
+
+def artifactType = Attribute.of('artifactType', String)
+
+abstract class AarToJar implements TransformAction<TransformParameters.None> {
+    @InputArtifact
+    abstract Provider<FileSystemLocation> getInputArtifact()
+
+    void transform(TransformOutputs outputs) {
+        def aar = inputArtifact.get().asFile
+        def out = outputs.file(aar.name.replace('.aar', '.jar'))
+        new java.util.zip.ZipFile(aar).withCloseable { zip ->
+            out.withOutputStream { it << zip.getInputStream(zip.getEntry('classes.jar')) }
+        }
+    }
+}
+
+dependencies {
+    registerTransform(AarToJar) {
+        from.attribute(artifactType, 'aar')
+        to.attribute(artifactType, 'jar')
+    }
+    api project(':core')
+    ['RobotCore', 'Hardware', 'FtcCommon'].each {
+        compileOnly("org.firstinspires.ftc:$it:$sdkVersion@aar") { transitive = false }
+    }
+    compileOnly('com.google.android:android:4.1.1.4') { transitive = false }
+    compileOnly 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'
+}
+
+configurations.compileClasspath.attributes.attribute(artifactType, 'jar')
