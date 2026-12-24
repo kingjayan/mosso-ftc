@@ -59,7 +59,7 @@ def shooting(run):
 def measured(run, model=None, weights=None):
     # The same metrics as the simulation, but from the encoder.
     weights = weights or make_weights()
-    speed = run.velocity(0.06)
+    speed, smooth = run.velocity(0.06), run.velocity(0.15)
     u = run.data["power"]
     known = bool(np.isfinite(u).all())
     rows, skipped = [], []
@@ -81,6 +81,12 @@ def measured(run, model=None, weights=None):
         power = u[r] if known else np.zeros(len(r))
         m = sim.measure(t, w, power, goal, max(0.015, 30 / goal, 1.6 / 0.06 / run.tps / goal), np.zeros(0), limit, np.zeros(0), up)
         d = dict(zip(sim.METRICS, m.tolist()))
+        # One tick in 60 ms is 1.8 % at 2000 RPM, so the peak needs a longer window. It must not see the next step.
+        reached = np.flatnonzero(np.abs(w / goal - 1) <= 0.03)
+        if len(reached):
+            end = max(reached[0] + 1, int(np.searchsorted(t, t[-1] - 0.08)))
+            err = smooth[r][reached[0]:end] / goal - 1
+            d["overshoot"] = max(0.0, float((err if up else -err).max()) - 0.002)
         for k in ("recovery", "dip") + (() if known else ("effort", "power")):
             d[k] = None
         there = np.flatnonzero(w >= 0.97 * goal if up else w <= 1.03 * goal)

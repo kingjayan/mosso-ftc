@@ -65,7 +65,7 @@ def text(r):
              *[f"{x['start']:5.0f} -> {x['rpm']:5.0f} RPM   rise {_v(x['rise_total'])} s   settle +{x['settle']:.2f} s   overshoot {x['overshoot']:.2%}   "
                f"error {x['steady_error']:.2%}   ripple {x['oscillation']:.2%}" for x in q["steps"]],
              *[f"{x['start']:5.0f} -> {x['rpm']:5.0f} RPM   not scored: the motor needs {x['needs']:.1f} s, the step had {x['had']:.1f} s" for x in q["skipped"]],
-             "Ripple and overshoot include encoder noise.",
+             "Ripple includes encoder noise.",
              *([f"The simulation of this run has an error of {r['prediction']['rms_pct']:.1f} %"] if r.get("prediction") else []))
     if r.get("shooting"):
         part("MEASURED SHOTS", *[f"{x['rpm']:.0f} RPM   {x['shots']} shots   drop {_v(x['drop'], '.1%')} (sd {_v(x['drop_std'], '.1%')})   "

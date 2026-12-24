@@ -70,7 +70,7 @@ def test_tuned_controller_works_on_the_reference_plant(truth, tmp_path):
     m = evaluate.measured(run, ident.Model.load(r["model"]))
     assert len(m["steps"]) == 3
     for s in m["steps"]:
-        assert s["overshoot"] < 0.04
+        assert s["overshoot"] < 0.03
         assert s["steady_error"] < 0.012
         assert s["oscillation"] < 0.015
 
