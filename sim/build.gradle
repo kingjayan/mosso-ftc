@@ -1,0 +1,8 @@
+apply plugin: 'application'
+
+application { mainClass = 'mosso.flywheel.sim.SimRobot' }
+
+dependencies {
+    implementation project(':core')
+    implementation 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'
+}
