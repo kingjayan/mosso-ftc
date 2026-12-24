@@ -37,15 +37,17 @@ public final class TunerApi {
 
     public static void attach(TunerSession s) { session = s; }
 
-    public Reply handle(String method, String path, String query, String body) {
+    // ownPage = the request has the X-Flywheel header. A browser does not let other sites send it.
+    public Reply handle(String method, String path, String query, String body, boolean ownPage) {
         try {
             boolean post = "POST".equals(method);
+            if (post && !ownPage) return error(403, "the X-Flywheel header is missing");
             switch (path) {
                 case "/flywheel": return resource("index.html", "text/html; charset=utf-8");
                 case "/flywheel/uplot.js": return resource("uplot.js", "application/javascript");
                 case "/flywheel/uplot.css": return resource("uplot.css", "text/css");
                 case "/flywheel/state": return state(query);
-                case "/flywheel/config": return post ? saveConfig(body) : json(200, loadConfig(dir).toJson());
+                case "/flywheel/config": return post ? saveConfig(query, body) : json(200, loadConfig(dir).toJson());
                 case "/flywheel/command": return post ? command(body) : error(405, "use POST");
                 case "/flywheel/runs": return runs();
                 case "/flywheel/run": return run(query);
@@ -64,11 +66,14 @@ public final class TunerApi {
         return json(200, s.state(Long.parseLong(param(query, "since", "0"))));
     }
 
-    private Reply saveConfig(String body) throws IOException, JSONException {
+    private Reply saveConfig(String query, String body) throws IOException, JSONException {
         FlywheelConfig c = FlywheelConfig.fromJson(body);
         TunerSession s = session;
         if (s != null && s.getMode() == TunerSession.Mode.RUN) return error(409, "a run is active");
-        saveConfig(dir, c);
+        // save=0 tests a config. The match config on disk does not change.
+        boolean save = !"0".equals(param(query, "save", "1"));
+        if (!save && s == null) return error(409, "start the Flywheel Tuner OpMode");
+        if (save) saveConfig(dir, c);
         if (s != null) s.postConfig(c);
         return json(200, new JSONObject().put("ok", true));
     }

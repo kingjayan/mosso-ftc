@@ -48,8 +48,8 @@ public class FlywheelTuner extends LinearOpMode {
                 session.tick(System.nanoTime() * 1e-9);
 
                 if (gamepad1.b) session.post(command("stop"));
-                if (gamepad1.y && !y) session.post(command("start").put("plan", "characterize"));
-                if (gamepad1.x && !x) session.post(command("start").put("plan", "validate"));
+                if (gamepad1.y && !y) session.post(command("start").put("beat", false).put("plan", "characterize"));
+                if (gamepad1.x && !x) session.post(command("start").put("beat", false).put("plan", "validate"));
                 if (gamepad1.a && !a) session.post(command("mark"));
                 if (gamepad1.dpad_right && !right) session.post(command("next"));
                 y = gamepad1.y;

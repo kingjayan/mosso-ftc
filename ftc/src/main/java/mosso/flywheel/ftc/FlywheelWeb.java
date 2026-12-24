@@ -31,7 +31,8 @@ public final class FlywheelWeb {
             session.parseBody(files);
             body = files.containsKey("postData") ? files.get("postData") : "";
         }
-        TunerApi.Reply r = api.handle(session.getMethod().name(), session.getUri(), session.getQueryParameterString(), body);
+        TunerApi.Reply r = api.handle(session.getMethod().name(), session.getUri(), session.getQueryParameterString(), body,
+                "1".equals(session.getHeaders().get("x-flywheel")));
         NanoHTTPD.Response out = NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.lookup(r.code), r.mime,
                 new ByteArrayInputStream(r.body), r.body.length);
         out.addHeader("Cache-Control", "no-store");
