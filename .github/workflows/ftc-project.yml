@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 concurrency: ftc-project-${{ github.ref }}
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,9 +25,22 @@ jobs:
           unzip -l "$apk" | grep mosso/flywheel/uplot.js
           unzip -p "$apk" 'classes*.dex' | grep -aq 'Lmosso/flywheel/ftc/FlywheelWeb;'
           unzip -p "$apk" 'classes*.dex' | grep -aq 'Lmosso/flywheel/ftc/FlywheelTuner;'
+      - run: tar czf project.tgz -C "$RUNNER_TEMP/ftc" --exclude=./.git --exclude=./.github --exclude=.gradle --exclude=build --exclude=local.properties .
+      - uses: actions/upload-artifact@v4
+        with: {name: project, path: project.tgz}
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: project, path: '${{ runner.temp }}'}
       - name: update the robot-controller branch
-        if: github.ref_name == github.event.repository.default_branch
         run: |
+          mkdir "$RUNNER_TEMP/ftc" && tar xzf "$RUNNER_TEMP/project.tgz" -C "$RUNNER_TEMP/ftc"
           author=$(git log -1 --format='%an')
           email=$(git log -1 --format='%ae')
           version=$(sed -n 's/- FtcRobotController \([0-9.]*\),.*/\1/p' "$RUNNER_TEMP/ftc/FLYWHEEL.md")
@@ -41,7 +54,7 @@ jobs:
             git checkout --orphan robot-controller
             git rm -rfq .
           fi
-          rsync -a --delete --exclude=/.git --exclude=/.github --exclude=.gradle --exclude=build --exclude=local.properties "$RUNNER_TEMP/ftc/" ./
+          rsync -a --delete --exclude=/.git "$RUNNER_TEMP/ftc/" ./
           git add -A
           if git diff --cached --quiet -- . ':!FLYWHEEL.md'; then echo "no change"; exit 0; fi
           git -c user.name="$author" -c user.email="$email" commit -qm "update to sdk $version and ${GITHUB_SHA::7}"
