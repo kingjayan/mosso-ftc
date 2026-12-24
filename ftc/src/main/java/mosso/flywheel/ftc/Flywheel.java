@@ -10,17 +10,17 @@ import java.io.IOException;
 import mosso.flywheel.FlywheelConfig;
 import mosso.flywheel.FlywheelController;
 import mosso.flywheel.FlywheelIO;
+import mosso.flywheel.HubDriver;
 import mosso.flywheel.TunerApi;
 import mosso.flywheel.VelocityEstimator;
 
 // Use this in a subsystem. Call update() one time in each loop.
 public class Flywheel {
     private final FlywheelIO io;
+    private final HubDriver hub;
     private final FlywheelConfig config;
     private final FlywheelController controller;
     private final VelocityEstimator position;
-    private double sentTps = Double.NaN;
-    private double sentF;
     private double rpm;
 
     public Flywheel(HardwareMap map, FlywheelConfig config) {
@@ -29,11 +29,10 @@ public class Flywheel {
 
     public Flywheel(FlywheelIO io, FlywheelConfig config) {
         this.io = io;
+        hub = new HubDriver(io);
         this.config = config.check();
         controller = new FlywheelController(config);
         position = new VelocityEstimator(config.windowS);
-        io.setHubGains(config.hubP, config.hubI, config.hubD, config.hubF);
-        sentF = config.hubF;
     }
 
     // Loads the config that the tuner saved on the Control Hub.
@@ -51,36 +50,24 @@ public class Flywheel {
 
     public void stop() {
         controller.setTargetVelocity(0);
-        sentTps = Double.NaN;
+        hub.release();
         io.setPower(0);
     }
 
     public void update() {
         double now = System.nanoTime() * 1e-9;
-        boolean hub = config.source == FlywheelConfig.Source.HUB;
-        rpm = config.tpsToRpm(hub ? io.velocityTps() : position.update(now, io.positionTicks()));
+        boolean fromHub = config.source == FlywheelConfig.Source.HUB;
+        rpm = config.tpsToRpm(fromHub ? io.velocityTps() : position.update(now, io.positionTicks()));
         double volts = io.volts();
         double power = controller.update(now, rpm, volts);
         if (controller.getTargetVelocity() == 0) {
-            sentTps = Double.NaN;
+            hub.release();
             io.setPower(0);
         } else if (config.controller == FlywheelConfig.Controller.HUB) {
-            updateHub(volts);
+            hub.run(config, controller.getTargetVelocity(), controller.voltageScale(volts));
         } else {
             io.setPower(power);
         }
-    }
-
-    // Each write uses a hub transaction, so send only changes.
-    private void updateHub(double volts) {
-        double f = config.hubF * controller.voltageScale(volts);
-        if (Math.abs(f - sentF) > 0.01 * config.hubF) {
-            io.setHubGains(config.hubP, config.hubI, config.hubD, f);
-            sentF = f;
-        }
-        double tps = config.rpmToTps(controller.getTargetVelocity());
-        if (tps != sentTps) io.setHubVelocity(tps);
-        sentTps = tps;
     }
 
     public double getRpm() { return rpm; }
