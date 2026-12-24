@@ -21,6 +21,6 @@ A script makes this project. Do not edit it here. Make your own copy.
 - FtcRobotController $version, commit $sdk
 - Flywheel code, commit $(git -C "$root" rev-parse HEAD)
 - Flywheel code is in \`TeamCode/src/main/java/mosso\` and \`TeamCode/src/main/resources/mosso\`
-- Tuner: OpMode "Flywheel Tuner", then http://192.168.43.1:8080/flywheel
+- Tuner: OpMode "Mosso Tuner", then http://192.168.43.1:8080/flywheel
 END
 echo "FtcRobotController $version in $out"

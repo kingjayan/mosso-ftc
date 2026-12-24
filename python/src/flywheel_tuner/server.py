@@ -146,7 +146,7 @@ class App:
         if same:
             c = config.merge(old, {"hardware": hardware, "limits": {"maxRpm": float(b.get("maxRpm") or old["limits"]["maxRpm"])}})
         elif hardware["encoder"]:
-            raise ValueError("this robot has an external encoder. Use the command flywheel new to change the motor or ratio")
+            raise ValueError("this robot has an external encoder. Use the command mosso new to change the motor or ratio")
         else:
             c = config.new(b["motor"], float(b["ratio"]), b.get("maxRpm") or None, hardware=hardware)
         self.robot.push(config.check(c))
