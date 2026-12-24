@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flywheel-tuner"
+version = "0.1.0"
+description = "Automatic flywheel tuning for FTC robots"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "scipy>=1.11", "numba>=0.60"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "cma"]
+
+[project.scripts]
+flywheel = "flywheel_tuner.cli:main"
+
+[tool.setuptools.package-data]
+flywheel_tuner = ["motors.json", "web/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120

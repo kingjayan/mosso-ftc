@@ -1,0 +1,120 @@
+import copy
+import json
+import math
+from importlib.resources import files
+from pathlib import Path
+
+SCHEMA = 1
+
+DEFAULT = {
+    "schema": SCHEMA,
+    "name": "untuned",
+    "hardware": {"motors": ["flywheel"], "reversed": [False], "encoder": "", "encoderReversed": False, "brake": False},
+    "motor": {"model": "gobilda-5203-6000", "ticksPerRev": 28.0, "gearRatio": 1.0, "freeRpm": 6000.0},
+    "limits": {"maxRpm": 5000.0, "minPower": 0.0, "maxPower": 1.0, "minVolts": 9.0},
+    "controller": "custom",
+    "gains": {"kP": 0.0, "kI": 0.0, "kD": 0.0, "iZone": 0.0, "iMax": 0.2},
+    "feedforward": {"mode": "regression", "kS": 0.0, "kV": 0.0, "kA": 0.0, "maxAccel": 0.0},
+    "lut": {"rpm": [], "power": [], "learnRate": 0.0},
+    "filter": {"source": "hub", "windowS": 0.03, "velocityTauS": 0.0, "derivativeTauS": 0.02},
+    "voltage": {"nominal": 12.0, "exponent": 0.0},
+    "hub": {"p": 0.0, "i": 0.0, "d": 0.0, "f": 0.0},
+    "meta": {},
+}
+
+
+def motors():
+    return json.loads((files(__package__) / "motors.json").read_text("utf-8"))
+
+
+def merge(base, extra):
+    out = copy.deepcopy(base)
+    for k, v in extra.items():
+        out[k] = merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else copy.deepcopy(v)
+    return out
+
+
+def new(model="gobilda-5203-6000", ratio=1.0, max_rpm=None, encoder_ticks=None, encoder_on_flywheel=False, **sections):
+    # ratio = flywheel turns for each motor turn
+    profile = motors().get(model)
+    if profile is None:
+        raise ValueError(f"motor {model} is not known. Known motors: {', '.join(motors())}")
+    if not ratio > 0:
+        raise ValueError("ratio must be more than 0")
+    free = profile["free_rpm"] * ratio
+    c = merge(DEFAULT, sections)
+    c["motor"] = {
+        "model": model,
+        "ticksPerRev": float(encoder_ticks or profile["ticks_per_rev"]),
+        "gearRatio": 1.0 if encoder_on_flywheel else float(ratio),
+        "freeRpm": free,
+    }
+    c["limits"]["maxRpm"] = float(max_rpm or 0.8 * free)
+    if c["limits"]["maxRpm"] * tps_per_rpm(c) > 32767:
+        c["filter"]["source"] = "position"
+    return check(c)
+
+
+def tps_per_rpm(c):
+    m = c["motor"]
+    return m["ticksPerRev"] / m["gearRatio"] / 60.0
+
+
+def problems(c):
+    out = []
+
+    def walk(o, path):
+        for k, v in o.items():
+            if isinstance(v, dict) and k != "meta":
+                walk(v, f"{path}{k}.")
+            elif isinstance(v, float) and not math.isfinite(v):
+                out.append(f"{path}{k} is not finite")
+
+    walk(c, "")
+    if c["schema"] != SCHEMA:
+        out.append(f"schema {c['schema']} is not supported")
+    m, lim, f, lut = c["motor"], c["limits"], c["filter"], c["lut"]
+    if len(c["hardware"]["motors"]) != len(c["hardware"]["reversed"]) or not c["hardware"]["motors"]:
+        out.append("hardware.reversed must have one value for each motor")
+    if not (m["ticksPerRev"] > 0 and m["gearRatio"] > 0 and m["freeRpm"] > 0):
+        out.append("motor values must be more than 0")
+    if not lim["maxRpm"] > 0:
+        out.append("limits.maxRpm must be more than 0")
+    if not (0 < lim["maxPower"] <= 1 and -1 <= lim["minPower"] <= 0):
+        out.append("power limits are not valid")
+    if not 0 <= c["voltage"]["exponent"] <= 1.5 or not 6 <= c["voltage"]["nominal"] <= 16:
+        out.append("voltage values are not valid")
+    if any(v < 0 for v in c["gains"].values()):
+        out.append("gains must not be negative")
+    if c["controller"] not in ("custom", "hub") or f["source"] not in ("hub", "position"):
+        out.append("controller or filter.source is not known")
+    if f["windowS"] <= 0 or f["velocityTauS"] < 0 or f["derivativeTauS"] < 0:
+        out.append("filter times are not valid")
+    if not 0 <= lut.get("learnRate", 0) <= 1:
+        out.append("lut.learnRate must be in [0, 1]")
+    if c["feedforward"]["mode"] not in ("regression", "lut", "regression_lut"):
+        out.append("feedforward.mode is not known")
+    if len(lut["rpm"]) != len(lut["power"]) or any(b <= a for a, b in zip(lut["rpm"], lut["rpm"][1:])):
+        out.append("lut must have equal lengths and increasing rpm")
+    if c["feedforward"]["mode"] != "regression" and len(lut["rpm"]) < 2:
+        out.append("lut mode needs 2 or more points")
+    if not out and lim["maxRpm"] * tps_per_rpm(c) > 32767 and (f["source"] == "hub" or c["controller"] == "hub"):
+        out.append("hub velocity overflows at maxRpm. Use the position source and the custom controller")
+    return out
+
+
+def check(c):
+    c = merge(DEFAULT, c)
+    p = problems(c)
+    if p:
+        raise ValueError("config: " + "; ".join(p))
+    return c
+
+
+def load(path):
+    return check(json.loads(Path(path).read_text("utf-8")))
+
+
+def save(c, path):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps(check(c), indent=2) + "\n", "utf-8")
