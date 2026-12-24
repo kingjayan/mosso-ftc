@@ -1,0 +1,181 @@
+package mosso.flywheel;
+
+// power = scale * (ff + kP*e + integral + kD*(refAccel - accel)), then clamped.
+// The controller works in the direction of the target, so gains apply to both directions.
+public class FlywheelController {
+    private static final double MAX_DT = 0.25;
+    private static final double FAULT_TIME = 1.0;
+
+    private FlywheelConfig c;
+    private LinearLut lut;
+
+    private double target;
+    private double sign = 1;
+    private boolean fresh = true;
+    private double lastT;
+    private double ref;
+    private double vel;
+    private double accel;
+    private double integral;
+    private double output;
+    private double ff;
+    private double stallTime;
+    private boolean encoderFault;
+    private double settledTime;
+    private double learned;
+
+    public FlywheelController(FlywheelConfig config) { setConfig(config); }
+
+    // Keeps the controller state, so you can change gains while the flywheel turns.
+    public void setConfig(FlywheelConfig config) {
+        config.check();
+        c = config;
+        lut = new LinearLut(config.lutRpm, config.lutPower);
+        learned = 0;
+    }
+
+    public FlywheelConfig getConfig() { return c; }
+
+    public void setTargetVelocity(double rpm) {
+        if (Double.isNaN(rpm) || Double.isInfinite(rpm)) rpm = 0;
+        double next = Math.max(-c.maxRpm, Math.min(c.maxRpm, rpm));
+        if (next == 0 || next * target < 0) reset();
+        target = next;
+        if (next != 0) sign = Math.signum(next);
+    }
+
+    public void reset() {
+        fresh = true;
+        integral = 0;
+        output = 0;
+        ff = 0;
+        stallTime = 0;
+        settledTime = 0;
+        encoderFault = false;
+    }
+
+    public double update(double measuredRpm, double volts) {
+        return update(System.nanoTime() * 1e-9, measuredRpm, volts);
+    }
+
+    public double update(double timeS, double measuredRpm, double volts) {
+        double goal = Math.abs(target);
+        double raw = sign * measuredRpm;
+        boolean valid = !Double.isNaN(raw) && !Double.isInfinite(raw);
+        double dt = fresh ? 0 : timeS - lastT;
+        if (dt < 0 || dt > MAX_DT) {
+            fresh = true;
+            dt = 0;
+        }
+        lastT = timeS;
+
+        if (fresh) {
+            vel = valid ? raw : 0;
+            accel = 0;
+            ref = Math.max(0, vel);
+            fresh = false;
+        } else if (dt > 0 && valid) {
+            double prev = vel;
+            vel += gain(dt, c.velocityTauS) * (raw - vel);
+            accel += gain(dt, c.derivativeTauS) * ((vel - prev) / dt - accel);
+        }
+
+        if (goal == 0) {
+            output = 0;
+            return 0;
+        }
+
+        double refAccel = 0;
+        if (c.maxAccel > 0) {
+            double step = c.maxAccel * dt;
+            double next = ref + Math.max(-step, Math.min(step, goal - ref));
+            if (dt > 0) refAccel = (next - ref) / dt;
+            ref = next;
+        } else {
+            ref = goal;
+        }
+
+        ff = feedforward(ref) + c.kA * refAccel;
+        double scale = voltageScale(volts);
+
+        checkEncoder(dt, valid);
+        if (!valid || encoderFault) {
+            output = clamp(ff * scale);
+            return sign * output;
+        }
+        if (vel > 1.2 * c.maxRpm) {
+            integral = 0;
+            output = 0;
+            return 0;
+        }
+
+        double e = ref - vel;
+        if (c.kI == 0 || (c.iZone > 0 && Math.abs(e) > c.iZone)) integral = 0;
+        double want = scale * (ff + c.kP * e + integral + c.kD * (refAccel - accel));
+        output = clamp(want);
+
+        boolean windup = (want > c.maxPower && e > 0) || (want < c.minPower && e < 0);
+        if (c.kI > 0 && !windup && (c.iZone == 0 || Math.abs(e) <= c.iZone))
+            integral = Math.max(-c.iMax, Math.min(c.iMax, integral + c.kI * e * dt));
+
+        learn(dt, e, want);
+        return sign * output;
+    }
+
+    public double feedforward(double rpm) {
+        switch (c.feedforward) {
+            case LUT:
+                return lut.get(rpm, true);
+            case REGRESSION_LUT:
+                return c.kS + c.kV * rpm + lut.get(rpm, false);
+            default:
+                return c.kS + c.kV * rpm;
+        }
+    }
+
+    public double voltageScale(double volts) {
+        if (c.voltageExponent == 0 || !(volts > 6 && volts < 16)) return 1;
+        return Math.pow(c.nominalVolts / volts, c.voltageExponent);
+    }
+
+    private void checkEncoder(double dt, boolean valid) {
+        boolean stalled = valid && output > 0.3 && Math.abs(vel) < 0.01 * c.maxRpm;
+        stallTime = stalled ? stallTime + dt : 0;
+        if (stallTime > FAULT_TIME) encoderFault = true;
+    }
+
+    private void learn(double dt, double e, double want) {
+        boolean steady = Math.abs(e) < 0.02 * c.maxRpm && want < c.maxPower && want > c.minPower && ref == Math.abs(target);
+        settledTime = steady ? settledTime + dt : 0;
+        if (c.lutLearnRate == 0 || c.feedforward == FlywheelConfig.Feedforward.REGRESSION || settledTime < 0.5) return;
+        double delta = c.lutLearnRate * dt * (c.kP * e + integral);
+        // Total change is limited, so a bad sensor cannot ruin the table.
+        if (Math.abs(learned + delta) > 0.05) return;
+        learned += delta;
+        lut.nudge(ref, delta);
+    }
+
+    private double clamp(double u) { return Math.max(c.minPower, Math.min(c.maxPower, u)); }
+
+    private static double gain(double dt, double tau) { return tau <= 0 ? 1 : 1 - Math.exp(-dt / tau); }
+
+    public double getOutput() { return sign * output; }
+
+    public double getTargetVelocity() { return target; }
+
+    public double getReference() { return sign * ref; }
+
+    public double getVelocity() { return sign * vel; }
+
+    public double getAcceleration() { return sign * accel; }
+
+    public double getError() { return target - getVelocity(); }
+
+    public LinearLut getLut() { return lut; }
+
+    public boolean hasEncoderFault() { return encoderFault; }
+
+    public boolean atSpeed(double toleranceRpm) {
+        return target != 0 && !encoderFault && Math.abs(getError()) <= toleranceRpm;
+    }
+}
