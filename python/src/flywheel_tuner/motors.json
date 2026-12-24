@@ -1,0 +1,17 @@
+{
+  "gobilda-5203-6000": {
+    "name": "goBILDA 5203, 1:1, 8 mm REX shaft",
+    "volts": 12, "free_rpm": 6000, "stall_nm": 0.1442, "stall_amps": 9.2, "free_amps": 0.25, "ticks_per_rev": 28,
+    "note": "Same rated values as 5202. Expect a measured free speed of about 5400 RPM."
+  },
+  "gobilda-5202-6000": {
+    "name": "goBILDA 5202, 1:1, 6 mm D shaft",
+    "volts": 12, "free_rpm": 6000, "stall_nm": 0.1442, "stall_amps": 9.2, "free_amps": 0.25, "ticks_per_rev": 28,
+    "note": "goBILDA lists a tested free speed of 5400 RPM."
+  },
+  "rev-hd-hex-6000": {
+    "name": "REV HD Hex, no gearbox (REV-41-1291)",
+    "volts": 12, "free_rpm": 6000, "stall_nm": 0.105, "stall_amps": 8.5, "free_amps": 0.4, "ticks_per_rev": 28,
+    "note": ""
+  }
+}
