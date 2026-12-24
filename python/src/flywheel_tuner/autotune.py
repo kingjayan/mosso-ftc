@@ -1,5 +1,6 @@
 import contextlib
 import threading
+import time
 
 from . import data, evaluate, ident, lut, pipeline
 from .config import merge
@@ -12,11 +13,11 @@ class Cancelled(RuntimeError):
 class AutoTune:
     # Steps: characterize, model, extra data if necessary, optimize, validate, refine, shoot, refine, final validation.
     def __init__(self, store, robot, controller="custom", speeds=None, effort="normal", presets=("balanced",), shooting=True,
-                 shoot_seconds=40, ff_mode="auto", voltage="auto", name="auto", max_refine=2, weights=None):
+                 shoot_seconds=40, ff_mode="auto", voltage="auto", name="auto", max_refine=2, weights=None, countdown=5):
         self.store, self.robot = store, robot
         self.opts = dict(controller=controller, speeds=speeds, effort=effort, presets=presets, ff_mode=ff_mode, voltage=voltage,
                          name=name, weights=weights)
-        self.shooting, self.shoot_seconds, self.max_refine = shooting, shoot_seconds, max_refine
+        self.shooting, self.shoot_seconds, self.max_refine, self.countdown = shooting, shoot_seconds, max_refine, countdown
         self.status = {"step": "ready", "detail": "", "progress": 0.0, "wait": None, "done": False, "error": None, "result": None, "log": []}
         self._answer = threading.Event()
         self._reply = None
@@ -52,7 +53,11 @@ class AutoTune:
             raise Cancelled("stopped by the user")
         return self._reply or {"action": "skip"}
 
-    def _plan(self, step, plan, **args):
+    def _plan(self, step, plan, warn=False, **args):
+        # People can be near the robot after a long step with the motor off.
+        for n in range(self.countdown if warn else 0, 0, -1):
+            self.say(step, 0.0, f"the motor starts in {n} s")
+            time.sleep(1)
         self.say(step, 0.0)
 
         def show(state):
@@ -123,7 +128,7 @@ class AutoTune:
         for rpm in want:
             p = min(base["limits"]["maxPower"], model.plant.steady_volts(rpm) / volts)
             segs.append({"label": "hold", "kind": "power", "from": p, "to": p, "s": 7, "settle": True, "above": 1.05 * top})
-        return [self._plan("collect more data", "open", segments=segs)] if segs else []
+        return [self._plan("collect more data", "open", True, segments=segs)] if segs else []
 
     def _best(self, old, new):
         # The new result must be better on the robot. If not, keep the old result.
@@ -139,11 +144,11 @@ class AutoTune:
         run = data.read(self.store.raw_path(r["measured"]["run"]))
         return evaluate.measured(run, ident.Model.load(r["model"]))["score"]
 
-    def _validate(self, r):
+    def _validate(self, r, warn=True):
         self.robot.push(r["config"], save=False)
         s = sorted(r["speeds"])
         rpm = [s[0], s[len(s) // 2], s[-1]] if len(s) > 2 else s
-        path = self._plan("validate on the robot", "validate", rpm=rpm)
+        path = self._plan("validate on the robot", "validate", warn, rpm=rpm)
         r = pipeline.validate(self.store, r["id"], [path])
         self.status["result"] = self.status["result"] or r["id"]
         return r
@@ -173,7 +178,9 @@ class AutoTune:
                 r["feedback"] = r["feedback"] + [fb]
                 return pipeline.finish(self.store, r, None)
             new = pipeline.refine(self.store, r["id"], feedback=[fb], progress=lambda s, p: self.say(s, p))
-            r, better = self._best(r, self._validate(new))
+            if self._ask("clear", "The robot tests the new gains without balls. Remove all balls and keep the area clear.")["action"] != "continue":
+                return r
+            r, better = self._best(r, self._validate(new, False))
             if not better:
                 return r
         return r

@@ -1,4 +1,5 @@
 import contextlib
+import http.client
 import json
 import time
 import urllib.error
@@ -12,15 +13,28 @@ class RobotError(RuntimeError):
     pass
 
 
+class NoConnection(RobotError):
+    pass
+
+
 class Robot:
-    def __init__(self, url=DEFAULT_URL, timeout=5.0):
+    def __init__(self, url=DEFAULT_URL, timeout=5.0, tries=1):
         url = url if "://" in url else "http://" + url
         if urllib.parse.urlparse(url).scheme != "http":
             raise ValueError("the robot address must use http")
         self.url = url.rstrip("/")
-        self.timeout = timeout
+        self.timeout, self.tries = timeout, tries
         # A proxy cannot reach the robot network.
         self.open = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
+
+    def _safe(self, path, body=None):
+        # Only for requests that can run two times without harm.
+        for _ in range(self.tries - 1):
+            try:
+                return self._call(path, body)
+            except NoConnection:
+                time.sleep(0.5)
+        return self._call(path, body)
 
     def _call(self, path, body=None):
         data = None if body is None else json.dumps(body).encode()
@@ -33,30 +47,30 @@ class Robot:
             with contextlib.suppress(ValueError, KeyError, TypeError):
                 text = json.loads(text)["error"]
             raise RobotError(f"the robot refused: {text}") from None
-        except (urllib.error.URLError, OSError) as e:
-            raise RobotError(f"cannot connect to {self.url}: {getattr(e, 'reason', e)}") from None
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
+            raise NoConnection(f"cannot connect to {self.url}: {getattr(e, 'reason', e)}") from None
 
     def state(self, since=0):
         return json.loads(self._call(f"/state?since={int(since)}"))
 
     def config(self):
-        return json.loads(self._call("/config"))
+        return json.loads(self._safe("/config"))
 
     def push(self, config, save=True):
         # save=False tests a config. The match config on the robot does not change.
-        self._call("/config" + ("" if save else "?save=0"), config)
+        self._safe("/config" + ("" if save else "?save=0"), config)
 
     def command(self, **cmd):
         self._call("/command", cmd)
 
     def stop(self):
-        self.command(cmd="stop")
+        self._safe("/command", {"cmd": "stop"})
 
     def runs(self):
-        return json.loads(self._call("/runs"))["runs"]
+        return json.loads(self._safe("/runs"))["runs"]
 
     def fetch(self, name):
-        return self._call("/run?name=" + urllib.parse.quote(name))
+        return self._safe("/run?name=" + urllib.parse.quote(name))
 
     def run(self, plan, progress=None, cancelled=None, limit=600, **args):
         # Starts a plan, waits, and returns (name, csv text). The robot stops if it gets no beat for 5 s.

@@ -166,12 +166,12 @@ def cmd_auto(a, store):
     print(f"Start the Mosso Tuner OpMode at {a.robot}.")
     if not _confirm(a):
         return 1
-    t = AutoTune(store, Robot(a.robot), a.controller or "custom", a.speeds, a.effort, tuple(a.presets.split(",")), not a.no_shooting,
+    t = AutoTune(store, Robot(a.robot, tries=4), a.controller or "custom", a.speeds, a.effort, tuple(a.presets.split(",")), not a.no_shooting,
                  ff_mode=a.ff, voltage=a.voltage, name=a.name, weights=a.weights)
 
     def ask(kind, text):
         print("\n" + text)
-        if kind == "shoot":
+        if kind != "rate":
             t.answer({"action": "continue" if input("Start? [y/N] ").lower() == "y" else "skip"})
             return
         rating = input("Rating 1-5 (empty = none): ").strip()
