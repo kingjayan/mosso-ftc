@@ -1,0 +1,34 @@
+package mosso.flywheel;
+
+import static org.junit.Assert.assertEquals;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+
+import java.nio.file.Files;
+import java.nio.file.Paths;
+
+public class ParityTest {
+    @Test
+    public void javaAndPythonControllersAgree() throws Exception {
+        JSONObject d = new JSONObject(new String(Files.readAllBytes(Paths.get(System.getProperty("testdata"), "parity.json")), "UTF-8"));
+        JSONArray t = d.getJSONArray("t"), ticks = d.getJSONArray("ticks"), hub = d.getJSONArray("hub"),
+                volts = d.getJSONArray("volts"), goals = d.getJSONArray("goals"), cases = d.getJSONArray("cases");
+        for (int k = 0; k < cases.length(); k++) {
+            JSONObject o = cases.getJSONObject(k);
+            FlywheelConfig c = FlywheelConfig.fromJson(o.getJSONObject("config"));
+            for (int sign = -1; sign <= 1; sign += 2) {
+                FlywheelController f = new FlywheelController(c);
+                VelocityEstimator e = new VelocityEstimator(c.windowS);
+                for (int i = 0; i < t.length(); i++) {
+                    double p = e.update(t.getDouble(i), ticks.getDouble(i));
+                    double tps = c.source == FlywheelConfig.Source.HUB ? hub.getDouble(i) : p;
+                    f.setTargetVelocity(sign * goals.getDouble(i));
+                    double u = f.update(t.getDouble(i), sign * c.tpsToRpm(tps), volts.getDouble(i));
+                    assertEquals(o.getString("name") + " row " + i, sign * o.getJSONArray("expected").getDouble(i), u, 1e-7);
+                }
+            }
+        }
+    }
+}
