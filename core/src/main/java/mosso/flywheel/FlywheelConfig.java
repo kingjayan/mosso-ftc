@@ -5,6 +5,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -80,6 +81,7 @@ public class FlywheelConfig {
         if (reversed.length != motors.length) out.add("reversed must have one value for each motor");
         if (!(ticksPerRev > 0)) out.add("ticksPerRev must be more than 0");
         if (!(gearRatio > 0)) out.add("gearRatio must be more than 0");
+        if (!(freeRpm > 0)) out.add("freeRpm must be more than 0");
         if (!(maxRpm > 0)) out.add("maxRpm must be more than 0");
         if (!(maxPower > 0 && maxPower <= 1)) out.add("maxPower must be in (0, 1]");
         if (!(minPower >= -1 && minPower <= 0)) out.add("minPower must be in [-1, 0]");
@@ -101,6 +103,10 @@ public class FlywheelConfig {
             out.add(e.getMessage());
         }
         return out;
+    }
+
+    String hardware() {
+        return Arrays.toString(motors) + Arrays.toString(reversed) + encoder + encoderReversed + brake;
     }
 
     public FlywheelConfig check() {

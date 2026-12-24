@@ -31,12 +31,19 @@ public final class TunerApi {
     }
 
     private static volatile TunerSession session;
+    private static volatile String offline = "start the Mosso Tuner OpMode";
 
     private final File dir;
 
     public TunerApi(File dir) { this.dir = dir; }
 
-    public static void attach(TunerSession s) { session = s; }
+    public static void attach(TunerSession s) {
+        session = s;
+        offline = "start the Mosso Tuner OpMode";
+    }
+
+    // The page shows this text, so the user can correct the setup.
+    public static void setupError(String text) { offline = "setup error: " + text; }
 
     // ownPage = the request has the X-Flywheel header. A browser does not let other sites send it.
     public Reply handle(String method, String path, String query, String body, boolean ownPage) {
@@ -66,7 +73,7 @@ public final class TunerApi {
 
     private Reply state(String query) throws JSONException {
         TunerSession s = session;
-        if (s == null) return json(200, new JSONObject().put("online", false).put("message", "start the Mosso Tuner OpMode"));
+        if (s == null) return json(200, new JSONObject().put("online", false).put("message", offline));
         return json(200, s.state(Long.parseLong(param(query, "since", "0"))));
     }
 
@@ -90,6 +97,7 @@ public final class TunerApi {
             if (s.getMode() == TunerSession.Mode.RUN || s.isSaving()) return error(409, "the last run is not complete");
             Segment.parse(o, s.getConfig());
         }
+        if (("start".equals(o.getString("cmd")) || "spin".equals(o.getString("cmd"))) && s.needsRestart()) return error(409, TunerSession.RESTART);
         s.post(o);
         return json(200, new JSONObject().put("ok", true));
     }
@@ -126,6 +134,8 @@ public final class TunerApi {
         File part = new File(dir, "flywheel.json.part");
         try (FileOutputStream out = new FileOutputStream(part)) {
             out.write(c.toJson().toString(2).getBytes("UTF-8"));
+            // Teams cut the power soon after a save.
+            out.getFD().sync();
         }
         if (!part.renameTo(new File(dir, "flywheel.json"))) throw new IOException("cannot save the config");
     }

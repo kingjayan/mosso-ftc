@@ -122,6 +122,26 @@ public class TunerSessionTest {
     }
 
     @Test
+    public void changedHardwareNeedsARestart() throws Exception {
+        FlywheelConfig c = s.getConfig().copy();
+        c.reversed = new boolean[]{true};
+        s.postConfig(c);
+        run(0.02);
+        assertEquals(409, new TunerApi(folder.getRoot()).handle("POST", "/flywheel/command", null, "{\"cmd\":\"start\",\"plan\":\"validate\"}", true).code);
+        send("{cmd:spin,rpm:2000}");
+        run(0.1);
+        assertEquals(0, io.power, 0);
+        assertTrue(s.getMessage(), s.getMessage().contains("OpMode"));
+    }
+
+    @Test
+    public void setupErrorIsOnThePage() {
+        TunerApi.attach(null);
+        TunerApi.setupError("no motor x");
+        assertTrue(new String(new TunerApi(folder.getRoot()).handle("GET", "/flywheel/state", null, "", false).body, StandardCharsets.UTF_8).contains("no motor x"));
+    }
+
+    @Test
     public void otherSitesCannotSendCommands() {
         TunerApi api = new TunerApi(folder.getRoot());
         assertEquals(403, api.handle("POST", "/flywheel/command", null, "{\"cmd\":\"spin\",\"rpm\":2000}", false).code);

@@ -3,6 +3,7 @@ package mosso.flywheel.ftc;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -23,8 +24,10 @@ public class FlywheelTuner extends LinearOpMode {
             config = TunerApi.loadConfig(Flywheel.directory());
             io = new SdkFlywheelIO(hardwareMap, config, 0, true);
         } catch (Exception e) {
+            TunerApi.setupError(e.getMessage());
             telemetry.addData("Setup error", e.getMessage());
             telemetry.addLine("Correct the hardware names at http://192.168.43.1:8080/flywheel");
+            telemetry.addLine("Then stop this OpMode and start it again.");
             telemetry.update();
             waitForStart();
             return;
@@ -41,27 +44,32 @@ public class FlywheelTuner extends LinearOpMode {
 
         TunerSession session = new TunerSession(io, config, Flywheel.directory());
         TunerApi.attach(session);
-        boolean y = false, a = false, x = false, right = false;
+        boolean a = false, right = false, sent = false;
+        ElapsedTime held = new ElapsedTime();
         try {
             while (opModeIsActive()) {
                 for (LynxModule hub : hubs) hub.clearBulkCache();
                 session.tick(System.nanoTime() * 1e-9);
 
                 if (gamepad1.b) session.post(command("stop"));
-                if (gamepad1.y && !y) session.post(command("start").put("beat", false).put("plan", "characterize"));
-                if (gamepad1.x && !x) session.post(command("start").put("beat", false).put("plan", "validate"));
+                // A test needs a hold, so one wrong press cannot start the motor.
+                if (gamepad1.y == gamepad1.x) {
+                    held.reset();
+                    sent = false;
+                } else if (!sent && held.seconds() > 0.7) {
+                    sent = true;
+                    session.post(command("start").put("beat", false).put("plan", gamepad1.y ? "characterize" : "validate"));
+                }
                 if (gamepad1.a && !a) session.post(command("mark"));
                 if (gamepad1.dpad_right && !right) session.post(command("next"));
-                y = gamepad1.y;
-                x = gamepad1.x;
                 a = gamepad1.a;
                 right = gamepad1.dpad_right;
 
                 telemetry.addData("State", session.getMode() + "  " + session.getMessage());
                 telemetry.addData("Loop ms", "%.1f", session.getLoopMs());
                 telemetry.addData("Last run", session.getLastRun());
-                telemetry.addLine("Y characterize   X validate   B STOP");
-                telemetry.addLine("A mark a shot   RIGHT next speed");
+                telemetry.addLine("Hold Y: characterize   Hold X: validate   B: STOP");
+                telemetry.addLine("A: mark a shot   RIGHT: next speed");
                 telemetry.update();
             }
         } catch (JSONException e) {
