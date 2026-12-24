@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from plant import Truth, record, steps
 
-from flywheel_tuner import config, data, evaluate
+from flywheel_tuner import config, data, evaluate, ident
 
 
 @pytest.fixture(scope="module")
@@ -102,6 +102,17 @@ def test_measured_steps_have_real_values():
     biased = config.merge(tuned(), {"gains": {"kP": 0.0005}, "feedforward": {"kS": 0.0}})
     b = evaluate.measured(data.read(record(Truth(), steps(2500), biased, plan="validate")))
     assert b["steps"][0]["steady_error"] > 0.007
+
+
+def test_rise_time_comes_from_the_encoder():
+    r = data.read(record(Truth(), steps(3000, 3060, 2000, s=4.0), tuned(), plan="validate"))
+    m = evaluate.measured(r, ident.identify([data.read(record(Truth()))]))
+    near = next(x for x in m["steps"] if x["rpm"] == 3060)
+    assert near["rise_total"] == 0 and near["rise"] == 0
+    speed = r.velocity(0.06)
+    first = r.rows(0)
+    at = first[0] + int((r.t[first] - r.t[first[0]] < m["steps"][0]["rise_total"]).sum())
+    assert speed[at] == pytest.approx(0.97 * 3000, rel=0.02)
 
 
 def test_config_checks():

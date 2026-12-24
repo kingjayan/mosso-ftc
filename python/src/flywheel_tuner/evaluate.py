@@ -71,7 +71,8 @@ def measured(run, model=None, weights=None):
         t, w, goal = run.t[r] - run.t[r[0]], speed[r], s["to"]
         up = w[0] < goal
         limit = 0.0
-        if model:
+        near = abs(w[0] / goal - 1) <= 0.03
+        if model and not near:
             limit = sim.best_time(model.plant.vec(), float(np.median(run.data["volts"][r])) + 0.2, c["limits"]["maxPower"],
                                   max(0.0, float(w[0])), (0.97 if up else 1.03) * goal)
         if limit + 0.9 > t[-1]:
@@ -82,9 +83,10 @@ def measured(run, model=None, weights=None):
         d = dict(zip(sim.METRICS, m.tolist()))
         for k in ("recovery", "dip") + (() if known else ("effort", "power")):
             d[k] = None
+        there = np.flatnonzero(w >= 0.97 * goal if up else w <= 1.03 * goal)
         used = [(weights[k], min(10.0, d[k] / sc)) for k, sc in zip(sim.METRICS, sim.SCALES) if d[k] is not None and weights[k]]
         d.update(rpm=goal, start=float(max(0, w[0])), score=float(sum(a * b for a, b in used) / sum(a for a, _ in used)),
-                 rise_total=d["rise"] + limit, volts=float(np.median(run.data["volts"][r])))
+                 rise_total=float(t[there[0]]) if len(there) else None, volts=float(np.median(run.data["volts"][r])))
         rows.append(d)
     if not rows:
         return None

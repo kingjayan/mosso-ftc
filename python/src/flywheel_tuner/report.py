@@ -62,7 +62,7 @@ def text(r):
     q = r.get("measured")
     if q:
         part("MEASURED STEPS" + (" (SIMULATED ROBOT)" if q["simulated"] else ""), f"File {q['run']}, {q['volts']:.1f} V, score {q['score']:.3f}",
-             *[f"{x['start']:5.0f} -> {x['rpm']:5.0f} RPM   rise {x['rise_total']:.2f} s   settle +{x['settle']:.2f} s   overshoot {x['overshoot']:.2%}   "
+             *[f"{x['start']:5.0f} -> {x['rpm']:5.0f} RPM   rise {_v(x['rise_total'])} s   settle +{x['settle']:.2f} s   overshoot {x['overshoot']:.2%}   "
                f"error {x['steady_error']:.2%}   ripple {x['oscillation']:.2%}" for x in q["steps"]],
              *[f"{x['start']:5.0f} -> {x['rpm']:5.0f} RPM   not scored: the motor needs {x['needs']:.1f} s, the step had {x['had']:.1f} s" for x in q["skipped"]],
              "Ripple and overshoot include encoder noise.",
