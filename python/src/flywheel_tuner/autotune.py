@@ -83,7 +83,7 @@ class AutoTune:
         self.robot.push(base)
         files = [self._plan("collect motor data", "characterize")]
         files += self._more_data(files, base)
-        self.say("optimize", 0.0)
+        self.say("read the data", 0.0)
         r = pipeline.tune(self.store, files, base=base, progress=lambda s, p: self.say(s, p), **self.opts)
         r = self._validate(r)
         for _ in range(self.max_refine):

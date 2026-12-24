@@ -125,7 +125,7 @@ def cmd_compare(a, store):
 
 def cmd_list(a, store):
     for r in store.list():
-        print(f"{r['id']:<34} {r['controller']:<7} simulated {r['simulated'] or 0:.3f}  measured {'-' if r['measured'] is None else format(r['measured'], '.3f')}  {r['motor']}")
+        print(f"{r['id']:<34} {r['controller']:<7} simulated {r['simulated'] or 0:.3f}  robot {'-' if r['measured'] is None else format(r['measured'], '.3f')}  {r['evidence']}  {r['motor']}")
 
 
 def cmd_export(a, store):

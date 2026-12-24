@@ -74,7 +74,7 @@ class Store:
             r = json.loads(p.read_text("utf-8"))
             out.append({"id": r["id"], "name": r["config"]["name"], "controller": r["config"]["controller"],
                         "simulated": r["candidates"][r["chosen"]]["robust"]["score"] if r.get("candidates") else None,
-                        "measured": (r.get("measured") or {}).get("score"), "confidence": r["model"]["confidence"],
+                        "measured": (r.get("measured") or {}).get("score"), "evidence": r["config"].get("meta", {}).get("evidence", "simulation"), "confidence": r["model"]["confidence"],
                         "motor": r["config"]["motor"]["model"]})
         return out
 
@@ -99,7 +99,7 @@ def compare(results):
             warnings.append(f"{r['id']}: the shot drop is different")
         ma, mb = r.get("measured"), base.get("measured")
         if bool(ma) != bool(mb):
-            warnings.append(f"{r['id']}: only one of the two results has physical measurements")
+            warnings.append(f"{r['id']}: only one of the two results was tested on a robot")
         elif ma and ma["simulated"] != mb["simulated"]:
             warnings.append(f"{r['id']}: one result is from a simulated robot")
         elif ma and (abs(ma["volts"] - mb["volts"]) > 0.5):
@@ -118,10 +118,10 @@ def compare(results):
             "kV": c["feedforward"]["kV"], "hub": list(c["hub"].values()), "source": c["filter"]["source"],
             "model": f"{r['model']['confidence']} ({r['model']['holdout_pct']:.2f} %)" if r["model"]["holdout_pct"] is not None else "low",
             "simulated score": sim and sim["score"], "simulated recovery s": sim and sim["median"]["recovery"],
-            "measured score": m and m["score"],
-            "measured overshoot": m and max(x["overshoot"] for x in m["steps"]),
-            "measured steady error": m and max(x["steady_error"] for x in m["steps"]),
-            "measured settle s": m and max(x["settle"] for x in m["steps"]),
+            "robot": m and ("simulated" if m["simulated"] else "real"), "robot score": m and m["score"],
+            "robot overshoot": m and max(x["overshoot"] for x in m["steps"]),
+            "robot steady error": m and max(x["steady_error"] for x in m["steps"]),
+            "robot settle s": m and max(x["settle"] for x in m["steps"]),
             "shot recovery s": max(x["recovery"] for x in shots) if shots else None,
             "volts": m and m["volts"]})
     return {"rows": rows, "same_conditions": not warnings, "warnings": warnings}
