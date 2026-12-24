@@ -1,3 +1,4 @@
+import contextlib
 import hashlib
 
 from . import data, evaluate, export, feedforward, ident, lut, optimize, report
@@ -210,10 +211,8 @@ def choose(store, run_id, index):
 
 def finish(store, result, previous=None):
     if not previous and result.get("previous"):
-        try:
+        with contextlib.suppress(ValueError):
             previous = store.load(result["previous"]["id"])
-        except ValueError:
-            pass
     if previous:
         from .store import compare
 
