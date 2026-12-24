@@ -6,6 +6,7 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -16,7 +17,8 @@ public final class TunerSession {
 
     private static final int LIVE = 1500;
     private static final double LIVE_PERIOD = 0.04;
-    private static final double BEAT_TIMEOUT = 2.0;
+    private static final double SPIN_TIMEOUT = 2.0;
+    private static final double RUN_TIMEOUT = 5.0;
 
     private final FlywheelIO io;
     private final HubDriver hub;
@@ -107,7 +109,9 @@ public final class TunerSession {
             }
         }
 
-        if (mode == Mode.SPIN && needsBeat && t - lastBeat > BEAT_TIMEOUT) stop("stopped: the web page is not connected");
+        double limit = mode == Mode.RUN ? RUN_TIMEOUT : SPIN_TIMEOUT;
+        if ((mode == Mode.SPIN || mode == Mode.RUN) && needsBeat && t - lastBeat > limit)
+            stop("stopped: the computer is not connected");
 
         double target = 0;
         double power = 0;
@@ -212,6 +216,9 @@ public final class TunerSession {
                 runName = System.currentTimeMillis() / 1000 + "-" + kind + ".csv";
                 log.begin(runName, kind, config, plan, io.simulated());
                 index = 0;
+                needsBeat = cmd.optBoolean("beat", true);
+                lastBeat = t;
+                showSegment();
                 marks = 0;
                 runStart = t;
                 segStart = t;
@@ -235,9 +242,7 @@ public final class TunerSession {
                 || (s.settle && settled(t, rpm));
         if (done) nextSegment(t);
         if (mode != Mode.RUN) return null;
-        s = plan.get(index);
-        segmentLabel = s.label + " " + (index + 1) + "/" + plan.size();
-        return s;
+        return plan.get(index);
     }
 
     private void nextSegment(double t) {
@@ -245,7 +250,10 @@ public final class TunerSession {
         segStart = t;
         resetSettle(t);
         if (index >= plan.size()) finish("ok", "run complete");
+        else showSegment();
     }
+
+    private void showSegment() { segmentLabel = plan.get(index).label + " " + (index + 1) + "/" + plan.size(); }
 
     private void resetSettle(double t) {
         settleT = t;
@@ -350,7 +358,7 @@ public final class TunerSession {
                 rows.put(r);
             }
         }
-        return new JSONObject().put("online", true).put("mode", mode.name().toLowerCase()).put("message", message)
+        return new JSONObject().put("online", true).put("mode", mode.name().toLowerCase(Locale.ROOT)).put("message", message)
                 .put("segment", segmentLabel).put("run", runName).put("lastRun", lastRun).put("saving", saving)
                 .put("loopMs", Math.round(loopMs * 100) / 100.0).put("next", next).put("rows", rows);
     }

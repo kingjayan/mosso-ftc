@@ -13,8 +13,6 @@ public final class VelocityEstimator {
 
     public void setWindow(double windowS) { window = Math.max(0.001, windowS); }
 
-    public void reset() { count = 0; }
-
     public double update(double timeS, double ticks) {
         if (count > 0 && timeS <= t[head]) return current();
         head = (head + 1) % N;

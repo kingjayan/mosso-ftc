@@ -5,7 +5,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 
 // Speeds are flywheel RPM. Power is motor power, -1 to 1, at nominalVolts.
 public class FlywheelConfig {
@@ -44,8 +46,6 @@ public class FlywheelConfig {
     public double maxAccel;
     public double[] lutRpm = {};
     public double[] lutPower = {};
-    // Share of the steady feedback added to the LUT each second. Zero disables it.
-    public double lutLearnRate;
 
     public Source source = Source.HUB;
     public double windowS = 0.03;
@@ -68,7 +68,7 @@ public class FlywheelConfig {
     public List<String> problems() {
         List<String> out = new ArrayList<>();
         double[] all = {ticksPerRev, gearRatio, freeRpm, maxRpm, minPower, maxPower, minVolts, kP, kI, kD, iZone, iMax,
-                kS, kV, kA, maxAccel, lutLearnRate, windowS, velocityTauS, derivativeTauS, nominalVolts,
+                kS, kV, kA, maxAccel, windowS, velocityTauS, derivativeTauS, nominalVolts,
                 voltageExponent, hubP, hubI, hubD, hubF};
         for (double v : all) {
             if (Double.isNaN(v) || Double.isInfinite(v)) {
@@ -87,11 +87,13 @@ public class FlywheelConfig {
         if (!(voltageExponent >= 0 && voltageExponent <= 1.5)) out.add("voltageExponent must be in [0, 1.5]");
         if (kP < 0 || kI < 0 || kD < 0 || iZone < 0 || iMax < 0) out.add("gains must not be negative");
         if (velocityTauS < 0 || derivativeTauS < 0 || windowS <= 0) out.add("filter times are not valid");
-        if (lutLearnRate < 0 || lutLearnRate > 1) out.add("lutLearnRate must be in [0, 1]");
         if (source == Source.HUB && rpmToTps(maxRpm) > 32767)
             out.add("hub velocity overflows at maxRpm. Use the position source");
         if (controller == Controller.HUB && rpmToTps(maxRpm) > 32767)
             out.add("hub controller cannot reach maxRpm with this encoder");
+        if (controller == Controller.HUB && (encoderReversed || !(encoder.isEmpty() || encoder.equals(motors.length > 0 ? motors[0] : ""))))
+            out.add("hub controller uses only the motor encoder. Clear encoder and encoderReversed");
+        if (controller == Controller.HUB && maxPower < 1) out.add("hub controller cannot limit power. Set maxPower to 1");
         try {
             LinearLut lut = new LinearLut(lutRpm, lutPower);
             if (feedforward != Feedforward.REGRESSION && lut.size() < 2) out.add("lut mode needs 2 or more points");
@@ -104,6 +106,12 @@ public class FlywheelConfig {
     public FlywheelConfig check() {
         List<String> p = problems();
         if (!p.isEmpty()) throw new IllegalArgumentException("flywheel config: " + p);
+        return this;
+    }
+
+    public FlywheelConfig requireTuned() {
+        boolean empty = controller == Controller.HUB ? hubP == 0 && hubF == 0 : kP == 0 && kV == 0 && lutRpm.length == 0;
+        if (empty) throw new IllegalStateException("the flywheel config has no gains. Run the tuner first");
         return this;
     }
 
@@ -121,14 +129,13 @@ public class FlywheelConfig {
                 .put("gearRatio", gearRatio).put("freeRpm", freeRpm));
         o.put("limits", new JSONObject().put("maxRpm", maxRpm).put("minPower", minPower)
                 .put("maxPower", maxPower).put("minVolts", minVolts));
-        o.put("controller", controller.name().toLowerCase());
+        o.put("controller", controller.name().toLowerCase(Locale.ROOT));
         o.put("gains", new JSONObject().put("kP", kP).put("kI", kI).put("kD", kD)
                 .put("iZone", iZone).put("iMax", iMax));
-        o.put("feedforward", new JSONObject().put("mode", feedforward.name().toLowerCase()).put("kS", kS)
+        o.put("feedforward", new JSONObject().put("mode", feedforward.name().toLowerCase(Locale.ROOT)).put("kS", kS)
                 .put("kV", kV).put("kA", kA).put("maxAccel", maxAccel));
-        o.put("lut", new JSONObject().put("rpm", array(lutRpm)).put("power", array(lutPower))
-                .put("learnRate", lutLearnRate));
-        o.put("filter", new JSONObject().put("source", source.name().toLowerCase()).put("windowS", windowS)
+        o.put("lut", new JSONObject().put("rpm", array(lutRpm)).put("power", array(lutPower)));
+        o.put("filter", new JSONObject().put("source", source.name().toLowerCase(Locale.ROOT)).put("windowS", windowS)
                 .put("velocityTauS", velocityTauS).put("derivativeTauS", derivativeTauS));
         o.put("voltage", new JSONObject().put("nominal", nominalVolts).put("exponent", voltageExponent));
         o.put("hub", new JSONObject().put("p", hubP).put("i", hubI).put("d", hubD).put("f", hubF));
@@ -148,6 +155,7 @@ public class FlywheelConfig {
         int schema = o.getInt("schema");
         if (schema != SCHEMA) throw new IllegalArgumentException("flywheel config: schema " + schema + " is not supported");
         FlywheelConfig c = new FlywheelConfig();
+        checkKeys(o, c.toJson(), "");
         c.name = o.optString("name", c.name);
         JSONObject h = section(o, "hardware");
         if (h.has("motors")) {
@@ -190,7 +198,6 @@ public class FlywheelConfig {
         JSONObject t = section(o, "lut");
         c.lutRpm = doubles(t.optJSONArray("rpm"));
         c.lutPower = doubles(t.optJSONArray("power"));
-        c.lutLearnRate = num(t, "learnRate", c.lutLearnRate);
         JSONObject e = section(o, "filter");
         c.source = pick(Source.class, e.optString("source", "hub"));
         c.windowS = num(e, "windowS", c.windowS);
@@ -216,6 +223,14 @@ public class FlywheelConfig {
         }
     }
 
+    private static void checkKeys(JSONObject o, JSONObject known, String path) throws JSONException {
+        for (Iterator<?> i = o.keys(); i.hasNext(); ) {
+            String k = (String) i.next();
+            if (!known.has(k)) throw new IllegalArgumentException("flywheel config: " + path + k + " is not known");
+            if (!k.equals("meta") && known.get(k) instanceof JSONObject) checkKeys(o.getJSONObject(k), known.getJSONObject(k), path + k + ".");
+        }
+    }
+
     private static JSONObject section(JSONObject o, String key) throws JSONException {
         return o.has(key) ? o.getJSONObject(key) : new JSONObject();
     }
@@ -225,7 +240,7 @@ public class FlywheelConfig {
     }
 
     private static <E extends Enum<E>> E pick(Class<E> type, String text) {
-        return Enum.valueOf(type, text.toUpperCase());
+        return Enum.valueOf(type, text.toUpperCase(Locale.ROOT));
     }
 
     private static JSONArray array(double[] v) throws JSONException {

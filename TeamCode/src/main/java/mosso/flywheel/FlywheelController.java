@@ -2,7 +2,7 @@ package mosso.flywheel;
 
 // power = scale * (ff + kP*e + integral + kD*(refAccel - accel)), then clamped.
 // The controller works in the direction of the target, so gains apply to both directions.
-public class FlywheelController {
+public final class FlywheelController {
     private static final double MAX_DT = 0.25;
     private static final double FAULT_TIME = 1.0;
 
@@ -21,8 +21,8 @@ public class FlywheelController {
     private double ff;
     private double stallTime;
     private boolean encoderFault;
-    private double settledTime;
-    private double learned;
+    private boolean badSpeed;
+    private boolean overspeed;
 
     public FlywheelController(FlywheelConfig config) { setConfig(config); }
 
@@ -31,7 +31,6 @@ public class FlywheelController {
         config.check();
         c = config;
         lut = new LinearLut(config.lutRpm, config.lutPower);
-        learned = 0;
     }
 
     public FlywheelConfig getConfig() { return c; }
@@ -50,8 +49,9 @@ public class FlywheelController {
         output = 0;
         ff = 0;
         stallTime = 0;
-        settledTime = 0;
         encoderFault = false;
+        badSpeed = false;
+        overspeed = false;
     }
 
     public double update(double measuredRpm, double volts) {
@@ -62,6 +62,7 @@ public class FlywheelController {
         double goal = Math.abs(target);
         double raw = sign * measuredRpm;
         boolean valid = !Double.isNaN(raw) && !Double.isInfinite(raw);
+        badSpeed = !valid;
         double dt = fresh ? 0 : timeS - lastT;
         if (dt < 0 || dt > MAX_DT) {
             fresh = true;
@@ -103,7 +104,8 @@ public class FlywheelController {
             output = clamp(ff * scale);
             return sign * output;
         }
-        if (vel > 1.2 * c.maxRpm) {
+        overspeed = vel > 1.2 * c.maxRpm;
+        if (overspeed) {
             integral = 0;
             output = 0;
             return 0;
@@ -118,7 +120,6 @@ public class FlywheelController {
         if (c.kI > 0 && !windup && (c.iZone == 0 || Math.abs(e) <= c.iZone))
             integral = Math.max(-c.iMax, Math.min(c.iMax, integral + c.kI * e * dt));
 
-        learn(dt, e, want);
         return sign * output;
     }
 
@@ -139,20 +140,11 @@ public class FlywheelController {
     }
 
     private void checkEncoder(double dt, boolean valid) {
-        boolean stalled = valid && output > 0.3 && Math.abs(vel) < 0.01 * c.maxRpm;
+        // The hub does not report its power.
+        boolean hubPush = c.controller == FlywheelConfig.Controller.HUB && Math.abs(target) > 0.1 * c.maxRpm;
+        boolean stalled = valid && (output > 0.3 || hubPush) && Math.abs(vel) < 0.01 * c.maxRpm;
         stallTime = stalled ? stallTime + dt : 0;
         if (stallTime > FAULT_TIME) encoderFault = true;
-    }
-
-    private void learn(double dt, double e, double want) {
-        boolean steady = Math.abs(e) < 0.02 * c.maxRpm && want < c.maxPower && want > c.minPower && ref == Math.abs(target);
-        settledTime = steady ? settledTime + dt : 0;
-        if (c.lutLearnRate == 0 || c.feedforward == FlywheelConfig.Feedforward.REGRESSION || settledTime < 0.5) return;
-        double delta = c.lutLearnRate * dt * (c.kP * e + integral);
-        // Total change is limited, so a bad sensor cannot ruin the table.
-        if (Math.abs(learned + delta) > 0.05) return;
-        learned += delta;
-        lut.nudge(ref, delta);
     }
 
     private double clamp(double u) { return Math.max(c.minPower, Math.min(c.maxPower, u)); }
@@ -171,11 +163,11 @@ public class FlywheelController {
 
     public double getError() { return target - getVelocity(); }
 
-    public LinearLut getLut() { return lut; }
+    public boolean hasEncoderFault() { return encoderFault || badSpeed; }
 
-    public boolean hasEncoderFault() { return encoderFault; }
+    public boolean isOverspeed() { return overspeed; }
 
     public boolean atSpeed(double toleranceRpm) {
-        return target != 0 && !encoderFault && Math.abs(getError()) <= toleranceRpm;
+        return target != 0 && !hasEncoderFault() && Math.abs(getError()) <= toleranceRpm;
     }
 }

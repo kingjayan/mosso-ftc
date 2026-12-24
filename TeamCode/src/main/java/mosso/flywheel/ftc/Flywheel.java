@@ -24,19 +24,21 @@ public class Flywheel {
     private double rpm;
 
     public Flywheel(HardwareMap map, FlywheelConfig config) {
-        this(new SdkFlywheelIO(map, config.check(), 0.1, false), config);
+        this(new SdkFlywheelIO(map, config.check().requireTuned(), 0.1, false), config);
     }
 
     public Flywheel(FlywheelIO io, FlywheelConfig config) {
         this.io = io;
         hub = new HubDriver(io);
-        this.config = config.check();
+        this.config = config.check().requireTuned();
         controller = new FlywheelController(config);
         position = new VelocityEstimator(config.windowS);
     }
 
     // Loads the config that the tuner saved on the Control Hub.
     public static Flywheel load(HardwareMap map) {
+        if (!new File(directory(), "flywheel.json").isFile())
+            throw new IllegalStateException("there is no flywheel config on this robot. Run the tuner, or use the exported Java config");
         try {
             return new Flywheel(map, TunerApi.loadConfig(directory()));
         } catch (IOException e) {
@@ -63,9 +65,10 @@ public class Flywheel {
         if (controller.getTargetVelocity() == 0) {
             hub.release();
             io.setPower(0);
-        } else if (config.controller == FlywheelConfig.Controller.HUB) {
+        } else if (config.controller == FlywheelConfig.Controller.HUB && !controller.hasEncoderFault() && !controller.isOverspeed()) {
             hub.run(config, controller.getTargetVelocity(), controller.voltageScale(volts));
         } else {
+            hub.release();
             io.setPower(power);
         }
     }
@@ -75,6 +78,8 @@ public class Flywheel {
     public double getTargetRpm() { return controller.getTargetVelocity(); }
 
     public boolean atSpeed(double toleranceRpm) { return controller.atSpeed(toleranceRpm); }
+
+    public boolean hasEncoderFault() { return controller.hasEncoderFault(); }
 
     public FlywheelController getController() { return controller; }
 }
