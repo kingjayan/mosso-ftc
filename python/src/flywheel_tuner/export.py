@@ -31,6 +31,6 @@ def java(c, package="org.firstinspires.ftc.teamcode"):
         ("hubP", _n(b["p"])), ("hubI", _n(b["i"])), ("hubD", _n(b["d"])), ("hubF", _n(b["f"])),
     ]
     body = "\n".join(f"        c.{k} = {x};" for k, x in lines)
-    return (f"package {package};\n\nimport mosso.flywheel.FlywheelConfig;\n\n// Made by flywheel-tuner {__version__}.\n"
+    return (f"package {package};\n\nimport mosso.flywheel.FlywheelConfig;\n\n// Made by mosso {__version__}.\n"
             f"public final class TunedFlywheel {{\n    private TunedFlywheel() {{}}\n\n    public static FlywheelConfig config() {{\n"
             f"        FlywheelConfig c = new FlywheelConfig();\n{body}\n        return c.check();\n    }}\n}}\n")

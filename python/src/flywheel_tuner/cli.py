@@ -163,7 +163,7 @@ def cmd_robot(a, store):
 def cmd_auto(a, store):
     from .autotune import AutoTune
 
-    print(f"Start the Flywheel Tuner OpMode at {a.robot}.")
+    print(f"Start the Mosso Tuner OpMode at {a.robot}.")
     if not _confirm(a):
         return 1
     t = AutoTune(store, Robot(a.robot), a.controller or "custom", a.speeds, a.effort, tuple(a.presets.split(",")), not a.no_shooting,
@@ -202,7 +202,7 @@ def cmd_serve(a, store):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="flywheel", description="Flywheel tuner for FTC robots")
+    p = argparse.ArgumentParser(prog="mosso", description="Mosso, a flywheel tuner for FTC robots")
     p.add_argument("--version", action="version", version=__version__)
     p.add_argument("--runs", default="runs", help="folder for data and results")
     sub = p.add_subparsers(dest="command", required=True)

@@ -1,6 +1,8 @@
-# mosso-ftc flywheel tuner
+<img src="docs/mosso.svg" alt="Mosso" width="260">
 
-Tunes FTC flywheel controllers from robot data.
+*Mosso* is a tempo word in sheet music. It means "with motion".
+
+This tool tunes FTC flywheel controllers from robot data.
 The robot code is Java. The optimizer is Python and runs on a computer. The robot does not need the computer in a match.
 
 **Status: there is no test on a physical robot yet.** All numbers in this repository are from simulation. Your own validation run is the only proof for your flywheel.
@@ -37,8 +39,8 @@ Install before you connect to the robot network. After that, the tool does not n
 
 1. Charge the battery.
 2. Connect the computer to the robot Wi-Fi.
-3. Start the **Flywheel Tuner** OpMode.
-4. Run `flywheel serve`. A page opens at http://127.0.0.1:8787.
+3. Start the **Mosso Tuner** OpMode.
+4. Run `mosso serve`. A page opens at http://127.0.0.1:8787.
 5. Open **Change setup**. Set the motor, ratio and motor names, and send them. Start the OpMode again.
 6. Hold **Hold to start** until the test starts.
 
@@ -61,21 +63,21 @@ See [examples](examples) and the [user guide](docs/guide.md).
 
 ```
 ./gradlew :sim:run --args="/tmp/robot 8099"
-flywheel serve --robot 127.0.0.1:8099
+mosso serve --robot 127.0.0.1:8099
 ```
 
 ## Command line
 
-`flywheel --help` shows all commands. Examples:
+`mosso --help` shows all commands. Examples:
 
 ```
-flywheel check run.csv
-flywheel tune run.csv --speeds 2500,3200,4000 --presets balanced,fast,smooth
-flywheel tune run.csv --params pd --speeds 3000
-flywheel validate <id> validate.csv
-flywheel refine <id> shoot.csv --rating 3 --tags slow
-flywheel compare <id> <id>
-flywheel export <id> --java -o TunedFlywheel.java
+mosso check run.csv
+mosso tune run.csv --speeds 2500,3200,4000 --presets balanced,fast,smooth
+mosso tune run.csv --params pd --speeds 3000
+mosso validate <id> validate.csv
+mosso refine <id> shoot.csv --rating 3 --tags slow
+mosso compare <id> <id>
+mosso export <id> --java -o TunedFlywheel.java
 ```
 
 ## Documents

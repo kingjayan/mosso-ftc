@@ -7,7 +7,7 @@ def _v(x, spec=".4g"):
 
 def text(r):
     c, m = r["config"], r["model"]
-    out = [f"FLYWHEEL TUNING REPORT  {r['id']}", f"flywheel-tuner {__version__}", ""]
+    out = [f"FLYWHEEL TUNING REPORT  {r['id']}", f"mosso {__version__}", ""]
 
     def part(title, *rows):
         out.append(title)
