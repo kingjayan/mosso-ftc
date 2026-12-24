@@ -69,7 +69,33 @@ def test_auto_tune_needs_confirmation(ask):
     assert ask("POST", "/api/auto/cancel", "{}")[0] == 200
 
 
+def test_bad_upload_is_an_error(ask):
+    for body in ("hello", "a,b\n1,2\n"):
+        assert ask("POST", "/api/data?name=x.csv", body)[0] == 400
+    assert not ask.server.app.store.raw_files()
+
+
+def test_job_can_be_cancelled(ask):
+    app, go = ask.server.app, threading.Event()
+
+    def work(progress):
+        while not go.wait(0.01):
+            progress("search", 0.5)
+        return {"id": "x"}
+
+    app.start("tune", work)
+    assert ask("POST", "/api/delete", '{"kind":"result","name":"x"}')[0] == 400
+    assert ask("POST", "/api/job/cancel", "{}")[0] == 200
+    for _ in range(200):
+        if app.job["done"]:
+            break
+        go.wait(0.01)
+    assert app.job["done"] and not app.job["error"] and not app.job["result"]
+
+
 def test_bad_input(ask):
+    assert ask("POST", "/api/robot/config", "[]")[0] == 500
+    assert ask("POST", "/api/state", None, **{"Content-Length": "-1"})[0] == 413
     assert ask("POST", "/api/tune", "{")[0] == 400
     assert ask("POST", "/api/tune", '{"files":["none.csv"]}')[0] == 400
     assert ask("POST", "/api/tune", "[]")[0] == 400

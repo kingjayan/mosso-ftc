@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 dependencies = ["numpy>=1.26", "scipy>=1.11", "numba>=0.60"]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "cma"]
+dev = ["pytest", "ruff", "cma", "playwright"]
 
 [project.scripts]
 mosso = "flywheel_tuner.cli:main"

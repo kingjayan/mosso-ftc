@@ -41,6 +41,50 @@ def test_brake_data_is_rejected(tmp_path):
         pipeline.tune(Store(tmp_path / "runs"), [p])
 
 
+@pytest.mark.parametrize("change,text", [({"motor": {"gearRatio": 2.0}}, "different motor"), (None, "simulated robot")])
+def test_files_from_different_robots_are_rejected(tmp_path, change, text):
+    a, b = tmp_path / "a.csv", tmp_path / "b.csv"
+    a.write_text(record(Truth()))
+    b.write_text(record(Truth(), c=config.merge(config.DEFAULT, change or {})).replace('"simulated": true', '"simulated": true' if change else '"simulated": false'))
+    with pytest.raises(ValueError, match=text):
+        pipeline.tune(Store(tmp_path / "runs"), [a, b])
+
+
+def test_damaged_result_does_not_hide_the_others(result):
+    store, r = result
+    d = store.root / "20260101-000000-x"
+    d.mkdir()
+    (d / "result.json").write_text('{"id": "20')
+    assert [x["id"] for x in store.list()] == [r["id"]]
+
+
+def test_delete(tmp_path):
+    store = Store(tmp_path)
+    store.add_raw("a.csv", "x")
+    store.add_raw("b.csv", "x")
+    (tmp_path / "r1").mkdir()
+    (tmp_path / "r1/result.json").write_text('{"id": "r1", "config": {"name": "n"}, "data": [{"name": "a.csv"}], "model": {"confidence": "low"}}')
+    with pytest.raises(ValueError, match="uses this recording"):
+        store.delete("recording", "a.csv")
+    for kind, name in (("recording", "b.csv"), ("result", "r1"), ("recording", "a.csv")):
+        store.delete(kind, name)
+    assert not store.raw_files() and not (tmp_path / "r1").exists()
+    for name in ("..", "raw", "", "../x"):
+        with pytest.raises(ValueError):
+            store.delete("result", name)
+
+
+def test_retry_only_safe_requests(monkeypatch):
+    r, n = Robot("http://127.0.0.1:9", tries=3), []
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    monkeypatch.setattr(r, "open", lambda *a, **k: n.append(1) or (_ for _ in ()).throw(OSError("down")))
+    for call, count in ((r.config, 3), (r.stop, 3), (lambda: r.command(cmd="start"), 1)):
+        n.clear()
+        with pytest.raises(RobotError):
+            call()
+        assert len(n) == count
+
+
 def test_low_rating_makes_a_tag_count_more():
     w = {"settle": 2.0, "recovery": 3.0, "rise": 1.0}
     out = [pipeline.feedback_weights(w, [{"rating": n, "tags": ["slow"]}])["recovery"] for n in (1, 3, 5, None)]
@@ -66,8 +110,8 @@ class FakeRobot(Robot):
             raise s
         return {"online": True, "lastRun": "old.csv", "saving": False, "segment": "", "message": "", "mode": "idle", **s}
 
-    def command(self, **cmd):
-        self.sent.append(cmd["cmd"])
+    def _call(self, path, body=None):
+        self.sent.append(body["cmd"])
 
 
 def test_failed_log_ends_the_wait():

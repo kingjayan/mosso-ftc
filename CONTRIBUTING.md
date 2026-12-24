@@ -16,7 +16,7 @@ The robot and the computer exchange only JSON configs and CSV logs. The motor lo
 
 ```
 ./gradlew build :sim:installDist
-pip install -e 'python[dev]'
+pip install -e 'python[dev]' && playwright install chromium
 cd python && ruff check . && pytest
 ```
 

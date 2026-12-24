@@ -1,45 +1,17 @@
-import os
-import socket
-import subprocess
 import threading
 import time
-from pathlib import Path
 
 import pytest
 
 from flywheel_tuner import config
 from flywheel_tuner.autotune import AutoTune
-from flywheel_tuner.robot import Robot, RobotError
 from flywheel_tuner.server import App
 from flywheel_tuner.store import Store
-
-LIB = Path(__file__).parents[2] / "sim/build/install/sim/lib"
-
-
-@pytest.fixture
-def robot(tmp_path):
-    if not LIB.is_dir():
-        pytest.skip("run ./gradlew :sim:installDist first")
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    cp = os.pathsep.join(map(str, LIB.glob("*.jar")))
-    p = subprocess.Popen(["java", "-cp", cp, "mosso.flywheel.sim.SimRobot", str(tmp_path / "robot"), str(port), "15"], stdout=subprocess.DEVNULL)
-    r = Robot(f"http://127.0.0.1:{port}")
-    for _ in range(100):
-        try:
-            r.state()
-            break
-        except RobotError:
-            time.sleep(0.1)
-    yield r
-    p.kill()
-    p.wait()
 
 
 @pytest.mark.parametrize("controller", ["custom", "hub"])
 def test_auto_tune_on_the_simulated_robot(robot, tmp_path, controller):
-    auto = AutoTune(Store(tmp_path / "runs"), robot, controller, [2500, 3300, 4200], "quick", ("balanced",), False)
+    auto = AutoTune(Store(tmp_path / "runs"), robot, controller, [2500, 3300, 4200], "quick", ("balanced",), False, countdown=0)
     auto.run()
     assert auto.status["error"] is None
     r = auto.store.load(auto.status["result"])
@@ -65,6 +37,26 @@ def test_stop_on_the_robot_stops_auto_tune_and_keeps_the_match_config(robot, tmp
     t.join(20)
     assert "did not complete" in auto.status["error"]
     assert robot.config() == tuned()
+
+
+def test_setup_is_locked_during_auto_tune(robot, tmp_path):
+    app = App(Store(tmp_path), robot.url)
+    app.auto = AutoTune(app.store, robot)
+    for path in ("config", "result", "setup", "url"):
+        with pytest.raises(ValueError, match="Auto Tune controls"):
+            app.post("/api/robot/" + path, {}, "{}")
+
+
+def test_balls_out_before_the_test_after_shots(tmp_path, monkeypatch):
+    r = {"id": "a", "speeds": [3000], "candidates": [{"name": "balanced"}], "chosen": 0, "feedback": []}
+    auto = AutoTune(Store(tmp_path), None, countdown=0)
+    asked = []
+    auto._plan = lambda *a, **k: "f.csv"
+    auto._validate = lambda *a: pytest.fail("the motor started")
+    auto._ask = lambda kind, text: asked.append(kind) or {"action": {"shoot": "continue", "rate": "refine", "clear": "skip"}[kind]}
+    monkeypatch.setattr("flywheel_tuner.pipeline.validate", lambda *a: r)
+    monkeypatch.setattr("flywheel_tuner.pipeline.refine", lambda *a, **k: r)
+    assert auto._shoot(r) is r and asked == ["shoot", "rate", "clear"]
 
 
 def test_plan_stops_without_beats(robot):
