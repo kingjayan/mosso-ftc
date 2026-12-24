@@ -64,20 +64,20 @@ pre{overflow:auto;max-height:460px;font-size:12px;margin:0}
       <label class="in"><input type="checkbox" id="a-shoot" checked>Test with balls</label>
     </div>
     <p class="warn">The flywheel turns at high speed. Remove all balls. Keep hands, hair and clothing away.</p>
-    <div class="row"><label class="in"><input type="checkbox" id="a-clear">The area is clear</label><button class="go" id="a-go" disabled>Start Auto Tune</button><button id="a-cancel" hidden>Cancel</button></div>
+    <div class="row"><label class="in"><input type="checkbox" id="a-clear">The area is clear</label><button class="go" id="a-go" disabled>Start Auto Tune</button><button id="a-next" hidden>Next speed</button><button id="a-cancel" hidden>Cancel</button></div>
   </div>
   <div class="card" id="a-status" hidden><h2 id="a-step"></h2><progress id="a-bar" max="1"></progress><p id="a-detail" class="dim"></p><div id="a-ask"></div><ol id="a-log" class="dim"></ol></div>
-  <div class="card"><h2>Robot setup</h2><p class="dim">Change these values before the first run.</p>
+  <div class="card"><h2>Robot setup</h2><p class="dim">The values come from the robot. A new motor or ratio clears the gains.</p>
     <div class="row"><label>Motor<select id="c-motor"></select></label><label>Flywheel turns / motor turn<input id="c-ratio" type="number" value="1" step="any"></label>
     <label>Max flywheel RPM<input id="c-max" type="number" placeholder="80 % of free"></label><label>Motor names<input id="c-names" value="flywheel"></label>
-    <label>Reversed (1 or 0)<input id="c-rev" value="0" size="6"></label><button id="c-send">Send to robot</button></div></div>
+    <label>Reversed (1 or 0)<input id="c-rev" value="0" size="6"></label><button id="c-send" disabled>Send to robot</button></div></div>
 </section>
 <section id="live">
   <div class="card"><div class="tiles" id="l-tiles"></div><div class="row">
     <label>Target RPM<input id="l-rpm" type="number" value="2500" step="50"></label><button class="go" id="l-spin">Spin</button>
     <label>Plan<select id="l-plan"><option>characterize</option><option>validate</option><option>holds</option><option>shoot</option></select></label>
     <label>Speeds (optional)<input id="l-speeds" placeholder="2500, 3500"></label><button id="l-run">Run plan</button><button id="l-mark">Mark a shot</button><button id="l-next">Next speed</button>
-  </div><p class="dim">Spin stops 2 s after this page closes or loses its connection. A plan continues. To stop a plan, use STOP here or on the Driver Station.</p></div>
+  </div><p class="dim">The motor stops 2 s (spin) or 5 s (plan) after this page closes or loses its connection.</p></div>
   <div class="card chart" id="l-vel"></div><div class="two"><div class="card chart" id="l-pow"></div><div class="card chart" id="l-volt"></div></div>
   <div class="card"><h2>Gains</h2><div class="row" id="g-fields"></div><p></p><div class="row"><button id="g-load">Read from robot</button><button class="go" id="g-send">Send to robot</button></div></div>
 </section>
@@ -131,34 +131,37 @@ async function poll(){if(polling)return;polling=true;try{const s=await api('robo
     const n=live[0].length-750;if(n>0)live.forEach(a=>a.splice(0,n));
     if(tab=='live'){vel.setData([live[0],live[1],live[2]]);pow.setData([live[0],live[3]]);volt.setData([live[0],live[4]]);const k=live[0].length-1;
       if(k>=0)$('l-tiles').innerHTML=[['Speed',num(live[2][k])+' RPM'],['Target',num(live[1][k])+' RPM'],['Power',num(live[3][k],2)],['Battery',num(live[4][k],2)+' V'],['Loop',s.loopMs+' ms']].map(a=>`<div><span class="dim">${a[0]}</span><b>${a[1]}</b></div>`).join('')}
-    if(spinning){if(s.mode=='spin')api('robot/command',{cmd:'beat'}).catch(()=>{});else if(s.mode=='fault')spinning=false}}
+    if(spinning){if(s.mode=='spin'||s.mode=='run')api('robot/command',{cmd:'beat'}).catch(()=>{});else if(s.mode=='fault')spinning=false}}
   $('link').textContent=(s.online?'Robot: ':'Robot connected. ')+(s.segment||s.message);$('link').className=s.mode=='fault'?'bad':'dim'}
-  catch(e){$('link').textContent='Robot is not connected';$('link').className='dim'}polling=false;setTimeout(poll,tab=='live'||spinning?120:700)}
+  catch(e){$('link').textContent='Robot is not connected';$('link').className='dim'}if(!haveSetup&&!first&&$('link').textContent!='Robot is not connected')try{await readSetup()}catch{}polling=false;setTimeout(poll,tab=='live'||spinning?120:700)}
 $('stop').onclick=act(async()=>{spinning=false;try{await api('auto/cancel',{})}catch{}await api('robot/command',{cmd:'stop'});toast('Stop sent')});
 $('l-spin').onclick=act(async()=>{if(!confirm('The flywheel will turn. Is the area clear?'))return;await api('robot/command',{cmd:'spin',rpm:+$('l-rpm').value});spinning=true});
-$('l-run').onclick=act(async()=>{const b={cmd:'start',plan:$('l-plan').value},r=list($('l-speeds').value);if(r.length)b.rpm=r;if(!confirm('The flywheel will turn at high speed. Is the area clear?'))return;await api('robot/command',b)});
+$('l-run').onclick=act(async()=>{const b={cmd:'start',plan:$('l-plan').value},r=list($('l-speeds').value);if(r.length)b.rpm=r;if(!confirm('The flywheel will turn at high speed. Is the area clear?'))return;await api('robot/command',b);spinning=true});
 $('l-mark').onclick=act(()=>api('robot/command',{cmd:'mark'}));$('l-next').onclick=act(()=>api('robot/command',{cmd:'next'}));
 
 const G=[['gains','kP'],['gains','kI'],['gains','kD'],['gains','iZone'],['feedforward','kS'],['feedforward','kV'],['feedforward','kA'],['feedforward','maxAccel'],['filter','windowS'],['filter','velocityTauS'],['filter','derivativeTauS'],['voltage','exponent'],['hub','p'],['hub','i'],['hub','d'],['hub','f']];let cfg;
+const NAMES={kP:'kP, power/RPM',kI:'kI, power/(RPM s)',kD:'kD, power s/RPM',iZone:'I zone, RPM',kS:'kS, power',kV:'kV, power/RPM',kA:'kA, power s/RPM',maxAccel:'Max accel, RPM/s',windowS:'Speed window, s',velocityTauS:'Speed filter, s',derivativeTauS:'D filter, s',exponent:'Voltage exponent'};
 const gid=g=>'g-'+g.join('-');
-$('g-fields').innerHTML='<label>Controller<select id="g-ctl"><option>custom</option><option>hub</option></select></label><label>Velocity<select id="g-src"><option>hub</option><option>position</option></select></label><label>Feedforward<select id="g-mode"><option>regression</option><option>lut</option><option>regression_lut</option></select></label>'+G.map(g=>`<label>${g[0]=='hub'?'hub '+g[1].toUpperCase():g[1]}<input type="number" step="any" id="${gid(g)}"></label>`).join('');
+$('g-fields').innerHTML='<label>Controller<select id="g-ctl"><option>custom</option><option>hub</option></select></label><label>Velocity<select id="g-src"><option>hub</option><option>position</option></select></label><label>Feedforward<select id="g-mode"><option>regression</option><option>lut</option><option>regression_lut</option></select></label>'+G.map(g=>`<label>${g[0]=='hub'?'hub '+g[1].toUpperCase():NAMES[g[1]]||g[1]}<input type="number" step="any" id="${gid(g)}"></label>`).join('');
 async function readCfg(){cfg=await api('robot/config');for(const g of G)$(gid(g)).value=+Number(cfg[g[0]][g[1]]).toPrecision(6);$('g-ctl').value=cfg.controller;$('g-src').value=cfg.filter.source;$('g-mode').value=cfg.feedforward.mode}
 $('g-load').onclick=act(readCfg);
 $('g-send').onclick=act(async()=>{if(!cfg)throw Error('Read the gains from the robot first');for(const g of G){const v=$(gid(g)).value;if(v==='')throw Error(g[1]+' is empty');if(+Number(cfg[g[0]][g[1]]).toPrecision(6)!=+v)cfg[g[0]][g[1]]=+v}
   cfg.controller=$('g-ctl').value;cfg.filter.source=$('g-src').value;cfg.feedforward.mode=$('g-mode').value;cfg.name='manual';await api('robot/config',cfg);toast('Gains sent')});
 
-$('connect').onclick=act(async()=>{await api('robot/url',{url:$('url').value});since=0;const s=await api('robot/state?since=0');toast(s.online?'Connected':'Connected. '+s.message)});
+$('connect').onclick=act(async()=>{await api('robot/url',{url:$('url').value});since=0;haveSetup=false;const s=await api('robot/state?since=0');toast(s.online?'Connected':'Connected. '+s.message)});
 $('a-clear').onchange=()=>$('a-go').disabled=!$('a-clear').checked;
 $('a-go').onclick=act(async()=>{await api('auto/start',{controller:$('a-ctl').value,speeds:list($('a-speeds').value),effort:$('a-effort').value,shooting:$('a-shoot').checked,clear:$('a-clear').checked});$('a-clear').checked=false;$('a-go').disabled=true;asked=null;seen=null});
+$('a-next').onclick=act(()=>api('robot/command',{cmd:'next'}));
 $('a-cancel').onclick=act(()=>api('auto/cancel',{}));
-$('c-send').onclick=act(async()=>{const m=$('c-names').value.split(/[ ,]+/).filter(Boolean),r=list($('c-rev').value);const c=await api('config/new',{motor:$('c-motor').value,ratio:+$('c-ratio').value,maxRpm:+$('c-max').value||null,hardware:{motors:m,reversed:m.map((_,i)=>!!r[i])}});await api('robot/config',c);toast('Setup sent. Start the OpMode again if you changed motor names')});
-let asked=null,seen=null,first=true,tags=[];
+$('c-send').onclick=act(async()=>{const m=$('c-names').value.split(/[ ,]+/).filter(Boolean),r=list($('c-rev').value);const c=await api('robot/setup',{motor:$('c-motor').value,ratio:+$('c-ratio').value,maxRpm:+$('c-max').value||null,hardware:{motors:m,reversed:m.map((_,i)=>!!r[i])}});toast((c.cleared?'Setup sent. The gains are cleared, because the motor or ratio changed. ':'Setup sent. The gains did not change. ')+'Start the OpMode again');});
+async function readSetup(){const h=await api('robot/setup');$('c-motor').value=h.motor;$('c-ratio').value=+h.ratio.toFixed(6);$('c-max').value=h.maxRpm;$('c-names').value=h.motors.join(', ');$('c-rev').value=h.reversed.map(x=>x?1:0).join(', ');$('c-send').disabled=!$('c-motor').value;haveSetup=true}
+let haveSetup=false,asked=null,seen=null,first=true,tags=[];
 async function status(){try{const s=await api('state');if(first){first=false;$('url').value=s.robot;tags=s.tags;$('c-motor').innerHTML=Object.entries(s.motors).map(([k,m])=>`<option value="${esc(k)}">${esc(m.name)}</option>`).join('');$('t-weights').innerHTML=Object.entries(s.weights).map(([k,v])=>`<label>${k.replace('_',' ')}<input type="number" min="0" step="0.5" data-w="${k}" value="${v}"></label>`).join('')}
-  const a=s.auto;$('a-status').hidden=!a;$('a-cancel').hidden=!a||a.done;if(a){$('a-step').textContent=a.error?'Stopped: '+a.error:a.step;$('a-step').className=a.error?'bad':'';$('a-bar').hidden=a.done;$('a-bar').value=a.progress;if(!a.done&&!a.progress)$('a-bar').removeAttribute('value');$('a-detail').textContent=a.detail;$('a-log').innerHTML=a.log.map(x=>`<li>${esc(x)}</li>`).join('');
-    const w=a.wait?a.wait.kind+a.log.length:null;if(w!=asked){asked=w;ask(a.wait)}if(a.done&&a.result&&seen!=a.result){seen=a.result;if(tab=='auto'){show('results');open_(a.result)}}}
+  const a=s.auto;$('a-status').hidden=!a;$('a-cancel').hidden=!a||a.done;$('a-next').hidden=!a||a.done||a.step!='shoot'||!!a.wait;if(a){$('a-step').textContent=a.error?'Stopped: '+a.error:a.step;$('a-step').className=a.error?'bad':'';$('a-bar').hidden=a.done;$('a-bar').value=a.progress;if(!a.done&&!a.progress)$('a-bar').removeAttribute('value');$('a-detail').textContent=a.detail;$('a-log').innerHTML=a.log.map(x=>`<li>${esc(x)}</li>`).join('');
+    const w=a.wait?a.wait.kind+a.log.length:null;if(w!=asked){asked=w;ask(a.wait)}if(a.done&&a.error&&a.result)$('a-detail').textContent='The last validated result is '+a.result+'. Open it in Results.';if(a.done&&!a.error&&a.result&&seen!=a.result){seen=a.result;if(tab=='auto'){show('results');open_(a.result)}}}
   const j=s.job;$('job').textContent=j.name?(j.error?'Error: '+j.error:j.done?'Complete':`${j.step} ${Math.round(j.progress*100)} %`):'';$('job').className=j.error?'bad':'dim';$('t-go').disabled=!j.done;
   if(waiting&&j.done){waiting=false;if(j.error)toast(j.error);else{show('results');open_(j.result)}}}catch{$('link').textContent='The tuner program is not running'}setTimeout(status,600)}
-const rate=()=>'<div class="row"><label>Rating<select data-rate><option value="">-</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>'+tags.map(t=>`<label class="in"><input type="checkbox" data-tag="${t}">${t}</label>`).join('')+'<label>Note<input data-note></label><label class="in"><input type="checkbox" data-reject>reject</label></div>';
+const rate=()=>'<div class="row"><label title="A low rating makes the selected problems count more">Rating (5 = good)<select data-rate><option value="">-</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>'+tags.map(t=>`<label class="in"><input type="checkbox" data-tag="${t}">${t}</label>`).join('')+'<label>Note<input data-note></label><label class="in"><input type="checkbox" data-reject>reject</label></div>';
 const fb=el=>({rating:+el.querySelector('[data-rate]').value||null,tags:[...el.querySelectorAll('[data-tag]:checked')].map(x=>x.dataset.tag),note:el.querySelector('[data-note]').value,reject:el.querySelector('[data-reject]').checked});
 function ask(w){const e=$('a-ask');if(!w){e.innerHTML='';return}e.innerHTML='<p>'+esc(w.text)+'</p>'+(w.kind=='rate'?rate():'')+'<br><div class="row"></div>';const r=e.lastChild;
   for(const[t,a]of w.kind=='rate'?[['Accept','accept'],['Refine','refine']]:[['Start the shooting test','continue'],['Skip','skip']]){const b=document.createElement('button');b.textContent=t;if(a=='continue'||a=='accept')b.className='go';b.onclick=act(()=>api('auto/answer',{action:a,feedback:w.kind=='rate'?fb(e):{}}));r.append(b)}}

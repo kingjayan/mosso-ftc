@@ -39,7 +39,8 @@ $('spin').onclick=act(async()=>{if(confirm('The flywheel will turn. Is the area 
 $('run').onclick=act(async()=>{const o={cmd:'start',plan:$('plan').value},r=$('rpms').value.split(/[ ,]+/).filter(Boolean).map(Number);if(r.length)o.rpm=r;if(confirm('The flywheel will turn at high speed. Is the area clear?')){await cmd(o);spin=true}});
 $('mark').onclick=act(()=>cmd({cmd:'mark'}));$('next').onclick=act(()=>cmd({cmd:'next'}));
 const F=[['gains','kP'],['gains','kI'],['gains','kD'],['feedforward','kS'],['feedforward','kV'],['feedforward','kA'],['voltage','exponent'],['hub','p'],['hub','i'],['hub','d'],['hub','f']];let c;
-$('g').innerHTML='<label>Controller<select id="ctl"><option>custom</option><option>hub</option></select></label>'+F.map(f=>`<label>${f[0]=='hub'?'hub '+f[1].toUpperCase():f[0]=='voltage'?'voltage exp.':f[1]}<input type="number" step="any" id="${f.join('-')}"></label>`).join('');
+const U={kP:'kP, power/RPM',kI:'kI, power/(RPM s)',kD:'kD, power s/RPM',kS:'kS, power',kV:'kV, power/RPM',kA:'kA, power s/RPM',exponent:'Voltage exponent'};
+$('g').innerHTML='<label>Controller<select id="ctl"><option>custom</option><option>hub</option></select></label>'+F.map(f=>`<label>${f[0]=='hub'?'hub '+f[1].toUpperCase():U[f[1]]}<input type="number" step="any" id="${f.join('-')}"></label>`).join('');
 const sig=v=>+Number(v).toPrecision(6);
 async function load(){c=await api('config');for(const f of F)$(f.join('-')).value=sig(c[f[0]][f[1]]);$('ctl').value=c.controller;$('raw').value=JSON.stringify(c,null,1)}
 $('save').onclick=act(async()=>{for(const f of F){const v=$(f.join('-')).value;if(v==='')throw Error(f[1]+' is empty');if(sig(c[f[0]][f[1]])!=+v)c[f[0]][f[1]]=+v}c.controller=$('ctl').value;await api('config',c);load()});
