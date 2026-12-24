@@ -26,17 +26,17 @@ textarea{width:100%;height:220px;font:12px ui-monospace,monospace}.dim{color:var
 <div class="card"><h2>Runs</h2><div id="runs"></div></div>
 <script>
 const $=id=>document.getElementById(id),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-async function api(p,b){const r=await fetch('/flywheel/'+p,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json();if(!r.ok)throw Error(j.error);return j}
+async function api(p,b){const r=await fetch('/flywheel/'+p,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Flywheel':'1'},body:JSON.stringify(b)}),j=await r.json();if(!r.ok)throw Error(j.error);return j}
 const act=f=>async()=>{try{await f()}catch(e){alert(e.message)}},cmd=o=>api('command',o);
 function chart(el,s,h){const a={stroke:()=>css('--dim'),grid:{stroke:()=>css('--line'),width:1},ticks:{stroke:()=>css('--axis'),width:1}},u=new uPlot({width:el.clientWidth,height:h,scales:{x:{time:false}},axes:[{...a,size:30},{...a,size:54}],series:[{label:'Time, s',value:(_,v)=>v==null?'-':v.toFixed(2)},...s.map(q=>({label:q[0],stroke:()=>css(q[1]),width:2,dash:q[2],value:(_,v)=>v==null?'-':+v.toFixed(3)}))]},[[],...s.map(()=>[])],el);addEventListener('resize',()=>u.setSize({width:el.clientWidth,height:h}));return u}
 const a=chart($('c1'),[['Target','--s2',[6,4]],['Measured','--s1']],220),b=chart($('c2'),[['Power','--s1']],140);
 let d=[[],[],[],[]],since=0,t0=null,spin=false,last=null;
 async function poll(){try{const s=await api('state?since='+since);$('st').textContent=s.message+(s.segment?' | '+s.segment:'')+(s.online?` | loop ${s.loopMs} ms`:'');$('st').className=s.mode=='fault'?'bad':'dim';
 if(s.online){if(s.next<since){since=0;t0=null;d=d.map(()=>[])}else since=s.next;for(const r of s.rows){t0??=r[0];d[0].push(r[0]-t0);d[1].push(r[1]);d[2].push(r[2]);d[3].push(r[3])}const n=d[0].length-500;if(n>0)d.forEach(x=>x.splice(0,n));if(s.rows.length){a.setData([d[0],d[1],d[2]]);b.setData([d[0],d[3]])}
-if(spin){if(s.mode=='spin')cmd({cmd:'beat'}).catch(()=>{});else if(s.mode=='fault')spin=false}if(s.lastRun!=last){last=s.lastRun;runs()}}}catch{$('st').textContent='No connection';$('st').className='bad'}setTimeout(poll,200)}
+if(spin){if(s.mode=='spin'||s.mode=='run')cmd({cmd:'beat'}).catch(()=>{});else if(s.mode=='fault')spin=false}if(s.lastRun!=last){last=s.lastRun;runs()}}}catch{$('st').textContent='No connection';$('st').className='bad'}setTimeout(poll,200)}
 $('stop').onclick=act(()=>{spin=false;return cmd({cmd:'stop'})});
 $('spin').onclick=act(async()=>{if(confirm('The flywheel will turn. Is the area clear?')){await cmd({cmd:'spin',rpm:+$('rpm').value});spin=true}});
-$('run').onclick=act(async()=>{const o={cmd:'start',plan:$('plan').value},r=$('rpms').value.split(/[ ,]+/).filter(Boolean).map(Number);if(r.length)o.rpm=r;if(confirm('The flywheel will turn at high speed. Is the area clear?'))await cmd(o)});
+$('run').onclick=act(async()=>{const o={cmd:'start',plan:$('plan').value},r=$('rpms').value.split(/[ ,]+/).filter(Boolean).map(Number);if(r.length)o.rpm=r;if(confirm('The flywheel will turn at high speed. Is the area clear?')){await cmd(o);spin=true}});
 $('mark').onclick=act(()=>cmd({cmd:'mark'}));$('next').onclick=act(()=>cmd({cmd:'next'}));
 const F=[['gains','kP'],['gains','kI'],['gains','kD'],['feedforward','kS'],['feedforward','kV'],['feedforward','kA'],['voltage','exponent'],['hub','p'],['hub','i'],['hub','d'],['hub','f']];let c;
 $('g').innerHTML='<label>Controller<select id="ctl"><option>custom</option><option>hub</option></select></label>'+F.map(f=>`<label>${f[0]=='hub'?'hub '+f[1].toUpperCase():f[0]=='voltage'?'voltage exp.':f[1]}<input type="number" step="any" id="${f.join('-')}"></label>`).join('');

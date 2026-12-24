@@ -57,7 +57,8 @@ public final class SimRobot {
             byte[] buf = new byte[4096];
             for (int n; (n = body.read(buf)) > 0; ) in.write(buf, 0, n);
         }
-        TunerApi.Reply r = api.handle(x.getRequestMethod(), x.getRequestURI().getPath(), x.getRequestURI().getQuery(), in.toString("UTF-8"));
+        TunerApi.Reply r = api.handle(x.getRequestMethod(), x.getRequestURI().getPath(), x.getRequestURI().getQuery(), in.toString("UTF-8"),
+                "1".equals(x.getRequestHeaders().getFirst("X-Flywheel")));
         x.getResponseHeaders().add("Content-Type", r.mime);
         x.sendResponseHeaders(r.code, r.body.length);
         x.getResponseBody().write(r.body);

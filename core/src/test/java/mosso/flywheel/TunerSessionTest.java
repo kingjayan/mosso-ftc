@@ -59,13 +59,13 @@ public class TunerSessionTest {
 
     @Test
     public void characterizeRunsAndSaves() throws Exception {
-        send("{cmd:start,plan:characterize}");
+        send("{cmd:start,plan:characterize,beat:false}");
         run(1);
         assertEquals(TunerSession.Mode.RUN, s.getMode());
         run(90);
         waitForSave();
         assertEquals("run complete", s.getMessage());
-        TunerApi.Reply r = new TunerApi(folder.getRoot()).handle("GET", "/flywheel/run", "name=" + s.getLastRun(), "");
+        TunerApi.Reply r = new TunerApi(folder.getRoot()).handle("GET", "/flywheel/run", "name=" + s.getLastRun(), "", false);
         String csv = new String(r.body, StandardCharsets.UTF_8);
         assertTrue(csv.startsWith("#{"));
         assertTrue(csv.trim().endsWith(",ok"));
@@ -94,6 +94,39 @@ public class TunerSessionTest {
         run(1);
         assertEquals(0, io.power, 0);
         assertEquals(TunerSession.Mode.IDLE, s.getMode());
+    }
+
+    @Test
+    public void planStopsWithoutTheComputer() throws Exception {
+        send("{cmd:start,plan:characterize}");
+        run(4);
+        send("{cmd:beat}");
+        run(4);
+        assertEquals(TunerSession.Mode.RUN, s.getMode());
+        run(2);
+        assertEquals(TunerSession.Mode.IDLE, s.getMode());
+        assertEquals(0, io.power, 0);
+        waitForSave();
+        assertFalse(s.getLastRun().isEmpty());
+    }
+
+    @Test
+    public void testConfigDoesNotChangeTheSavedConfig() throws Exception {
+        TunerApi api = new TunerApi(folder.getRoot());
+        String a = new FlywheelConfig().toJson().put("name", "match").toString(), b = a.replace("match", "test");
+        assertEquals(200, api.handle("POST", "/flywheel/config", null, a, true).code);
+        assertEquals(200, api.handle("POST", "/flywheel/config", "save=0", b, true).code);
+        run(0.02);
+        assertEquals("test", s.getConfig().name);
+        assertEquals("match", TunerApi.loadConfig(folder.getRoot()).name);
+    }
+
+    @Test
+    public void otherSitesCannotSendCommands() {
+        TunerApi api = new TunerApi(folder.getRoot());
+        assertEquals(403, api.handle("POST", "/flywheel/command", null, "{\"cmd\":\"spin\",\"rpm\":2000}", false).code);
+        run(0.1);
+        assertEquals(0, io.power, 0);
     }
 
     @Test
@@ -132,8 +165,8 @@ public class TunerSessionTest {
                 "{\"cmd\":\"start\",\"segments\":[{\"label\":\"x\",\"kind\":\"velocity\",\"to\":9000,\"s\":1}]}",
                 "{\"cmd\":\"start\",\"segments\":[{\"label\":\"x\",\"kind\":\"power\",\"to\":0.5,\"s\":1e9}]}",
                 "{\"cmd\":\"start\",\"plan\":\"nothing\"}", "{"};
-        for (String b : bad) assertEquals(b, 400, api.handle("POST", "/flywheel/command", null, b).code);
-        assertEquals(400, api.handle("GET", "/flywheel/run", "name=../../etc/passwd", "").code);
+        for (String b : bad) assertEquals(b, 400, api.handle("POST", "/flywheel/command", null, b, true).code);
+        assertEquals(400, api.handle("GET", "/flywheel/run", "name=../../etc/passwd", "", false).code);
         send("{cmd:spin,rpm:99999}");
         run(0.1);
         assertEquals(0, io.power, 0);
@@ -152,6 +185,6 @@ public class TunerSessionTest {
 
     @Test
     public void webPageIsInTheJar() {
-        assertEquals(200, new TunerApi(folder.getRoot()).handle("GET", "/flywheel/uplot.js", null, "").code);
+        assertEquals(200, new TunerApi(folder.getRoot()).handle("GET", "/flywheel/uplot.js", null, "", false).code);
     }
 }
