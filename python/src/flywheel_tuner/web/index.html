@@ -93,6 +93,8 @@ main>section:not(#p-tune,#p-view),#p-tune>div,#p-view>*{animation:rise .34s var(
       <li id="s-wifi"><i>1</i><div><h3>Join the robot Wi-Fi on this computer</h3><p class="dim">The page connects automatically.</p></div></li>
       <li id="s-op"><i>2</i><div><h3>Start the Mosso Tuner OpMode</h3><p class="dim">On the Driver Station, select it in the TeleOp list. Then press INIT and Start.</p></div></li>
     </ol>
+    <p class="note" id="s-error" hidden><span></span></p>
+    <div class="row"><button class="key" id="setup-early" disabled>Robot setup</button><p class="dim small" style="flex:1;min-width:220px">Use this if the motor name on your robot is not <code>flywheel</code>.</p></div>
     <details><summary>Different robot address</summary><form class="row end" id="url-form"><label class="f" style="flex:1;max-width:340px">Address<input id="url" autocomplete="off"></label><button class="key">Use this address</button></form></details></div>
     <div class="toy" id="toy" aria-hidden="true"></div></div>
   </div>
@@ -144,7 +146,7 @@ main>section:not(#p-tune,#p-view),#p-tune>div,#p-view>*{animation:rise .34s var(
   <div id="lib-results" class="panel stack"></div>
   <div id="lib-data" class="panel stack" hidden>
     <div class="row"><button class="key" id="d-pull">Copy from robot</button><label class="key">Add CSV files<input type="file" id="d-file" accept=".csv" multiple></label><button class="key main push" id="d-tune" disabled>Tune from selected</button></div>
-    <p id="job" class="dim" role="status" hidden></p>
+    <div id="job" class="row" hidden><p id="job-text" role="status"></p><button class="key push" id="job-stop">Cancel tune</button></div>
     <div id="d-list" class="list"></div><p class="dim small" id="folder"></p>
   </div>
 </section>

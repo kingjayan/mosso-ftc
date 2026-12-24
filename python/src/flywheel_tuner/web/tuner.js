@@ -95,7 +95,7 @@ function onLive(f, fresh) {
     const ready = s?.online && !auto && s.mode != 'run' && !s.saving, tuned = cfg && isTuned(cfg);
     $('spin').disabled = !ready || !tuned;
     $('spin').firstChild.textContent = !s?.online ? 'Robot is not ready' : auto ? 'Auto Tune is active' : !tuned ? 'Run Auto Tune first' : s.mode == 'spin' ? 'Hold to restart' : 'Hold to spin';
-    for (const b of $('tests').querySelectorAll('button')) b.disabled = !ready || (!tuned && b.dataset.plan != 'characterize');
+    allow(ready, tuned);
     $('shot-keys').hidden = !(s?.mode == 'run' && !auto);
     $('l-stats').innerHTML = stat('Error', on ? Math.round(f.last(2) - f.last(1)) : '-', 'RPM') + stat('Power', s?.online && f.last(3) != null ? Math.round(f.last(3) * 100) : '-', '%') + stat('Loop time', s?.online ? num(s.loopMs, 2) : '-', 'ms');
   }
@@ -115,9 +115,10 @@ async function readConfig() {
 }
 
 // Tune
+const ASKS = {shoot: 'Ready for balls', rate: 'How did it shoot?', clear: 'Remove all balls'};
 const STAGES = [['Measure', /^collect|^read/], ['Model', /^identify/], ['Search', /^optimize|^check|^refine/], ['Test', /^validate|^keep/], ['Shots', /^shoot/]];
 const TITLES = ['Measuring the motor', 'Building the motor model', 'Finding the best gains', 'Testing on the robot', 'Shooting test'];
-const TEXTS = ['The flywheel turns at different powers, then coasts. Keep the area clear.', 'The motor is off.', 'The motor is off. The computer tries many gains in simulation.', 'The flywheel turns. Keep the area clear.', 'Feed single balls, 1 s apart or more.'];
+const TEXTS = ['The flywheel turns at different powers, then coasts. Keep the area clear.', 'The motor is off. It starts again soon.', 'The computer tries many gains in simulation. The motor is off, but it starts again after this step.', 'The flywheel turns. Keep the area clear.', 'Feed single balls, 1 s apart or more.'];
 const speeds = [];
 function drawSpeeds() {
   for (const b of $('speeds').querySelectorAll('.chip')) b.remove();
@@ -167,6 +168,9 @@ function tune() {
     if (old && page == 'tune') scrollTo(0, 0);
   }
   if (phase == 'connect') {
+    $('setup-early').disabled = !s;
+    $('s-error').hidden = !s?.message?.startsWith('setup error');
+    $('s-error').firstElementChild.textContent = cap(s?.message || ' ');
     for (const [id, ok, n] of [['s-wifi', !!s, 1], ['s-op', !!s?.online, 2]]) {
       $(id).className = ok ? 'ok' : '';
       $(id).firstElementChild.innerHTML = ok ? '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><title>Complete</title><path d="m3 9.5 4 4 8-9"/></svg>' : n;
@@ -175,14 +179,14 @@ function tune() {
   if (phase != 'run') return;
   const shoot = a.wait?.kind, i = shoot ? 4 : Math.max(0, STAGES.findIndex(x => x[1].test(a.step))), part = a.detail.match(/(\d+)\/(\d+)/);
   const p = part ? (part[1] - .5) / part[2] : a.progress, detail = a.detail ? cap(a.detail) : '';
-  $('run-title').textContent = shoot == 'shoot' ? 'Ready for balls' : shoot == 'rate' ? 'How did it shoot?' : TITLES[i];
+  $('run-title').textContent = ASKS[shoot] || TITLES[i];
   $('run-text').textContent = shoot ? '' : TEXTS[i] + (detail ? ` ${detail}.` : '');
   [...$('run-steps').children].forEach((li, k) => {
     li.className = k < i ? 'ok' : k == i ? (p || shoot ? 'on' : 'on wait') : '';
     li.querySelector('i').style.width = k == i && p ? p * 100 + '%' : '';
   });
   const turns = Math.abs(feed.last(2) ?? 0) > 60, go = $('run-ask').querySelector('[data-a=continue]');
-  if (shoot == 'shoot') $('run-title').textContent = turns ? 'Wait. The flywheel still turns' : 'Ready for balls';
+  if (go && turns) $('run-title').textContent = 'Wait. The flywheel still turns';
   if (go && !go.sent) go.disabled = turns;
   $('a-next').hidden = a.step != 'shoot' || !!shoot;
   const key = a.wait ? a.wait.kind + a.log.length : '';
@@ -207,8 +211,8 @@ function ask(w) {
   const e = $('run-ask');
   e.hidden = !w;
   if (!w) return;
-  const rate = w.kind == 'rate';
-  e.innerHTML = (rate ? feedback() : `<p>${esc(w.text)}</p>`) + `<div class="row"><button class="key main big" data-a="${rate ? 'accept' : 'continue'}"><span>${rate ? 'Keep these gains' : 'Hold to start shots'}</span></button><button class="key big" data-a="${rate ? 'refine' : 'skip'}">${rate ? 'Tune again with this feedback' : 'Skip this test'}</button></div>`;
+  const rate = w.kind == 'rate', clear = w.kind == 'clear';
+  e.innerHTML = (rate ? feedback() : `<p>${esc(w.text)}</p>`) + `<div class="row"><button class="key main big" data-a="${rate ? 'accept' : 'continue'}"><span>${rate ? 'Keep these gains' : clear ? 'Hold to start the test' : 'Hold to start shots'}</span></button><button class="key big" data-a="${rate ? 'refine' : 'skip'}">${rate ? 'Tune again with this feedback' : clear ? 'Keep the old gains' : 'Skip this test'}</button></div>`;
   bindFeedback(e);
   for (const b of e.querySelectorAll('[data-a]')) {
     const send = async () => {
@@ -229,7 +233,7 @@ async function done(a) {
     el.innerHTML = `<h1 tabindex="-1">Auto Tune stopped</h1><p class="note"><span>${esc(cap(a.error))}</span></p>${hint ? `<p class="lead">${hint[1]}</p>` : ''}${a.result ? '<p class="lead">One result passed its robot test before the stop. It is not on the robot.</p>' : ''}
       <div class="row"><button class="key main big" data-again>Try again</button>${a.result ? `<a class="key big" href="#result/${q(a.result)}">Open the result</a>` : ''}</div>`;
   } else {
-    el.innerHTML = `<h1 tabindex="-1">Your flywheel is tuned</h1><p class="lead">The gains are on the robot.</p><div data-body></div><div class="row"><a class="key main big" href="#result/${q(a.result)}">Open the result</a><button class="key big" data-again>Tune again</button></div>`;
+    el.innerHTML = `<h1 tabindex="-1">Your flywheel is tuned</h1><p class="lead">The gains are on the robot. To use them in your robot code, call <code>Flywheel.load(hardwareMap)</code>.</p><div data-body></div><div class="row"><a class="key main big" href="#result/${q(a.result)}">Open the result</a><button class="key big" data-again>Tune again</button></div>`;
     api('result?id=' + q(a.result)).then(r => { el.querySelector('[data-body]').innerHTML = summary(r); }).catch(e => toast(e.message));
   }
   el.querySelector('[data-again]').onclick = () => { dismissed = true; tune(); };
@@ -245,7 +249,7 @@ function motorRow(name = '', reversed = false) {
   d.lastChild.onclick = () => { if ($('c-motors').children.length > 1) d.remove(); };
   $('c-motors').append(d);
 }
-$('setup-open').onclick = act(async () => {
+$('setup-open').onclick = $('setup-early').onclick = act(async () => {
   await readConfig();
   const h = readConfig.setup;
   $('c-motor').innerHTML = (motors[h.motor] ? '' : '<option value="">Select a motor</option>') + Object.entries(motors).map(([k, m]) => `<option value="${esc(k)}">${esc(m.name)}</option>`).join('');
@@ -278,8 +282,7 @@ $('setup').firstChild.onsubmit = act(async e => {
 
 // Drive
 hold($('spin'), () => { if (!knob.target) throw Error('Set a speed with the knob'); return feed.spin(knob.target); });
-$('tests').innerHTML = Object.entries(PLANS).map(([k, [t, d]]) => `<div class="test"><h3>${t}</h3><p class="dim small">${d}</p><button class="key" data-plan="${k}"><span>Hold to start</span></button></div>`).join('');
-for (const b of $('tests').querySelectorAll('button')) hold(b, () => feed.run(b.dataset.plan, list($('l-speeds').value)));
+const allow = testList($('tests'), $('l-speeds'), feed);
 $('l-mark').onclick = act(() => api('robot/command', {cmd: 'mark'}));
 $('l-next').onclick = act(() => api('robot/command', {cmd: 'next'}));
 const gains = gainFields($('g-fields'), dirty => { $('g-send').disabled = $('g-load').disabled = !dirty || !cfg; });
@@ -322,11 +325,12 @@ async function recordings() {
 }
 $('d-file').onchange = act(async e => { for (const f of e.target.files) await api('data?name=' + q(f.name.replace(/[^\w.-]/g, '_')), await f.text(), true); e.target.value = ''; recordings(); });
 $('d-pull').onclick = act(async () => { const n = (await api('robot/pull', {})).names.length; toast(n ? `${n} new recording${n > 1 ? 's' : ''}` : 'No new recordings'); recordings(); });
+$('job-stop').onclick = act(() => api('job/cancel', {}));
 $('d-tune').onclick = () => $('tune-from').showModal();
 $('tune-from').firstChild.onsubmit = act(async e => {
   e.preventDefault();
   const w = {}, s = list($('t-speeds').value);
-  for (const i of document.querySelectorAll('[data-w]')) if (i.value != i.defaultValue) w[i.dataset.w] = +i.value;
+  for (const i of document.querySelectorAll('[data-w]')) if (i.value && i.value != i.defaultValue) w[i.dataset.w] = +i.value;
   await api('tune', {files: picked($('d-list')), controller: $('t-ctl').value, params: $('t-params').value, ff_mode: $('t-ff').value, voltage: $('t-volt').value, speeds: s.length ? s : null,
     drop: +$('t-drop').value / 100, effort: $('t-effort').value, name: $('t-name').value || 'tuned', weights: Object.keys(w).length ? w : null, presets: ['balanced', 'fast', 'smooth']});
   waiting = true;
@@ -341,14 +345,23 @@ function summary(r) {
   const from = !m ? 'From the simulation only. The robot did not test these gains.' : m.simulated ? 'From a simulated robot. The worst value of the test.' : 'Measured on your robot. The worst value of the test.';
   return `<div class="stack tight"><div class="stats">${m ? stat('Time to speed', num(worst(s.filter(x => x.rpm > x.start).map(x => x.rise_total)), 2), 's') : ''}${stat('Above target', ((m ? worst(s.map(x => x.overshoot)) : c.overshoot) * 100).toFixed(1), '%')}${stat('Speed error', ((m ? worst(s.map(x => x.steady_error)) : c.steady_error) * 100).toFixed(1), '%')}${m ? stat('Recovery after a shot', num(shots, 2), 's') : stat('Failed hard cases', (r.candidates[r.chosen].robust.fail_share * 100).toFixed(1), '%')}</div><p class="dim small">${from}</p></div>`;
 }
+const remove = (kind, name, to) => act(async () => {
+  if (!confirm(`Delete this ${kind} from the computer?`)) return;
+  await api('delete', {kind, name});
+  await recent();
+  location.hash = to;
+  toast(cap(kind) + ' deleted');
+});
 async function openRecording(name, my) {
   const v = await api('data/view?name=' + q(name)), el = $('p-view'), [t, d] = runName(name);
   if (my != openId) return;
   clear(el);
   el.innerHTML = `${back('recordings', 'Recordings')}<div class="stack tight"><h1 tabindex="-1">${esc(t)}</h1><p class="lead">${esc(d)}${v.simulated ? '. Simulated robot' : ''}</p></div>
     ${v.usable ? '' : '<p class="note"><span>The tuner cannot use this recording.</span></p>'}${v.issues.map(i => `<p class="note"><span>${esc(cap(i))}</span></p>`).join('')}
+    <div><button class="key" id="v-del">Delete recording</button></div>
     <div class="stats">${stat('Rows', v.timing.rows)}${stat('Loop time', num(v.timing.median_ms, 2), 'ms')}${stat('Longest loop', num(v.timing.max_ms, 2), 'ms')}${v.shots.map(s => stat(`${s.shots} shots at ${s.rpm} RPM`, num(s.recovery, 2), 's recovery')).join('')}</div><div class="stack" data-charts></div>`;
   runCharts(v, el.querySelector('[data-charts]'));
+  $('v-del').onclick = remove('recording', name, 'recordings');
 }
 function runCharts(v, el) {
   const c = v.columns, add = (t, s, d) => { const x = document.createElement('div'); x.className = 'panel'; el.append(x); chart(x, t, 'Time, s', s).setData([c.t, ...d]); };
@@ -374,7 +387,7 @@ async function openResult(id, my) {
   el.innerHTML = `${back('library', 'Library')}
     <div class="stack tight"><div class="row"><h1 tabindex="-1">${esc(n)}</h1>${badge(m ? m.simulated ? 'simulated robot' : 'measured' : 'simulation')}</div><p class="lead">${esc(d)}</p></div>
     ${summary(r)}
-    <div class="row"><button class="key main big" id="r-send">Send to robot</button><button class="key big" id="r-java">Copy Java code</button><a class="key quiet" href="/api/file?id=${q(id)}&name=config.json">Download config</a></div>
+    <div class="row"><button class="key main big" id="r-send">Send to robot</button><button class="key big" id="r-java">Copy Java code</button><a class="key quiet" href="/api/file?id=${q(id)}&name=config.json">Download config</a><button class="key quiet" id="r-del">Delete</button></div>
     ${r.warnings.map(w => `<p class="note"><span>${esc(cap(w))}</span></p>`).join('')}
     <div class="stack" id="r-speed"></div>
     <div class="panel stack"><h2>Gains</h2><div class="stats gains">${g.map(a => stat(hub ? 'Hub ' + a[0] : a[0], num(a[1], 2))).join('')}</div></div>
@@ -387,6 +400,7 @@ async function openResult(id, my) {
       <p class="dim small">A lower score is better. "After limit" is the time after the motor at full power could be at the target.</p>
       <div id="r-lut"></div><div id="r-conv"></div><div class="well"><pre id="r-rep"></pre></div><div><a class="key" href="/api/file?id=${q(id)}&name=report.txt">Download report</a></div></div></details>`;
   bindFeedback($('r-fb'));
+  $('r-del').onclick = remove('result', id, 'library');
   $('r-send').onclick = act(async () => { await api('robot/result', {id}); $('g-send').disabled = true; await readConfig(); toast('The gains are on the robot'); });
   $('r-java').onclick = act(async () => {
     const t = await (await fetch(`/api/file?id=${q(id)}&name=TunedFlywheel.java&show=1`)).text();
@@ -459,10 +473,10 @@ async function status() {
   }
   const j = S.job;
   $('job').hidden = !j.name || j.done && !j.error;
-  $('job').textContent = j.error ? 'The tune failed: ' + j.error : `${cap(j.step || 'start')}, ${Math.round(j.progress * 100)} %`;
-  $('job').className = j.error ? 'note' : 'dim';
+  $('job-text').textContent = j.error ? 'The tune failed: ' + j.error : `${cap(j.step || 'start')}, ${Math.round(j.progress * 100)} %`;
+  $('job-stop').hidden = j.done;
   if (page == 'library') $('d-tune').disabled = !picked($('d-list')).length || !j.done;
-  if (waiting && j.done) { waiting = false; if (j.error) toast(j.error); else { recent(); location.hash = 'result/' + q(j.result); } }
+  if (waiting && j.done) { waiting = false; if (j.error) toast(j.error); else if (!j.result) toast('Tune cancelled'); else { recent(); location.hash = 'result/' + q(j.result); } }
   tune();
 }
 async function loop() {

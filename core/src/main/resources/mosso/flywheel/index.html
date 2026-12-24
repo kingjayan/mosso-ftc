@@ -35,7 +35,7 @@ main{max-width:980px;margin:0 auto}
 <script src="/flywheel/uplot.js"></script>
 <script>
 async function api(p, b) {
-  const o = b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Flywheel': '1'}, body: JSON.stringify(b)};
+  const o = b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json; charset=utf-8', 'X-Flywheel': '1'}, body: JSON.stringify(b)};
   let r;
   try { r = await fetch('/flywheel/' + p, o); } catch { throw Error('The robot does not answer'); }
   const j = await r.json();
@@ -52,8 +52,7 @@ const stop = act(async () => { try { await feed.stop(); } catch (e) { throw Erro
 $('stop').onclick = stop;
 addEventListener('keydown', e => { if (e.key == 'Escape' && moving(feed.s)) stop(); });
 hold($('spin'), () => { if (!knob.target) throw Error('Set a speed with the knob'); return feed.spin(knob.target); });
-$('tests').innerHTML = Object.entries(PLANS).map(([k, [t, d]]) => `<div class="test"><h3>${t}</h3><p class="dim small">${d}</p><button class="key" data-plan="${k}"><span>Hold to start</span></button></div>`).join('');
-for (const b of $('tests').querySelectorAll('button')) hold(b, () => feed.run(b.dataset.plan, list($('speeds').value)));
+const allow = testList($('tests'), $('speeds'), feed);
 $('mark').onclick = act(() => api('command', {cmd: 'mark'}));
 $('next').onclick = act(() => api('command', {cmd: 'next'}));
 let cfg, last = null;
@@ -80,7 +79,7 @@ function update(f, fresh) {
   const ready = s?.online && s.mode != 'run' && !s.saving, tuned = cfg && isTuned(cfg);
   $('spin').disabled = !ready || !tuned;
   $('spin').firstChild.textContent = !s?.online ? 'Start the OpMode' : !tuned ? 'Enter gains first' : s.mode == 'spin' ? 'Hold to restart' : 'Hold to spin';
-  for (const b of $('tests').querySelectorAll('button')) b.disabled = !ready || (!tuned && b.dataset.plan != 'characterize');
+  allow(ready, tuned);
   $('shot-keys').hidden = s?.mode != 'run';
   if (fresh) { vel.setData([f.d[0], f.d[1], f.d[2]]); pow.setData([f.d[0], f.d[3]]); }
   if (s?.online && s.lastRun != last) { last = s.lastRun; runs().catch(() => {}); }

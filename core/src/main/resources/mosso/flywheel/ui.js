@@ -2,7 +2,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const num = (v, d = 3) => v == null ? '-' : Number(v).toLocaleString('en', {maximumSignificantDigits: d + 1, useGrouping: false});
-const list = s => s.split(/[ ,]+/).filter(Boolean).map(Number);
+const list = s => s.split(/[ ,]+/).filter(Boolean).map(v => { if (!(+v > 0)) throw Error('Enter speeds as numbers, for example 2500, 3200'); return +v; });
 const sig = v => +Number(v).toPrecision(6);
 
 const PLANS = {
@@ -13,7 +13,7 @@ const PLANS = {
 };
 const GAINS = [
   ['custom', 'Feedback', [['gains', 'kP', 'kP', 'power / RPM'], ['gains', 'kI', 'kI', 'power / (RPM s)'], ['gains', 'kD', 'kD', 'power s / RPM'], ['gains', 'iZone', 'I zone', 'RPM']]],
-  ['custom', 'Feedforward', [['feedforward', 'kS', 'kS', 'power'], ['feedforward', 'kV', 'kV', 'power / RPM'], ['feedforward', 'kA', 'kA', 'power s / RPM'], ['feedforward', 'maxAccel', 'Max accel', 'RPM / s'], ['voltage', 'exponent', 'Voltage exponent', '0 to 2']]],
+  ['custom', 'Feedforward', [['feedforward', 'kS', 'kS', 'power'], ['feedforward', 'kV', 'kV', 'power / RPM'], ['feedforward', 'kA', 'kA', 'power s / RPM'], ['feedforward', 'maxAccel', 'Max accel', 'RPM / s'], ['voltage', 'exponent', 'Voltage exponent', '0 to 1.5']]],
   ['custom', 'Filters', [['filter', 'windowS', 'Speed window', 's'], ['filter', 'velocityTauS', 'Speed filter', 's'], ['filter', 'derivativeTauS', 'D filter', 's']]],
   ['hub', 'Hub PIDF', [['hub', 'p', 'P', ''], ['hub', 'i', 'I', ''], ['hub', 'd', 'D', ''], ['hub', 'f', 'F', '']]]
 ];
@@ -119,6 +119,13 @@ function hold(b, run) {
   b.addEventListener('keydown', e => { if (key(e)) { e.preventDefault(); if (!e.repeat) down(); } });
   b.addEventListener('keyup', e => { if (key(e)) { e.preventDefault(); short(); } });
   b.addEventListener('click', e => { if (e.detail == 0 && confirm('Start the motor? The area must be clear.')) act(run)(); });
+}
+
+function testList(el, speeds, feed) {
+  el.innerHTML = Object.entries(PLANS).map(([k, [t, d]]) => `<div class="test"><h3>${t}</h3><p class="dim small">${d}</p><button class="key" data-plan="${k}"><span>Hold to start</span></button></div>`).join('');
+  const all = [...el.querySelectorAll('button')];
+  for (const b of all) hold(b, () => feed.run(b.dataset.plan, list(speeds.value)));
+  return (ready, tuned) => { for (const b of all) b.disabled = !ready || (!tuned && b.dataset.plan != 'characterize'); };
 }
 
 function segment(el, options, value, change) {
