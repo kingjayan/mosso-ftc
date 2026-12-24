@@ -13,7 +13,14 @@ jobs:
         with: {distribution: temurin, java-version: 17}
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - run: ./gradlew build
+      - name: check that the tag and both versions agree
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          grep -qx "    version = '$v'" build.gradle
+          grep -qx "version = \"$v\"" python/pyproject.toml
+          grep -qx "__version__ = \"$v\"" python/src/flywheel_tuner/__init__.py
+      - run: ./gradlew build :sim:installDist
+      - run: pip install -e 'python[dev]' && cd python && ruff check . && pytest -q
       - run: pipx run build python
       - run: gh release create "$GITHUB_REF_NAME" --generate-notes core/build/libs/*.jar ftc/build/libs/*.jar python/dist/*.whl
         env:
