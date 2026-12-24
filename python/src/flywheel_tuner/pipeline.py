@@ -6,6 +6,7 @@ from .config import check, merge
 
 TAGS = {"slow": ("settle", "recovery", "rise"), "noisy": ("effort", "oscillation"), "overshoot": ("overshoot",),
         "drops": ("recovery", "dip"), "inaccurate": ("steady_error",)}
+MISS = "the simulation misses the measured run by"
 
 
 def load_runs(paths):
@@ -16,12 +17,13 @@ def load_runs(paths):
 
 
 def feedback_weights(weights, feedback):
-    # Each tag increases its weights by 50 %. The limit is 3 x, so opinions cannot replace measurements.
+    # A tag increases its weights by 50 %, and by 0 to 100 % if there is a rating from 5 to 1. The limit is 3 x.
     out = dict(weights)
     for f in feedback:
+        gain = 1.5 if not f.get("rating") else 1 + 0.25 * (5 - f["rating"])
         for tag in f.get("tags", []):
             for k in TAGS.get(tag, ()):
-                out[k] = min(3 * max(weights[k], 0.5), max(out[k], 0.5) * 1.5)
+                out[k] = min(3 * max(weights[k], 0.5), max(out[k], 0.5) * gain)
     return out
 
 
@@ -62,6 +64,8 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
     say = progress or (lambda *a: None)
     paths = [store.import_file(p) for p in paths]
     runs = load_runs(paths)
+    if any(r.config["hardware"]["brake"] for r in runs):
+        raise ValueError("the data has brake = true. Coast data is then not free motion. Set hardware.brake to false and record again")
     say("identify", 0.0)
     c = merge(runs[-1].config if base is None else base, {})
     if controller:
@@ -138,11 +142,13 @@ def _source(run, path):
 
 
 def same_controller(a, b):
-    keys = ("controller", "hub") if a["controller"] == "hub" else ("controller", "gains", "feedforward", "filter", "voltage")
+    keys = ("controller", "limits", "motor", "voltage") + (("hub",) if a["controller"] == "hub" else ("gains", "feedforward", "filter", "lut"))
 
     def close(x, y):
         if isinstance(x, dict):
             return all(close(v, y.get(k, v)) for k, v in x.items())
+        if isinstance(x, list):
+            return len(x) == len(y) and all(map(close, x, y))
         if isinstance(x, (int, float)) and not isinstance(x, bool):
             return abs(x - y) <= 1e-9 + 1e-6 * abs(x)
         return x == y
@@ -155,11 +161,12 @@ def attach(result, run, model):
         return False
     m = evaluate.measured(run, model, result["weights"])
     if m:
+        result["warnings"] = [w for w in result["warnings"] if not w.startswith(MISS)]
         result["measured"] = m
         result["prediction"] = evaluate.prediction(run, model)
         result["config"]["meta"]["evidence"] = "simulated robot" if run.simulated else "measured"
         if result["prediction"] and result["prediction"]["rms_pct"] > 4:
-            result["warnings"].append(f"the simulation misses the measured run by {result['prediction']['rms_pct']:.1f} %. Refine with this run")
+            result["warnings"].append(f"{MISS} {result['prediction']['rms_pct']:.1f} %. Refine with this run")
     s = evaluate.shooting(run)
     if s:
         result["shooting"] = s
@@ -203,6 +210,7 @@ def choose(store, run_id, index):
     result["chosen"] = index
     result["config"] = {**result["candidates"][index]["config"], "meta": {"id": run_id, "evidence": "simulation"}}
     result["measured"], result["prediction"], result["shooting"] = None, None, []
+    result["warnings"] = [w for w in result["warnings"] if not w.startswith(MISS)]
     model = ident.Model.load(result["model"])
     for d in result["data"]:
         attach(result, data.read(store.raw_path(d["name"])), model)
