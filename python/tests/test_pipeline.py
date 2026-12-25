@@ -130,3 +130,9 @@ def test_partial_log_has_its_status():
     lines = record(Truth()).splitlines()[:-1]
     n = len(lines) // 2
     assert data.read("\n".join(lines[:n] + [f"#end,{n - 2},stopped"]) + "\n").status == "stopped"
+
+
+def test_top_speed_is_not_a_part_of_the_controller():
+    a = config.DEFAULT
+    assert pipeline.same_controller(a, config.merge(a, {"motor": {"freeRpm": 5000}}))
+    assert not pipeline.same_controller(a, config.merge(a, {"gains": {"kP": 0.1}}))

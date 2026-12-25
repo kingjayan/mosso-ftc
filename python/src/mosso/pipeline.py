@@ -164,6 +164,8 @@ def same_controller(a, b):
             return abs(x - y) <= 1e-9 + 1e-6 * abs(x)
         return x == y
 
+    # the top speed does not change the controller.
+    a = {**a, "motor": {k: v for k, v in a["motor"].items() if k != "freeRpm"}}
     return all(close(a[k], b[k]) for k in keys)
 
 
