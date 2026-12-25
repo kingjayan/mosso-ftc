@@ -8,7 +8,7 @@ public class Shooter {
     private final Flywheel flywheel;
 
     public Shooter(HardwareMap map) {
-        // For gains in code: new Flywheel(map, TunedFlywheel.config())
+        // for gains in code: new Flywheel(map, TunedFlywheel.config())
         flywheel = Flywheel.load(map);
     }
 
@@ -16,11 +16,11 @@ public class Shooter {
 
     public void stop() { flywheel.stop(); }
 
-    // Call this one time in each loop.
+    // call this one time in each loop.
     public boolean ready() { return flywheel.atSpeed(40, 0.1); }
 
     public double rpm() { return flywheel.getRpm(); }
 
-    // Call this one time in each loop.
+    // call this one time in each loop.
     public void update() { flywheel.update(); }
 }

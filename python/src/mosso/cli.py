@@ -194,7 +194,7 @@ def cmd_robot(a, store):
 def cmd_auto(a, store):
     from .autotune import AutoTune
 
-    print(f"Start the Mosso Tuner OpMode at {a.robot}.")
+    print(f"Start the mosso tuner OpMode at {a.robot}.")
     if not _confirm(a):
         return 1
     robot = Robot(a.robot, tries=4)
@@ -236,7 +236,7 @@ def cmd_serve(a, store):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="mosso", description="Mosso, a flywheel tuner for FTC robots")
+    p = argparse.ArgumentParser(prog="mosso", description="mosso, a flywheel tuner for FTC robots")
     p.add_argument("--version", action="version", version=__version__)
     p.add_argument("--runs", default="runs", help="folder for data and results")
     sub = p.add_subparsers(dest="command", required=True)

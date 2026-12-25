@@ -11,14 +11,14 @@ class Cancelled(RuntimeError):
 
 
 class AutoTune:
-    # Steps: characterize, model, extra data if necessary, optimize, validate, refine, shoot, refine, final validation.
+    # steps: characterize, model, extra data if necessary, optimize, validate, refine, shoot, refine, final validation.
     def __init__(self, store, robot, controller="custom", speeds=None, effort="normal", presets=("balanced",), shooting=True,
                  shoot_seconds=40, ff_mode="auto", voltage="auto", name="auto", max_refine=2, weights=None, countdown=5):
         self.store, self.robot = store, robot
         self.opts = dict(controller=controller, speeds=speeds, effort=effort, presets=presets, ff_mode=ff_mode, voltage=voltage,
                          name=name, weights=weights)
         self.shooting, self.shoot_seconds, self.max_refine, self.countdown = shooting, shoot_seconds, max_refine, countdown
-        # The robot has the same limit. Find it now, not after the first tests.
+        # the robot has the same limit. find it now, not after the first tests.
         if shooting and shoot_seconds * len(speeds or [0]) > 300:
             raise ValueError("the shooting test is longer than 300 s. Use fewer speeds or less time for each speed")
         self.status = {"step": "ready", "detail": "", "progress": 0.0, "wait": None, "done": False, "error": None, "result": None, "log": []}
@@ -57,7 +57,7 @@ class AutoTune:
         return self._reply or {"action": "skip"}
 
     def _plan(self, step, plan, warn=False, **args):
-        # People can be near the robot after a long step with the motor off.
+        # people can be near the robot after a long step with the motor off.
         for n in range(self.countdown if warn else 0, 0, -1):
             self.say(step, 0.0, f"the motor starts in {n} s")
             time.sleep(1)
@@ -121,7 +121,7 @@ class AutoTune:
         self.say("complete", 1.0)
 
     def _more_data(self, files, base):
-        # Adds open-loop holds where speeds are far from measured data, or when the model is uncertain.
+        # adds open-loop holds where speeds are far from measured data, or when the model is uncertain.
         ch = pipeline.characterize([data.read(f) for f in files], base["voltage"]["nominal"], self.opts["voltage"])
         model, points = ch["model"], ch["points"]
         top = base["limits"]["maxRpm"]
@@ -134,7 +134,7 @@ class AutoTune:
         return [self._plan("collect more data", "open", True, segments=segs)] if segs else []
 
     def _best(self, old, new):
-        # The new result must be better on the robot. If not, keep the old result.
+        # the new result must be better on the robot. if not, keep the old result.
         a, b = (self._step_score(x) for x in (old, new))
         if b <= 1.05 * a:
             self.status["result"] = new["id"]
@@ -143,7 +143,7 @@ class AutoTune:
         return old, False
 
     def _step_score(self, r):
-        # Default weights, so that driver feedback cannot change the comparison.
+        # default weights, so that driver feedback cannot change the comparison.
         run = data.read(self.store.raw_path(r["measured"]["run"]))
         return evaluate.measured(run, ident.Model.load(r["model"]))["score"]
 

@@ -145,7 +145,7 @@ def check(c):
 
 
 def for_robot(c, robot):
-    # The gains belong to one motor and ratio. The motor names and directions belong to the robot.
+    # the gains belong to one motor and ratio. the motor names and directions belong to the robot.
     if any(not math.isclose(c["motor"][k], robot["motor"][k], rel_tol=1e-6) for k in ("ticksPerRev", "gearRatio", "freeRpm")):
         raise ValueError("the robot setup has a different motor or ratio than this result. Change the robot setup first")
     return check(merge(c, {"hardware": robot["hardware"]}))

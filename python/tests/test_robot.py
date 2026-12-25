@@ -45,7 +45,7 @@ def test_setup_is_locked_during_auto_tune(robot, tmp_path):
     app = App(Store(tmp_path), robot.url)
     app.auto = AutoTune(app.store, robot)
     for path in ("config", "result", "setup", "url"):
-        with pytest.raises(ValueError, match="Auto Tune controls"):
+        with pytest.raises(ValueError, match="auto tune controls"):
             app.post("/api/robot/" + path, {}, "{}")
 
 

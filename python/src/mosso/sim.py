@@ -3,16 +3,16 @@ from dataclasses import astuple, dataclass
 import numpy as np
 from numba import njit, prange
 
-# Controller vector
+# controller vector
 (KP, KI, KD, IZONE, IMAX, MODE, KS, KV, KA, MAXACC, SOURCE, WINDOW, TAUV, TAUD, VNOM, GAMMA, UMIN, UMAX, MAXRPM,
  HUB, HP, HI, HD, HF, TPS) = range(25)
 NK = 25
 MODES = ("regression", "lut", "regression_lut")
 
-# Controller state
+# controller state
 S_FRESH, S_T, S_VEL, S_ACC, S_REF, S_INT, S_OUT, S_STALL, S_FAULT, S_TURN, S_FAST, S_LOST = range(12)
 NS = 12
-# The ball touches the wheel for this time. The guide gives the source.
+# the ball touches the wheel for this time. the guide gives the source.
 CONTACT = 0.03
 HOLD = 0.2
 
@@ -26,11 +26,11 @@ class Plant:
     c1: float
     c2: float
     brake: float = 1.0
-    # Volts lost for each volt of current_term at full power
+    # volts lost for each volt of current_term at full power
     sag: float = 0.0
-    # Time from the encoder read to the motor write: half a bulk read, then one write
+    # time from the encoder read to the motor write: half a bulk read, then one write
     delay: float = 0.005
-    # Firmware PIDF period. One secondary source gives 50 ms. REV does not publish it.
+    # firmware PIDF period. one secondary source gives 50 ms. REV does not publish it.
     hub_cycle: float = 0.05
 
     def vec(self):
@@ -90,7 +90,7 @@ def new_state():
     return s
 
 
-# Same steps as FlywheelController.update. testdata/parity.json checks this.
+# same steps as FlywheelController.update. testdata/parity.json checks this.
 @njit(cache=True)
 def controller_step(s, k, lx, ly, t, meas, volts, goal):
     dt = 0.0 if s[S_FRESH] else t - s[S_T]
@@ -162,7 +162,7 @@ def controller_step(s, k, lx, ly, t, meas, volts, goal):
     return s[S_OUT]
 
 
-# Same steps as VelocityEstimator.update, on the last n samples.
+# same steps as VelocityEstimator.update, on the last n samples.
 @njit(cache=True)
 def window_velocity(t, p, n, window):
     if n < 1:
@@ -175,7 +175,7 @@ def window_velocity(t, p, n, window):
     return (p[n] - p[j]) / (t[n] - t[j])
 
 
-# Returns bus volts for an open-circuit voltage.
+# returns bus volts for an open-circuit voltage.
 @njit(cache=True)
 def bus_volts(p, voc, u, w):
     if u * voc - p[1] * w <= 0:
@@ -192,7 +192,7 @@ def derivative(p, u, volts, w, shot=0.0):
     return p[0] * e - (p[2] * s + p[3] * w + p[4] * w * abs(w)) - shot * w
 
 
-# One closed-loop run. dts, goals, noise and shots have one value for each control loop.
+# one closed-loop run. dts, goals, noise and shots have one value for each control loop.
 @njit(cache=True)
 def simulate(k, lx, ly, p, voc, w0, dts, goals, shots, read_jitter, volt_noise, phase):
     n = len(dts)
@@ -212,7 +212,7 @@ def simulate(k, lx, ly, p, voc, w0, dts, goals, shots, read_jitter, volt_noise, 
     hub_last = 0.0
     hub_f = -1.0
     u = 0.0
-    # Commands wait in a queue, because the delay can be longer than one loop.
+    # commands wait in a queue, because the delay can be longer than one loop.
     cmds = np.zeros(n)
     sent = 0
     s = new_state()
@@ -270,7 +270,7 @@ def simulate(k, lx, ly, p, voc, w0, dts, goals, shots, read_jitter, volt_noise, 
     return out
 
 
-# Open-loop replay of a log. Returns encoder position in ticks at each row.
+# open-loop replay of a log. returns encoder position in ticks at each row.
 @njit(cache=True)
 def replay(p, t, power, volts, tps, w0):
     n = len(t)
@@ -303,7 +303,7 @@ def replay(p, t, power, volts, tps, w0):
     return theta, speed
 
 
-# Time to go from w0 to goal at full power, or with no power if goal is lower. This is the physical limit.
+# time to go from w0 to goal at full power, or with no power if goal is lower. this is the physical limit.
 @njit(cache=True)
 def best_time(p, voc, umax, w0, goal):
     w, t = w0, 0.0
@@ -315,7 +315,7 @@ def best_time(p, voc, umax, w0, goal):
     return t
 
 
-# Recovery time and speed loss of one shot, if the motor has full power from the first contact.
+# recovery time and speed loss of one shot, if the motor has full power from the first contact.
 @njit(cache=True)
 def best_shot(p, voc, umax, goal, back, drop):
     shot = -np.log(1 - drop) / CONTACT
@@ -331,7 +331,7 @@ METRICS = ("rise", "settle", "overshoot", "steady_error", "oscillation", "recove
 SCALES = np.array([0.1, 0.3, 0.01, 0.005, 0.004, 0.08, 0.01, 0.03, 0.5])
 
 
-# Time when the speed enters the band and stays for HOLD. One noise peak later does not count.
+# time when the speed enters the band and stays for HOLD. one noise peak later does not count.
 @njit(cache=True)
 def time_in_band(t, w, goal, band, a, end):
     enter = -1.0
@@ -347,7 +347,7 @@ def time_in_band(t, w, goal, band, a, end):
     return end
 
 
-# Raw metrics of one run: a step at t=0, then shots at shot_t. Times in s, speeds as a share of goal.
+# raw metrics of one run: a step at t=0, then shots at shot_t. times in s, speeds as a share of goal.
 @njit(cache=True)
 def measure(t, w, u, goal, band, shot_t, limit_rise, limit_recover, limit_dip, up):
     n = len(t)

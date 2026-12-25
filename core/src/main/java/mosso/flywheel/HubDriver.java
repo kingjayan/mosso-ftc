@@ -1,6 +1,6 @@
 package mosso.flywheel;
 
-// Sends only changes, because each write uses a hub transaction.
+// sends only changes, because each write uses a hub transaction.
 public final class HubDriver {
     private final FlywheelIO io;
     private double sentTps = Double.NaN;

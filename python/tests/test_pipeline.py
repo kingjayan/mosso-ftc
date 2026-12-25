@@ -92,7 +92,7 @@ def test_low_rating_makes_a_tag_count_more():
     assert pipeline.feedback_weights(w, [{"rating": 1, "tags": []}]) == w
 
 
-# The Java test uses the same file.
+# the Java test uses the same file.
 @pytest.mark.parametrize("bad", json.loads((Path(__file__).parents[2] / "testdata/bad_configs.json").read_text()), ids=json.dumps)
 def test_bad_config_is_rejected(bad):
     with pytest.raises(ValueError):

@@ -1,4 +1,4 @@
-# A reference flywheel for the tests. It does not use mosso.sim, and it can break the model rules.
+# a reference flywheel for the tests. it does not use mosso.sim, and it can break the model rules.
 import json
 from dataclasses import dataclass
 
@@ -53,7 +53,7 @@ def characterize_segments(top, free):
 
 
 def record(truth, segments=None, c=None, loop=(0.007, 0.010), jitter=0.0002, seed=0, plan="characterize", shots=()):
-    # Returns the log text that the robot would write.
+    # returns the log text that the robot would write.
     from mosso import sim
 
     rng = np.random.default_rng(seed)

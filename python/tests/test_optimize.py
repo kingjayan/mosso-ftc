@@ -36,7 +36,7 @@ def test_parity_file_is_current():
 
 
 def test_simulation_matches_reference_plant(model, tuned):
-    # The reference plant is separate code with a smaller time step.
+    # the reference plant is separate code with a smaller time step.
     run = data.read(record(Truth(), steps(2500, 3500), tuned["config"], plan="validate"))
     assert evaluate.prediction(run, model)["rms_pct"] < 1.5
 

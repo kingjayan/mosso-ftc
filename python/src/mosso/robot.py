@@ -24,7 +24,7 @@ def other_version(state):
     there = state.get("version")
     if there == __version__:
         return ""
-    return f"The robot has {f'Mosso {there}' if there else 'an old Mosso version'}. This computer has Mosso {__version__}. Install the same version on both."
+    return f"The robot has {f'mosso {there}' if there else 'an old mosso version'}. This computer has mosso {__version__}. Install the same version on both."
 
 
 class Robot:
@@ -34,11 +34,11 @@ class Robot:
             raise ValueError("the robot address must use http")
         self.url = url.rstrip("/")
         self.timeout, self.tries = timeout, tries
-        # A proxy cannot reach the robot network.
+        # a proxy cannot reach the robot network.
         self.open = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
 
     def _safe(self, path, body=None):
-        # Only for requests that can run two times without harm.
+        # only for requests that can run two times without harm.
         for _ in range(self.tries - 1):
             try:
                 return self._call(path, body)
@@ -67,7 +67,7 @@ class Robot:
         return json.loads(self._safe("/config"))
 
     def setup(self):
-        # A damaged config on the robot must not block the setup that corrects it.
+        # a damaged config on the robot must not block the setup that corrects it.
         try:
             return self.config()
         except NoConnection:
@@ -83,7 +83,7 @@ class Robot:
         self._safe("/config" + ("" if save else "?save=0"), config)
 
     def undo(self):
-        # Not safe to send again, because two times undo is no undo.
+        # not safe to send again, because two times undo is no undo.
         self._call("/config?undo=1", {})
 
     def command(self, **cmd):
@@ -99,7 +99,7 @@ class Robot:
         return self._safe("/run?name=" + urllib.parse.quote(name))
 
     def run(self, plan, progress=None, cancelled=None, limit=600, **args):
-        # Starts a plan, waits, and returns (name, csv text). The robot stops if it gets no beat for 5 s.
+        # starts a plan, waits, and returns (name, csv text). the robot stops if it gets no beat for 5 s.
         state = self.state(1 << 60)
         if not state["online"]:
             raise RobotError(state["message"])

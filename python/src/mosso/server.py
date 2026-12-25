@@ -107,7 +107,7 @@ class App:
         b = json.loads(body or "{}")
         s = self.store
         if path in ("/api/robot/url", "/api/robot/config", "/api/robot/result", "/api/robot/setup", "/api/robot/undo") and self.auto_active():
-            raise ValueError("Auto Tune controls the robot")
+            raise ValueError("auto tune controls the robot")
         if path == "/api/robot/url":
             self.robot = Robot(b["url"], timeout=2.5)
             return {"ok": True}
@@ -122,7 +122,7 @@ class App:
             return {"ok": True}
         if path == "/api/robot/command":
             if self.auto_active() and b.get("cmd") not in ("mark", "next", "stop"):
-                raise ValueError("Auto Tune controls the robot")
+                raise ValueError("auto tune controls the robot")
             self.robot.command(**b)
             return {"ok": True}
         if path == "/api/robot/pull":
@@ -161,12 +161,12 @@ class App:
             elif active:
                 self.auto.answer(b)
             else:
-                raise ValueError("Auto Tune is not active")
+                raise ValueError("auto tune is not active")
             return {"ok": True}
         return None
 
     def setup(self, b):
-        # New motor values make the old gains wrong, so they are cleared. A different name or direction keeps them.
+        # new motor values make the old gains wrong, so they are cleared. a different name or direction keeps them.
         old = self.robot.setup()
         m = old["motor"]
         same = b["motor"] == m["model"] and abs(float(b["ratio"]) - self.ratio(old)) < 1e-6
@@ -235,7 +235,7 @@ def handler(app, port):
                     self.close_connection = True
                     return self.reply(413, {"error": "the size is not valid or the file is too large"})
                 body = self.rfile.read(size).decode("utf-8", "replace")
-            # This page can start a motor, so other web sites must not have access.
+            # this page can start a motor, so other web sites must not have access.
             origin = self.headers.get("Origin")
             if self.headers.get("Host") not in hosts or (origin and urllib.parse.urlparse(origin).netloc not in hosts):
                 return self.reply(403, {"error": "this address is not permitted"})
@@ -269,7 +269,7 @@ def handler(app, port):
 
 
 class Server(ThreadingHTTPServer):
-    # On Windows this option lets two programs use one port.
+    # on Windows this option lets two programs use one port.
     allow_reuse_address = os.name != "nt"
 
 
@@ -285,7 +285,7 @@ def serve(store, port, robot_url, browser=True):
     try:
         server = make_server(store, port, robot_url)
     except OSError:
-        raise ValueError(f"port {port} is in use. Mosso is possibly open in another window. Close it, or use --port {port + 1}") from None
+        raise ValueError(f"port {port} is in use. mosso is possibly open in another window. Close it, or use --port {port + 1}") from None
     url = f"http://127.0.0.1:{server.server_address[1]}"
     print(f"{url}  (Ctrl+C to stop)\nresults: {store.root.resolve()}")
     if browser:

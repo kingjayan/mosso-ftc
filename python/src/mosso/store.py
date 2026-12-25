@@ -13,7 +13,7 @@ KEYS = (("motor", "model"), ("motor", "gearRatio"), ("motor", "ticksPerRev"), ("
 
 
 def _write(path, data):
-    # A crash cannot leave a part of a file.
+    # a crash cannot leave a part of a file.
     part = path.with_name(path.name + ".part")
     part.write_bytes(data.encode() if isinstance(data, str) else data)
     os.replace(part, path)
@@ -109,7 +109,7 @@ class Store:
 
 
 def compare(results):
-    # Names the differences that make a direct comparison invalid.
+    # names the differences that make a direct comparison invalid.
     base = results[0]
     warnings = []
     for r in results[1:]:

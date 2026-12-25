@@ -39,7 +39,7 @@ def _guess(run):
     speed, t = run.velocity(0.1), run.t
     acc = np.gradient(speed, t)
     coast = (run.data["power"] == 0) & (speed > 0.1 * speed.max()) & run.good
-    # Friction from coast rows: accel = -(c0 + c1*w)
+    # friction from coast rows: accel = -(c0 + c1*w)
     if coast.sum() > 30:
         a = np.column_stack([np.ones(coast.sum()), speed[coast]])
         c0, c1 = np.maximum(-np.linalg.lstsq(a, acc[coast], rcond=None)[0], [10.0, 0.001])
@@ -52,7 +52,7 @@ def _guess(run):
 
 
 def _targets(run, span):
-    # Encoder travel over windows that do not overlap. The noise is about one tick.
+    # encoder travel over windows that do not overlap. the noise is about one tick.
     t = run.t
     out = []
     start = t[0]
@@ -65,7 +65,7 @@ def _targets(run, span):
 
 
 def _holdout_segments(run):
-    # The last burst and all rows after it do not take part in the fit.
+    # the last burst and all rows after it do not take part in the fit.
     labels = [s["label"] for s in run.segments]
     if labels.count("burst") >= 2:
         return set(range(len(labels) - 1 - labels[::-1].index("burst"), len(labels)))
@@ -73,7 +73,7 @@ def _holdout_segments(run):
 
 
 def identify(runs, span=0.1):
-    # Balls add torque that the model does not have.
+    # balls add torque that the model does not have.
     runs = [r for r in runs if r.usable and r.plan != "shoot" and np.isfinite(r.data["power"]).all() and np.isfinite(r.data["volts"]).all()]
     if not runs:
         raise ValueError("no usable run with known motor power. Hub-controlled runs cannot identify the model")
@@ -137,7 +137,7 @@ def identify(runs, span=0.1):
 
 
 def _sag(runs, x):
-    # Bus volts against motor load: volts = open - sag * power * current_term
+    # bus volts against motor load: volts = open - sag * power * current_term
     a, b = [], []
     for r in runs:
         w = r.velocity(0.1)
@@ -152,7 +152,7 @@ def _sag(runs, x):
 
 
 def _jitter(runs, plant):
-    # Time error of the position reads, from steady rows. Quantization is removed.
+    # time error of the position reads, from steady rows. quantization is removed.
     best = []
     for r in runs:
         speed = r.velocity(0.4)
@@ -162,7 +162,7 @@ def _jitter(runs, plant):
         if len(k) < 100:
             continue
         p, t = r.data["ticks"], r.t
-        # Second difference removes speed. Its noise variance is 6 x (jitter^2 + tick^2/12) for equal steps.
+        # second difference removes speed. its noise variance is 6 x (jitter^2 + tick^2/12) for equal steps.
         d = (p[k + 1] - p[k]) / (t[k + 1] - t[k]) - (p[k] - p[k - 1]) / (t[k] - t[k - 1])
         h = np.median(np.diff(t))
         var = (1.4826 * np.median(np.abs(d - np.median(d))) * h) ** 2 / 6
@@ -172,7 +172,7 @@ def _jitter(runs, plant):
 
 
 def physical(c, p):
-    # Converts the fit to SI with the catalog stall torque. The inertia has the same error as that torque.
+    # converts the fit to SI with the catalog stall torque. the inertia has the same error as that torque.
     m = cfg.motors().get(c["motor"]["model"])
     if not m:
         return {}

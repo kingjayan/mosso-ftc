@@ -5,7 +5,7 @@ import java.util.Random;
 import mosso.flywheel.FlywheelConfig;
 import mosso.flywheel.FlywheelIO;
 
-// One flywheel, its motors, battery and hub. The guide lists the source of each number.
+// one flywheel, its motors, battery and hub. the guide lists the source of each number.
 final class SimPlant implements FlywheelIO {
     private static final double RPM = Math.PI / 30;
     private static final double RATED_VOLTS = 12;
@@ -45,7 +45,7 @@ final class SimPlant implements FlywheelIO {
 
     SimPlant(FlywheelConfig c) { setup(c); }
 
-    // An unknown motor gets the goBILDA torque.
+    // an unknown motor gets the goBILDA torque.
     void setup(FlywheelConfig c) {
         boolean rev = c.motorModel.startsWith("rev-");
         boolean known = rev || c.motorModel.startsWith("gobilda-");
@@ -60,18 +60,18 @@ final class SimPlant implements FlywheelIO {
         friction = kt * freeAmps;
     }
 
-    // The energy goes to the ball while it touches the wheel.
+    // the energy goes to the ball while it touches the wheel.
     void shoot() {
         shotRate = -Math.log(0.88 + 0.02 * random.nextGaussian()) / CONTACT;
         shotEnd = time + CONTACT;
     }
 
-    // One command to the hub and its answer.
+    // one command to the hub and its answer.
     private double trip() { return 0.0028 + 0.0004 * Math.max(-3, Math.min(3, random.nextGaussian())); }
 
     private void transaction() { advance(trip()); }
 
-    // Returns the middle time of the read.
+    // returns the middle time of the read.
     double bulkRead() {
         double before = time, total = trip();
         advance(total * (0.3 + 0.4 * random.nextDouble()));
@@ -99,7 +99,7 @@ final class SimPlant implements FlywheelIO {
                 power = Math.max(-1, Math.min(1, out / 32767));
             }
             double emf = ke * omega / ratio;
-            // Battery and motor equations together, so there is no filter time.
+            // battery and motor equations together, so there is no filter time.
             double load = count * power / ohms;
             double rest = openVolts - BATTERY_OHMS * HUB_AMPS;
             double loaded = (rest + BATTERY_OHMS * load * emf) / (1 + BATTERY_OHMS * load * power);
@@ -138,7 +138,7 @@ final class SimPlant implements FlywheelIO {
     }
 
     @Override public void setPower(double p) {
-        // The SDK does not send the same power again.
+        // the SDK does not send the same power again.
         if (hubMode || p != sentPower) for (int i = 0; i < count; i++) transaction();
         hubMode = false;
         sentPower = power = p;

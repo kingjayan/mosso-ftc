@@ -1,4 +1,4 @@
-# Compares optimizers, controllers and gain scheduling. All results are simulated. Usage: python bench/optimizers.py [part]
+# compares optimizers, controllers and gain scheduling. all results are simulated. usage: python bench/optimizers.py [part]
 import sys
 import time
 from pathlib import Path
@@ -81,7 +81,7 @@ def scheduling():
 
 
 def controllers():
-    # The hand-tuned reference: kP is increased until ripple starts, then divided by two. Feedforward is kV = 1 / free speed.
+    # the hand-tuned reference: kP is increased until ripple starts, then divided by two. feedforward is kV = 1 / free speed.
     m, c = setup()
     best = optimize.optimize(m, c, SPEEDS)["config"]
     hub_only = optimize.optimize(m, config.merge(c, {"filter": {"source": "hub"}}), SPEEDS, params="pd,i,velocity_tau,derivative_tau")["config"]

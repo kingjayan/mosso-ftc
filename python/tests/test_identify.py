@@ -11,7 +11,7 @@ CASES = {
     "rev": (Truth(free_rpm=5800, stall_nm=0.105, stall_amps=8.5), config.new("rev-hd-hex-6000", 1.0, 4500)),
     "high friction": (Truth(static_nm=0.015, viscous=2e-5), config.new("gobilda-5203-6000", 1.0, 4200)),
     "low battery": (Truth(volts=11.7), config.new("gobilda-5203-6000", 1.0, 4500)),
-    # Geared up 1.5:1. The truth is given at the flywheel.
+    # geared up 1.5:1. the truth is given at the flywheel.
     "geared": (Truth(free_rpm=8250, stall_nm=0.096, inertia=1.5e-4, static_nm=0.004), config.new("gobilda-5203-6000", 1.5, 6500)),
 }
 
@@ -30,7 +30,7 @@ def test_recovers_known_plants(name):
 
 
 def test_bad_model_reduces_confidence():
-    # Belt slip limits the torque, so the first-order equation is wrong.
+    # belt slip limits the torque, so the first-order equation is wrong.
     m = ident.identify([data.read(record(Truth(slip_nm=0.045)))])
     assert m.confidence != "high"
     assert m.warnings

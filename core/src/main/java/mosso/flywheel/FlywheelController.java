@@ -1,7 +1,7 @@
 package mosso.flywheel;
 
 // power = scale * (ff + kP*e + integral + kD*(refAccel - accel)), then clamped.
-// The controller works in the direction of the target, so gains apply to both directions.
+// the controller works in the direction of the target, so gains apply to both directions.
 public final class FlywheelController {
     private static final double MAX_DT = 0.25;
     private static final double FAULT_TIME = 1.0;
@@ -33,7 +33,7 @@ public final class FlywheelController {
 
     public FlywheelController(FlywheelConfig config) { setConfig(config); }
 
-    // Keeps the controller state, so you can change gains while the flywheel turns.
+    // keeps the controller state, so you can change gains while the flywheel turns.
     public void setConfig(FlywheelConfig config) {
         config.check();
         c = config;
@@ -151,16 +151,16 @@ public final class FlywheelController {
     }
 
     private void checkEncoder(double dt, boolean valid, double raw) {
-        // The hub does not report its power.
+        // the hub does not report its power.
         boolean hubPush = c.controller == FlywheelConfig.Controller.HUB && Math.abs(target) > 0.1 * c.maxRpm;
         boolean stalled = valid && (output > 0.3 || hubPush) && Math.abs(vel) < 0.01 * c.maxRpm;
         stallTime = stalled ? stallTime + dt : 0;
-        // A flywheel cannot coast to zero this fast. The cable is out, or the wheel has a jam.
+        // a flywheel cannot coast to zero this fast. the cable is out, or the wheel has a jam.
         sinceFast = valid && Math.abs(raw) > 0.2 * c.maxRpm ? 0 : sinceFast + dt;
         boolean lost = valid && Math.abs(raw) < 0.01 * c.maxRpm && Math.abs(target) > 0.1 * c.maxRpm && sinceFast < DROP_TIME;
         lostTime = lost ? lostTime + dt : 0;
         if (stallTime > FAULT_TIME || lostTime > LOST_TIME) encoderFault = true;
-        // After a jam the wheel turns again.
+        // after a jam the wheel turns again.
         turnTime = encoderFault && valid && Math.abs(vel) > 0.05 * c.maxRpm ? turnTime + dt : 0;
         if (turnTime > CLEAR_TIME) {
             encoderFault = false;
@@ -192,7 +192,7 @@ public final class FlywheelController {
         return target != 0 && !hasEncoderFault() && Math.abs(getError()) <= toleranceRpm;
     }
 
-    // Call this one time in each loop.
+    // call this one time in each loop.
     public boolean atSpeed(double toleranceRpm, double seconds) {
         if (!atSpeed(toleranceRpm)) steadyFrom = Double.NaN;
         else if (Double.isNaN(steadyFrom)) steadyFrom = lastT;

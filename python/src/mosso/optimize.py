@@ -81,7 +81,7 @@ def cases(spread=1.0):
         _case("less friction, noise", start=0.5, friction=1 - 3 * s, jitter=2.0),
         _case("from higher speed", start=1.25),
         _case("stability reserve", a=1.4, delay=0.008),
-        # Match code has more work in the loop than the tuner.
+        # match code has more work in the loop than the tuner.
         _case("slow match loop", a=1 + s, delay=0.005, jitter=2.0, loop=2.0),
     ]
 
@@ -128,7 +128,7 @@ def build_lanes(model, c, speeds, case_list, drop=SHOT_DROP, seed=0):
         for j in range(3):
             i = min(n - 1, int(np.searchsorted(t[q], spin + j * gap + rng.uniform(0, 0.05))))
             shots[q, i] = losses[q, j]
-            # The simulator time has rounding errors, so put the event a little before its row.
+            # the simulator time has rounding errors, so put the event a little before its row.
             shot_t[q, j] = t[q, i] - 1e-4
     return Lanes([x[0] for x in rows], np.array([x[1] for x in rows]), np.array([x[2] for x in rows]),
                  np.array([x[3] for x in rows]), np.array([x[4] for x in rows]), dts, shots, shot_t,
@@ -138,7 +138,7 @@ def build_lanes(model, c, speeds, case_list, drop=SHOT_DROP, seed=0):
 
 
 def aggregate(costs):
-    # Half mean, half worst quarter. One bad speed cannot hide behind good speeds.
+    # half mean, half worst quarter. one bad speed cannot hide behind good speeds.
     k = max(1, costs.shape[1] // 4)
     return 0.5 * costs.mean(axis=1) + 0.5 * np.sort(costs, axis=1)[:, -k:].mean(axis=1)
 
@@ -158,7 +158,7 @@ def evaluate(configs, lanes, weights):
 
 
 def starting_point(model, c):
-    # Proportional gain for a crossover at 1 / (2 x total delay)
+    # proportional gain for a crossover at 1 / (2 x total delay)
     p, vnom = model.plant, c["voltage"]["nominal"]
     lag = p.delay + float(np.mean(model.loops)) / 2 + 0.025
     kp = 1 / (2 * lag * p.a * vnom)
@@ -235,7 +235,7 @@ def optimize(model, c, speeds, params=None, weights=None, effort="normal", drop=
         raise ValueError("the hub controller uses only the hub and hub_f parameters")
     if c["controller"] == "custom" and any(n.startswith("hub") for n in names):
         raise ValueError("hub parameters need controller = hub")
-    # An overflowed or external encoder cannot use the hub velocity.
+    # an overflowed or external encoder cannot use the hub velocity.
     if "source" in names and c["limits"]["maxRpm"] * tps_per_rpm(c) > 32767:
         names.remove("source")
     weights = weights or make_weights()
@@ -286,7 +286,7 @@ def optimize(model, c, speeds, params=None, weights=None, effort="normal", drop=
 
 
 def robustness(model, configs, speeds, weights=None, drop=SHOT_DROP, count=40, seed=1000, spread=1.5):
-    # New random conditions that the optimizer did not see.
+    # new random conditions that the optimizer did not see.
     rng = np.random.default_rng(seed)
     lanes = build_lanes(model, configs[0], speeds, random_cases(count, spread, rng), drop, seed)
     total, costs, raw = evaluate(configs, lanes, weights or make_weights())
@@ -303,7 +303,7 @@ def robustness(model, configs, speeds, weights=None, drop=SHOT_DROP, count=40, s
 
 
 def with_feedforward(c, model, line=None, table=None, mode="auto", exponent=1.0):
-    # Steady data is better than the fitted model for kS and kV, so use it if it exists.
+    # steady data is better than the fitted model for kS and kV, so use it if it exists.
     p, vnom, top = model.plant, c["voltage"]["nominal"], c["limits"]["maxRpm"]
     if line is None:
         x = np.linspace(0.3, 1.0, 15) * top

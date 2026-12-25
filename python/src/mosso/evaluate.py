@@ -5,7 +5,7 @@ from .optimize import make_weights
 
 
 def find_shots(t, smooth, w, goal, min_drop):
-    # Finds a fast drop in the smooth speed, then measures it in the speed with less delay.
+    # finds a fast drop in the smooth speed, then measures it in the speed with less delay.
     shots = []
     n = len(t)
     i = 0
@@ -17,14 +17,14 @@ def find_shots(t, smooth, w, goal, min_drop):
             continue
         end = int(np.searchsorted(t, t[i] + 0.12)) + 1
         j = a + int(np.argmin(w[a:end]))
-        # The mean before the shot has less noise than the peak.
+        # the mean before the shot has less noise than the peak.
         top = float(np.mean(w[max(0, int(np.searchsorted(t, t[a] - 0.2))):a + 1]))
         start = int(np.flatnonzero(w[a:j + 1] >= top - 0.25 * (top - w[j]))[-1]) + a if (w[a:j + 1] >= top - 0.25 * (top - w[j])).any() else a
         back = np.flatnonzero(w[j:] >= goal * (1 - max(0.015, 30 / goal)))
         k = j + int(back[0]) if len(back) else n - 1
         shots.append({"t": float(t[start]), "drop": float((top - w[j]) / goal), "low": float(w[j]),
                       "recovery": float(t[k] - t[start]) if len(back) else None})
-        # The window must not see this shot again.
+        # the window must not see this shot again.
         i = max(k + 1, int(np.searchsorted(t, t[k] + 0.17)))
     return shots
 
@@ -40,7 +40,7 @@ def shooting(run):
         near = np.flatnonzero(np.abs(w / goal - 1) < 0.02)
         if not len(near):
             continue
-        # Noise comes from the upper half, because shots only decrease the speed.
+        # noise comes from the upper half, because shots only decrease the speed.
         q = smooth[r][near[0]:]
         high = q[q >= np.median(q)] - np.median(q)
         limit = max(0.025, 7 * 1.4826 * float(np.median(high)) / goal)
@@ -57,7 +57,7 @@ def shooting(run):
 
 
 def measured(run, model=None, weights=None):
-    # The same metrics as the simulation, but from the encoder.
+    # the same metrics as the simulation, but from the encoder.
     weights = weights or make_weights()
     speed, smooth = run.velocity(0.06), run.velocity(0.15)
     u = run.data["power"]
@@ -81,7 +81,7 @@ def measured(run, model=None, weights=None):
         power = u[r] if known else np.zeros(len(r))
         m = sim.measure(t, w, power, goal, max(0.015, 30 / goal, 1.6 / 0.06 / run.tps / goal), np.zeros(0), limit, np.zeros(0), np.zeros(0), up)
         d = dict(zip(sim.METRICS, m.tolist()))
-        # One tick in 60 ms is 1.8 % at 2000 RPM, so the peak needs a longer window. It must not see the next step.
+        # one tick in 60 ms is 1.8 % at 2000 RPM, so the peak needs a longer window. it must not see the next step.
         reached = np.flatnonzero(np.abs(w / goal - 1) <= 0.03)
         if len(reached):
             end = max(reached[0] + 1, int(np.searchsorted(t, t[-1] - 0.08)))
@@ -102,7 +102,7 @@ def measured(run, model=None, weights=None):
 
 
 def prediction(run, model):
-    # Closed-loop simulation of a recorded run. A large error means that you must not trust simulated scores.
+    # closed-loop simulation of a recorded run. a large error means that you must not trust simulated scores.
     c = run.config
     t = run.t
     goals = np.nan_to_num(run.data["target"])

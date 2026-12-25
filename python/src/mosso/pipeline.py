@@ -18,7 +18,7 @@ def load_runs(paths):
 
 
 def feedback_weights(weights, feedback):
-    # A tag increases its weights by 50 %, and by 0 to 100 % if there is a rating from 5 to 1. The limit is 3 x.
+    # a tag increases its weights by 50 %, and by 0 to 100 % if there is a rating from 5 to 1. the limit is 3 x.
     out = dict(weights)
     for f in feedback:
         bad = set(f.get("tags", [])) - set(TAGS)
@@ -32,7 +32,7 @@ def feedback_weights(weights, feedback):
 
 
 def characterize(runs, vnom=12.0, voltage="auto", nodes=12):
-    # Only open-loop runs have a known power without feedback effects.
+    # only open-loop runs have a known power without feedback effects.
     usable = [r for r in runs if r.usable]
     known = [r for r in usable if r.config["controller"] == "custom" or r.plan in ("characterize", "open")]
     vx = feedforward.voltage_exponent(known, vnom)
@@ -92,7 +92,7 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
     if drop is not None:
         shot = {"value": float(drop), "source": "user"}
     elif len(seen) >= 3:
-        # The motor adds speed during contact, so the real loss is a little larger than the measured drop.
+        # the motor adds speed during contact, so the real loss is a little larger than the measured drop.
         shot = {"value": float(min(0.4, sorted(seen)[int(0.75 * len(seen))])), "source": f"measured from {len(seen)} shots"}
     else:
         shot = {"value": optimize.SHOT_DROP, "source": "assumed"}
@@ -133,7 +133,7 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
         "presets": list(presets), "params": params, "user_weights": weights, "speeds": speeds, "name": name},
     }
     result["config"]["meta"] = {"id": result["id"], "evidence": "simulation"}
-    # Runs that used these exact gains are physical evidence for this result.
+    # runs that used these exact gains are physical evidence for this result.
     for r in runs:
         attach(result, r, model)
     return finish(store, result, previous)
@@ -207,7 +207,7 @@ def validate(store, run_id, paths):
 
 
 def refine(store, run_id, paths=(), feedback=(), progress=None, **changes):
-    # Fits the model again with all data, then optimizes again.
+    # fits the model again with all data, then optimizes again.
     old = store.load(run_id)
     files = [store.raw_path(d["name"]) for d in old["data"] if d["usable"]] + [p for p in paths]
     s = old["settings"]

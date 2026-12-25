@@ -15,7 +15,7 @@ import mosso.flywheel.FlywheelConfig;
 import mosso.flywheel.TunerApi;
 import mosso.flywheel.TunerSession;
 
-// Runs the robot code against a simulated flywheel. Arguments: directory, port, speed factor.
+// runs the robot code against a simulated flywheel. arguments: directory, port, speed factor.
 public final class SimRobot {
     private SimRobot() {}
 
@@ -39,13 +39,13 @@ public final class SimRobot {
         long start = System.nanoTime();
         double nextShot = 0;
         while (true) {
-            // Telemetry and the Android scheduler.
+            // telemetry and the Android scheduler.
             plant.advance(0.0005 + 0.0005 * random.nextDouble() + (random.nextInt(200) == 0 ? 0.015 : 0));
             session.tick(plant.bulkRead());
             if (session.getConfig() != config) {
                 config = session.getConfig();
                 plant.setup(config);
-                // This is the restart of the OpMode.
+                // this is the restart of the OpMode.
                 if (session.needsRestart()) {
                     session.close();
                     session = new TunerSession(plant, config, dir);

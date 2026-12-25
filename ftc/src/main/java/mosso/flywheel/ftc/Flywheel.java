@@ -14,7 +14,7 @@ import mosso.flywheel.HubDriver;
 import mosso.flywheel.TunerApi;
 import mosso.flywheel.VelocityEstimator;
 
-// Use this in a subsystem. Call update() one time in each loop.
+// use this in a subsystem. call update() one time in each loop.
 public class Flywheel {
     private final FlywheelIO io;
     private final HubDriver hub;
@@ -38,7 +38,7 @@ public class Flywheel {
         position = new VelocityEstimator(config.windowS);
     }
 
-    // Loads the config that the tuner saved on the Control Hub.
+    // loads the config that the tuner saved on the Control Hub.
     public static Flywheel load(HardwareMap map) {
         if (!new File(directory(), "flywheel.json").isFile())
             throw new IllegalStateException("there is no flywheel config on this robot. Run the tuner, or use the exported Java config");
@@ -79,7 +79,7 @@ public class Flywheel {
         }
     }
 
-    // Without clearBulkCache(), the hub gives the same old values.
+    // without clearBulkCache(), the hub gives the same old values.
     private void checkFrozen(double now) {
         if (now - seenAt < 0.2) return;
         double ticks = io.positionTicks();
@@ -94,7 +94,7 @@ public class Flywheel {
 
     public boolean atSpeed(double toleranceRpm) { return controller.atSpeed(toleranceRpm); }
 
-    // True after the speed is in the tolerance for this time. Call it one time in each loop.
+    // true after the speed is in the tolerance for this time. call it one time in each loop.
     public boolean atSpeed(double toleranceRpm, double seconds) { return controller.atSpeed(toleranceRpm, seconds); }
 
     public boolean hasEncoderFault() { return controller.hasEncoderFault(); }

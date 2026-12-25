@@ -25,7 +25,7 @@ class Fit:
 
 
 def windows(run, vnom, exponent, span=0.12):
-    # Rows: speed, acceleration, normalized power, block id. Each window has constant drive direction.
+    # rows: speed, acceleration, normalized power, block id. each window has constant drive direction.
     t, p = run.t, run.data["ticks"]
     y = run.data["power"] * (run.data["volts"] / vnom) ** exponent
     out = []
@@ -50,7 +50,7 @@ def windows(run, vnom, exponent, span=0.12):
 
 
 def _solve(d):
-    # Acceleration has the noise, so it is the dependent variable. This keeps kA free from bias.
+    # acceleration has the noise, so it is the dependent variable. this keeps kA free from bias.
     x = np.column_stack([d[:, 2], -np.ones(len(d)), -d[:, 0]])
     scale = np.abs(x).max(axis=0) + 1e-12
     b0 = np.linalg.lstsq(x / scale, d[:, 1], rcond=None)[0]
@@ -70,7 +70,7 @@ def regress(runs, vnom=12.0, exponent=1.0, seed=0):
         w[:, 3] += 1000 * k
         parts.append(w)
     d = np.vstack(parts) if parts else np.zeros((0, 4))
-    # Braking below back-EMF does not obey the linear equation, so it is reported separately.
+    # braking below back-EMF does not obey the linear equation, so it is reported separately.
     drive = d[:, 1] > -0.02 * max(1.0, np.abs(d[:, 1]).max()) if len(d) else np.zeros(0, bool)
     if drive.sum() < 20:
         raise ValueError(f"only {int(drive.sum())} usable windows. Run the characterize plan again")
@@ -87,7 +87,7 @@ def regress(runs, vnom=12.0, exponent=1.0, seed=0):
     x = x[keep] if keep.sum() >= 20 else x
     pred = k[0] + k[1] * x[:, 0] + k[2] * x[:, 1]
     err = x[:, 2] - pred
-    # Block bootstrap, because windows in one segment are correlated.
+    # block bootstrap, because windows in one segment are correlated.
     rng = np.random.default_rng(seed)
     blocks = np.unique(x[:, 3] * 100 + np.arange(len(x)) // 6)
     ids = x[:, 3] * 100 + np.arange(len(x)) // 6
@@ -139,13 +139,13 @@ def operating_line(points):
 
 
 def voltage_exponent(runs, vnom=12.0, min_range=0.8):
-    # Fits g in: raw_power * (volts/vnom)^g = f(rpm), with a quadratic f.
+    # fits g in: raw_power * (volts/vnom)^g = f(rpm), with a quadratic f.
     pts = [p for r in runs for p in steady_points(r, vnom, 0.0)]
     volts = np.array([p["volts"] for p in pts])
     if len(pts) < 8:
         return {"exponent": None, "reason": "fewer than 8 steady points"}
     x = np.array([p["rpm"] for p in pts])
-    # The voltage range must exist at the same speed, not only between speeds.
+    # the voltage range must exist at the same speed, not only between speeds.
     resid = volts - np.polyval(np.polyfit(x, volts, 1), x)
     if np.ptp(resid) < min_range:
         return {"exponent": None, "reason": f"the voltage range is {np.ptp(resid):.2f} V. {min_range} V is necessary"}

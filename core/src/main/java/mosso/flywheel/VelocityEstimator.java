@@ -1,6 +1,6 @@
 package mosso.flywheel;
 
-// Velocity from encoder position over a time window. Units: ticks/s.
+// velocity from encoder position over a time window. units: ticks/s.
 public final class VelocityEstimator {
     private static final int N = 128;
     private final double[] t = new double[N];

@@ -2,7 +2,7 @@ import numpy as np
 
 
 def isotonic(y, w):
-    # Pool adjacent violators
+    # pool adjacent violators
     blocks = []
     for v, weight in zip(y, w):
         blocks.append([v, weight, 1])
@@ -14,8 +14,8 @@ def isotonic(y, w):
 
 
 def build(points, line, lo, hi, nodes=12):
-    # Smooth correction to the line kS + kV*rpm. With no local data it goes back to the line.
-    # The result has linear interpolation on the robot, so it cannot oscillate between nodes.
+    # smooth correction to the line kS + kV*rpm. with no local data it goes back to the line.
+    # the result has linear interpolation on the robot, so it cannot oscillate between nodes.
     if not (0 <= lo < hi) or not 2 <= nodes <= 64:
         raise ValueError("lut limits are not valid")
     x = np.array([p["rpm"] for p in points])
@@ -61,7 +61,7 @@ def build(points, line, lo, hi, nodes=12):
 
 
 def next_speeds(points, lo, hi, count=3):
-    # Greedy choice: the largest distance to a measured speed.
+    # greedy choice: the largest distance to a measured speed.
     have = [p["rpm"] for p in points] or [lo]
     out = []
     grid = np.linspace(lo, hi, 201)

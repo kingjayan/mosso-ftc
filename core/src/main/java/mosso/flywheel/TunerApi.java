@@ -12,7 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
 
-// Routes for the web page. It has no server, so the SDK server or a test server can use it.
+// routes for the web page. it has no server, so the SDK server or a test server can use it.
 public final class TunerApi {
     public static final String VERSION = "0.1.0";
     public static final String[] PATHS = {"/flywheel", "/flywheel/uplot.js", "/flywheel/uplot.css", "/flywheel/ui.js", "/flywheel/ui.css",
@@ -32,7 +32,7 @@ public final class TunerApi {
     }
 
     private static volatile TunerSession session;
-    private static volatile String offline = "start the Mosso Tuner OpMode";
+    private static volatile String offline = "start the mosso tuner OpMode";
 
     private static final String LAST = "flywheel.last.json";
 
@@ -42,10 +42,10 @@ public final class TunerApi {
 
     public static void attach(TunerSession s) {
         session = s;
-        offline = "start the Mosso Tuner OpMode";
+        offline = "start the mosso tuner OpMode";
     }
 
-    // The page shows this text, so the user can correct the setup.
+    // the page shows this text, so the user can correct the setup.
     public static void setupError(String text) { offline = "setup error: " + text; }
 
     // ownPage = the request has the X-Flywheel header. A browser does not let other sites send it.
@@ -92,7 +92,7 @@ public final class TunerApi {
         if (s != null && s.getMode() == TunerSession.Mode.RUN) return error(409, "a run is active");
         // save=0 tests a config. The match config on disk does not change.
         boolean save = !"0".equals(param(query, "save", "1"));
-        if (!save && s == null) return error(409, "start the Mosso Tuner OpMode");
+        if (!save && s == null) return error(409, "start the mosso tuner OpMode");
         if (save) saveConfig(dir, c);
         if (s != null) s.postConfig(c);
         return json(200, new JSONObject().put("ok", true));
@@ -100,7 +100,7 @@ public final class TunerApi {
 
     private Reply command(String body) throws JSONException {
         TunerSession s = session;
-        if (s == null) return error(409, "start the Mosso Tuner OpMode");
+        if (s == null) return error(409, "start the mosso tuner OpMode");
         JSONObject o = new JSONObject(body);
         if ("start".equals(o.getString("cmd"))) {
             if (s.getMode() == TunerSession.Mode.RUN || s.isSaving()) return error(409, "the last run is not complete");
@@ -140,7 +140,7 @@ public final class TunerApi {
         byte[] next = utf8(c.toJson().toString(2));
         if (f.isFile()) {
             byte[] old = bytes(f);
-            // Keeps the last different config for undo.
+            // keeps the last different config for undo.
             if (!Arrays.equals(old, next)) write(dir, LAST, old);
         }
         write(dir, "flywheel.json", next);
@@ -150,7 +150,7 @@ public final class TunerApi {
         File part = new File(dir, name + ".part");
         try (FileOutputStream out = new FileOutputStream(part)) {
             out.write(data);
-            // Teams cut the power soon after a save.
+            // teams cut the power soon after a save.
             out.getFD().sync();
         }
         File f = new File(dir, name);

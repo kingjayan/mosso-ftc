@@ -34,7 +34,7 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
 }
 
-// This makes sure that the examples compile.
+// this makes sure that the examples compile.
 sourceSets.test.java.srcDir rootProject.file('examples')
 
 configurations {

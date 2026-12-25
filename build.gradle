@@ -5,7 +5,7 @@ subprojects {
     version = (api =~ /VERSION = "(.+?)"/)[0][1]
 
     repositories {
-        // The SDK module files offer only Android variants. The POM files have no such limit.
+        // the SDK module files offer only Android variants. the POM files have no such limit.
         mavenCentral { metadataSources { mavenPom(); artifact(); ignoreGradleMetadataRedirection() } }
     }
 

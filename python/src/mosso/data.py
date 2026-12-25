@@ -49,7 +49,7 @@ class Run:
         return np.flatnonzero(self.data["seg"] == index)
 
     def velocity(self, window=0.06):
-        # Centered velocity from position, in RPM. Not for control, because it uses future samples.
+        # centered velocity from position, in RPM. not for control, because it uses future samples.
         t, p = self.t, self.data["ticks"]
         a = np.clip(np.searchsorted(t, t - window / 2), 0, len(t) - 1)
         b = np.clip(np.searchsorted(t, t + window / 2), 0, len(t) - 1)
@@ -182,7 +182,7 @@ def validate(run):
 
 
 def steady_points(run, vnom, exponent=1.0, min_time=0.5):
-    # Mean speed and mean normalized power at the end of each steady segment.
+    # mean speed and mean normalized power at the end of each steady segment.
     out = []
     t, speed = run.t, run.velocity(0.1)
     y = run.data["power"] * (run.data["volts"] / vnom) ** exponent
@@ -202,7 +202,7 @@ def steady_points(run, vnom, exponent=1.0, min_time=0.5):
         rpm = (ticks[-1] - ticks[0]) / (t[r[-1]] - t[r[0]]) / run.tps
         if rpm <= 0:
             continue
-        # A small slope is corrected later with kA.
+        # a small slope is corrected later with kA.
         out.append({"run": run.name, "seg": i, "rpm": float(rpm), "power": float(y[r].mean()), "accel": float(slope),
                     "volts": float(run.data["volts"][r].mean()), "raw_power": float(run.data["power"][r].mean()),
                     "sem": float(y[r].std() / np.sqrt(max(1, len(r) / 10)) + 1e-4)})
