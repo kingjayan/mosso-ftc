@@ -30,7 +30,7 @@ cd python && ruff check . && pytest
 - Do not allocate memory in the controller.
 - `ui.js`, `ui.css`, `figtree.woff2` and uPlot are in `core/` and in `python/`. Keep the copies the same. A test checks this.
 - The controller is in Java and in `sim.py`. Change both, then run `python python/tests/make_parity.py`.
-- Name simulated results as simulated. Give a source for motor data.
+- Name simulated results as simulated. Give a source for motor data and for each number in the simulator.
 - Use short, lowercase commit messages. Write `fixes #n` for an issue.
 
 ## Release

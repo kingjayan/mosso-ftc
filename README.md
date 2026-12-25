@@ -22,7 +22,7 @@ one of the below:
 - **Source.** Copy `core/src/main/java/mosso` and `ftc/src/main/java/mosso` to `TeamCode/src/main/java/`. Copy `core/src/main/resources/mosso` to `TeamCode/src/main/resources/`.
 - **JAR.** Run `./gradlew build`. Put `flywheel-core-*.jar` and `flywheel-ftc-*.jar` in `TeamCode/libs`, without the `sources` files. Add `implementation fileTree(dir: 'libs', include: ['*.jar'])` to the TeamCode dependencies.
 
-On computer (requires Python 3.10 or later):
+On computer (requires Python 3.10 or later), in a copy of this repository:
 
 ```
 pip install ./python
