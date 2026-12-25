@@ -1,6 +1,6 @@
 ---
 name: mosso-writing
-description: Writing rules for the Mosso repo and for chat about it. Use before you write chat replies, issues, commits, comments, docs or screen text.
+description: Writing rules for the mosso repo and for chat about it. Use before you write chat replies, issues, commits, comments, docs or screen text.
 ---
 
 # Who gets which style
@@ -9,6 +9,14 @@ description: Writing rules for the Mosso repo and for chat about it. Use before 
 |---|---|
 | Chat, issues, commits, comments, skills | Caveman: short, blunt, small words |
 | Docs, UI, CLI output, error text | ASD-STE100 simplified technical English |
+
+# Lowercase
+
+Brand style. The name is `mosso`, always, also first in a sentence.
+
+- Lowercase: headings, buttons, tabs, field names, badges, chart titles, table headers, short toasts, code comments. No period at the end of a label.
+- Normal case: full sentences in docs and UI, warnings, safety text, long error text.
+- Keep capitals: RPM, PIDF, LUT, SDK, CSV, OpMode, Wi-Fi, Java, Python, kP, class names, FTC words, motor names.
 
 # ASD-STE100
 

@@ -1,6 +1,6 @@
 ---
 name: mosso-git
-description: Git and GitHub rules for the Mosso repo. Use before you commit, push, merge, or write an issue or PR.
+description: Git and GitHub rules for the mosso repo. Use before you commit, push, merge, or write an issue or PR.
 ---
 
 # Git

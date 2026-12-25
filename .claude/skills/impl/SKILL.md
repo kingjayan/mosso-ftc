@@ -1,6 +1,6 @@
 ---
 name: impl
-description: Do the tasks in the message with all Mosso rules loaded.
+description: Do the tasks in the message with all mosso rules loaded.
 argument-hint: "<tasks>"
 disable-model-invocation: true
 ---

@@ -1,6 +1,6 @@
 ---
 name: mosso-docs
-description: Rules for README, guide and contributing files in the Mosso repo. Use before you write or change docs.
+description: Rules for README, guide and contributing files in the mosso repo. Use before you write or change docs.
 ---
 
 # Docs

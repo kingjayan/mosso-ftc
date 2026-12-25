@@ -1,6 +1,6 @@
 ---
 name: rev
-description: Full review of Mosso as one product and one GitHub repo, from five views. Issues for each finding, then fixes.
+description: Full review of mosso as one product and one GitHub repo, from five views. Issues for each finding, then fixes.
 argument-hint: "[focus] [merge]"
 disable-model-invocation: true
 ---
