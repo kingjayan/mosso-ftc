@@ -1,86 +1,62 @@
 <img src="docs/mosso.svg" alt="mosso" width="260">
 
-*mosso* is a tempo word in sheet music, meaning "with motion".
-
 This tool tunes FTC flywheel controllers from robot data using Python for analysis.
 
-## what it does
+![The tune page, with two shooting speeds and the start button](docs/img/tune.png)
 
-1. robot runs a motor test and records position, power and battery voltage.
-2. computer fits a motor and flywheel model, kS, kV, kA and a lookup table.
-3. optimizer finds gains and filters for many speeds, voltages and loads.
-4. robot tests the gains. You can also shoot balls.
-5. tool fits again with the new data. It keeps the old gains if the new gains are worse on the robot.
+## quick start
 
-Each part is optional.
+You need a robot with a flywheel motor and its encoder cable, Android Studio, and a computer with [Python](https://www.python.org/downloads/) 3.10 or later.
 
-## install
+**1. Put mosso on the robot.** Download the [robot project](../../archive/refs/heads/robot-controller.zip). Unzip it, open it in Android Studio and install it on the robot. If you have your own project, [add mosso to it](docs/usage.md#add-mosso-to-your-own-project).
 
-one of the below:
-
-- **complete project:** Use the [robot-controller](../../tree/robot-controller) branch ([ZIP file](../../archive/refs/heads/robot-controller.zip)). GitHub Actions makes it from the current FtcRobotController.
-- **source:** Copy `core/src/main/java/mosso` and `ftc/src/main/java/mosso` to `TeamCode/src/main/java/`. Copy `core/src/main/resources/mosso` to `TeamCode/src/main/resources/`.
-- **JAR:** Run `./gradlew build`. Put `mosso-core-*.jar` and `mosso-ftc-*.jar` in `TeamCode/libs`, without the `sources` files. Add `implementation fileTree(dir: 'libs', include: ['*.jar'])` to the TeamCode dependencies.
-
-On computer (requires Python 3.10 or later), in a copy of this repository:
+**2. Put mosso on the computer.** Download [this repository](../../archive/refs/heads/main.zip) and unzip it. Open a terminal in that folder and run:
 
 ```
 pip install ./python
 ```
 
-If the command `mosso` is not found, use `python -m mosso`. On Windows this can be `py -m mosso`.
+Do steps 1 and 2 before you connect to the robot Wi-Fi, because they need the internet.
 
-Install before you connect to the robot network. After that, the tool does not need the internet.
+**3. Start the tuner.** On the Driver Station, start the TeleOp **mosso tuner**. Connect the computer to the robot Wi-Fi. Then run:
+
+```
+mosso serve
+```
+
+A page opens in your browser. If `mosso` is not found, run `python -m mosso serve`.
 
 ## tune
 
 **Remove all balls. Keep hands, hair and clothing away from the flywheel. Hold the Driver Station and be ready to press STOP.**
 
-1. Charge and test the battery.
-2. Connect the computer to the robot Wi-Fi.
-3. Start the **mosso tuner** OpMode.
-4. Run `mosso serve`. A page opens at http://127.0.0.1:8787.
-5. Open **change setup**. Set the motor, ratio and motor names, and send them. Start the OpMode again.
-6. Hold **hold to start** until the test starts.
+1. Click **change setup**, or **robot setup** if the page shows that button. Select your motor and type its name from the robot configuration. Click **send to robot**, then stop and start the OpMode.
+2. Type the speeds that you shoot at. If you do not know them, keep this empty.
+3. Hold **hold to start**. The page tells you when to load balls.
+4. When you see "your flywheel is tuned", the gains are on the robot.
 
-At the end, the robot saves the result in `/sdcard/FIRST/flywheel/flywheel.json`.
-The robot also has its own page at http://192.168.43.1:8080/flywheel. It does not need the computer.
+![The page after a tune, with the measured values](docs/img/done.png)
 
-## use
+*This picture is from the simulated robot. Your values are different.*
+
+The [usage guide](docs/usage.md) shows each step with pictures.
+
+## use it in your code
 
 ```java
 Flywheel flywheel = Flywheel.load(hardwareMap);
 flywheel.setTargetRpm(3000);
-// one time in each loop:
+
+// in your loop:
 flywheel.update();
 if (flywheel.atSpeed(40)) feed();
 ```
 
-See [examples](examples) and the [user guide](docs/guide.md).
+`feed()` is your own code. See the complete [examples](examples).
 
-## try it without a robot
+## more
 
-```
-./gradlew :sim:run --args="/tmp/robot 8099"
-mosso serve --robot 127.0.0.1:8099
-```
-
-## CLI
-
-`mosso --help` shows all commands. Examples:
-
-```
-mosso check run.csv
-mosso tune run.csv --speeds 2500,3200,4000 --presets balanced,fast,smooth
-mosso tune run.csv --params pd --speeds 3000
-mosso validate <id> validate.csv
-mosso refine <id> shoot.csv --rating 3 --tags slow
-mosso compare <id> <id>
-mosso export <id> --java -o TunedFlywheel.java
-```
-
-## documents
-
-- [User guide](docs/guide.md)
+- [Usage guide](docs/usage.md): each step with pictures, and problems
+- [Reference](docs/reference.md): functions, controller, commands and log files
 - [Contributing](CONTRIBUTING.md)
 - [License: MIT](LICENSE), [third-party code](core/src/main/resources/mosso/flywheel/LICENSES.txt)

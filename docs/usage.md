@@ -1,0 +1,242 @@
+# usage guide
+
+All pictures are from the simulated robot. Your values are different.
+
+1. [Safety](#safety)
+2. [Install](#install)
+3. [Connect](#connect)
+4. [Set up the motor](#set-up-the-motor)
+5. [Tune](#tune)
+6. [Read the result](#read-the-result)
+7. [Use it in a match](#use-it-in-a-match)
+8. [Drive page](#drive-page)
+9. [Library page](#library-page)
+10. [Robot page](#robot-page)
+11. [Try it without a robot](#try-it-without-a-robot)
+12. [Problems](#problems)
+
+## safety
+
+- Remove all balls before each test, unless the test asks for balls.
+- Keep hands, hair and clothing away from the flywheel.
+- Hold the Driver Station. Press STOP if you see a problem.
+- Auto tune starts the motor again after it calculates. It counts down 5 s on the page.
+- The motor stops if the computer stops: after 2 s in a spin, after 5 s in a test plan. A plan that you start on the gamepad does not use the computer and does not have this stop.
+- All devices on the robot Wi-Fi can use the tuner page while the tuner OpMode is active.
+
+## install
+
+You install two things: one on the robot and one on the computer. Use the same version for both. Do this before you connect to the robot Wi-Fi, because it needs the internet.
+
+### on the robot
+
+Use this if you do not have a robot project yet.
+
+1. Download the [robot project](../../../archive/refs/heads/robot-controller.zip) and unzip it. It is the current FtcRobotController from FIRST with mosso in it.
+2. Open the folder in Android Studio.
+3. Connect to the robot and press the green Run button to install TeamCode.
+4. On the Driver Station, add your flywheel motor to the robot configuration. Write down its name.
+
+### add mosso to your own project
+
+Download [this repository](../../../archive/refs/heads/main.zip), unzip it, and copy three folders into your robot project:
+
+| copy this | into this folder |
+|---|---|
+| `core/src/main/java/mosso` | `TeamCode/src/main/java/` |
+| `ftc/src/main/java/mosso` | `TeamCode/src/main/java/` |
+| `core/src/main/resources/mosso` | `TeamCode/src/main/resources/` |
+
+The first two folders have the same name. Merge them. If `resources` does not exist, make it.
+
+You can also use JAR files. Run `./gradlew build`. Put `mosso-core-*.jar` and `mosso-ftc-*.jar` in `TeamCode/libs`, without the `sources` files. Add `implementation fileTree(dir: 'libs', include: ['*.jar'])` to the TeamCode dependencies.
+
+### on the computer
+
+1. Install [Python](https://www.python.org/downloads/) 3.10 or later.
+2. Download [this repository](../../../archive/refs/heads/main.zip) and unzip it.
+3. Open a terminal in the unzipped folder. It is the folder that contains `README.md`.
+4. Run `pip install ./python`. On Windows you can use `py -m pip install ./python`.
+5. Run `mosso --version`. If you see a number, the installation is complete.
+
+If `mosso` is not found, use `python -m mosso` in its place. On Windows, use `py -m mosso`.
+
+## connect
+
+1. Charge the battery.
+2. On the Driver Station, select **mosso tuner** in the TeleOp list. Press INIT, then Start.
+3. Connect the computer to the robot Wi-Fi.
+4. Run `mosso serve`. The page opens at http://127.0.0.1:8787.
+
+If the page shows this picture, do the step that has no check mark:
+
+![The connect page with two steps: join the robot Wi-Fi, start the OpMode](img/connect.png)
+
+## set up the motor
+
+Click **change setup**. If the page cannot find your motor, click **robot setup** on the connect page.
+
+![The robot setup window](img/setup.png)
+
+| field | what to enter |
+|---|---|
+| motor | Your motor. If it is not in the list, see the table below. |
+| flywheel turns for each motor turn | 1 if the flywheel is directly on the motor. 2 if the flywheel turns two times for each motor turn. |
+| maximum flywheel RPM | The tuner does not go above this speed. Keep the value if you are not sure. |
+| motors in the robot configuration | The name from the robot configuration. Capital letters are important. |
+
+Click **send to robot**. Then stop the OpMode and start it again.
+
+| case | what to do |
+|---|---|
+| Two motors on one shaft | Add both motors. Set **reverse** for each motor. |
+| External encoder | `mosso new --encoder <port name> --encoder-ticks <ticks>`, then `mosso robot push flywheel.json`. |
+| Motor that is not in `mosso motors` | `mosso new --motor <your name> --free-rpm <RPM> --encoder-ticks <ticks>`, then `mosso robot push flywheel.json`. |
+| Phone as Robot Controller | Its address is `192.168.49.1`. A Control Hub has `192.168.43.1`. Use `mosso serve --robot 192.168.49.1:8080`, or set the environment variable `MOSSO_ROBOT` to the address. |
+| Two separate flywheels | The robot keeps one config. Tune one flywheel and export it with `mosso export <id> --java -o LeftFlywheel.java`. Then change the setup, tune the other one and export it with a different file name. |
+
+Keep `brake` false. The model uses the free coast of the flywheel.
+
+A new motor or ratio clears the gains. A new motor name does not.
+
+## tune
+
+![The tune page](img/tune.png)
+
+1. In **shooting speeds**, type the speeds that you use in a match and press Enter. If you do not know them, keep this empty.
+2. If you cannot shoot balls now, set **test with balls** to off.
+3. Remove all balls. Then hold **hold to start** until the page changes.
+
+The page shows five steps. To stop at any time, press **stop**, Esc, or STOP on the Driver Station.
+
+![The page during a tune: a speed graph and five steps](img/measure.png)
+
+| step | what occurs |
+|---|---|
+| measure | The flywheel turns at different powers, then coasts. |
+| model | The computer calculates how your flywheel moves. The motor is off. |
+| search | The computer tries many gains in simulation. The motor is off. It starts again after this step. |
+| test | The robot tries the new gains without balls. |
+| shots | You feed balls. |
+
+### shoot balls
+
+When the page shows "ready for balls", load balls and hold **hold to start shots**. Feed single balls, 1 s apart or more. Each small drop in the graph is one ball. For the next speed, click **next speed** or press RIGHT on the gamepad.
+
+![The shooting test. Each ball makes a small drop in the speed](img/shots.png)
+
+Then the page asks how it shot. Select the problems that you saw. Click **keep these gains**, or click **tune again with this feedback**.
+
+![The feedback page with a rating and problems](img/feedback.png)
+
+Each problem increases its weights in the next search. A low rating makes the problems count more. A rating without a problem only goes into the report.
+
+### when it is complete
+
+![The page after a tune](img/done.png)
+
+The gains are now on the robot, in `/sdcard/FIRST/flywheel/flywheel.json`.
+
+If auto tune stops early, the match config does not change. You can open the last validated result in **library** and send it.
+
+## read the result
+
+Click **open the result**.
+
+![A result with its badge, values and buttons](img/result.png)
+
+| value | meaning |
+|---|---|
+| time to speed | Time until the speed is less than 3 % from the target |
+| above target | How far the speed goes above the target |
+| speed error | How far the speed is from the target when it is stable |
+| recovery after a shot | Time to get back to speed after a ball |
+
+Smaller is better for all four. The badge tells you how much to trust them:
+
+- **not tested:** simulation only.
+- **simulated robot:** a test with the desktop simulator.
+- **tested on robot:** a test on your robot. Only this shows real performance.
+
+Tune again after a change to the flywheel, belt, bearings, motor or ball compression.
+
+## use it in a match
+
+```java
+Flywheel flywheel = Flywheel.load(hardwareMap);
+```
+
+This reads the gains on the Control Hub. It stops with an error if there are no gains. Then, in your OpMode:
+
+1. Call `flywheel.setTargetRpm(3000)` to set the speed. 0 removes power.
+2. Call `flywheel.update()` one time in each loop.
+3. Feed a ball when `flywheel.atSpeed(40)` is true. 40 is the tolerance in RPM.
+
+Do not write to the flywheel motors in other code.
+
+Copy [ShooterTeleOp.java](../examples/ShooterTeleOp.java) for a complete OpMode, or [Shooter.java](../examples/Shooter.java) for a subsystem. The [reference](reference.md#use-in-robot-code) has all functions and shows how to keep the gains in your code.
+
+## drive page
+
+Turn the knob to set a speed, then hold **hold to spin**. The arrow keys turn the knob in steps of 50 RPM, or 5 RPM with Shift.
+
+![The drive page with the speed knob and a graph](img/drive.png)
+
+Below the knob, you can run one test or change the gains by hand. **use the previous config** brings back the older gains. Do it again to return.
+
+## library page
+
+![The library page with recordings](img/library.png)
+
+- Select two or more results to compare them.
+- Open **recordings** to copy logs from the robot, add CSV files, or tune from old recordings.
+
+The computer saves all data in the folder `runs`, in the folder where you start `mosso serve`.
+
+## robot page
+
+The robot has a small page at http://192.168.43.1:8080/flywheel. It works on a phone and does not need the computer. You can spin the flywheel, run one test and change gains. It cannot do an auto tune.
+
+<img src="img/robot.png" alt="The page on the robot, on a phone screen" width="300">
+
+You can also start a test with gamepad 1:
+
+| gamepad 1 | function |
+|---|---|
+| Hold Y | Characterize: open-loop test for the model |
+| Hold X | Validate: speed steps with the current gains |
+| A | Mark a shot |
+| RIGHT | Next speed |
+| B | Stop |
+
+If you press B, auto tune also stops.
+
+## try it without a robot
+
+You need Java 17 and a copy of this repository. Open two terminals in the folder.
+
+```
+./gradlew :sim:run --args="/tmp/robot 8099"
+```
+
+```
+mosso serve --robot 127.0.0.1:8099
+```
+
+On Windows, use `gradlew.bat` in place of `./gradlew`. Do not use gains from the simulator on a robot.
+
+## problems
+
+| message or symptom | solution |
+|---|---|
+| the encoder does not move | Examine the encoder cable and the motor name. |
+| wrong direction | Change `reversed` or `encoderReversed`. |
+| low battery | Charge the battery. The limit is `minVolts`. |
+| ... is not known | A name in the config is wrong. Capital letters are important. |
+| the robot setup changed | Stop the OpMode and start it again. |
+| the encoder value is not valid | Examine the encoder cable of each motor. |
+| `mosso` is not found | Use `python -m mosso`, or `py -m mosso` on Windows. |
+| different versions | Copy the robot code and install the Python package from the same version. |
+| cannot connect | Connect to the robot Wi-Fi and start the tuner OpMode. |
+| the model misses the holdout data | Examine the belt, the hub and the bearings. |
+| The tool does not find the shots | It finds speed losses of 6 to 20 % in simulation. Very small losses are not visible. |

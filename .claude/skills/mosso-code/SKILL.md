@@ -15,7 +15,7 @@ description: Code rules for the mosso repo. Use before you write or change Java,
 - Windows too: a file cannot be renamed over an old one there. CI has a Windows job.
 - Config key change: Java, Python, `export.py`, `testdata/bad_configs.json`.
 - Motor safety first: hold to start, stop always works, no retry of a start command.
-- Never make up motor data, test data or results. Number in the simulator = source in `docs/guide.md`.
+- Never make up motor data, test data or results. Number in the simulator = source in `docs/reference.md`.
 - Bug fix gets a test that fails on old code. Do not make a test weaker to get green.
 
 # Check

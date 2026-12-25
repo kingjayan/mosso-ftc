@@ -12,7 +12,7 @@ MODES = ("regression", "lut", "regression_lut")
 # controller state
 S_FRESH, S_T, S_VEL, S_ACC, S_REF, S_INT, S_OUT, S_STALL, S_FAULT, S_TURN, S_FAST, S_LOST = range(12)
 NS = 12
-# the ball touches the wheel for this time. the guide gives the source.
+# the ball touches the wheel for this time. docs/reference.md gives the source.
 CONTACT = 0.03
 HOLD = 0.2
 

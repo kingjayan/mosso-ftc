@@ -62,7 +62,7 @@ def read(source, name=None):
     text = path.read_text("utf-8") if path else source
     lines = text.splitlines()
     if not lines or not lines[0].startswith("#{"):
-        raise ValueError("the first line must be # and a JSON header. See docs/guide.md")
+        raise ValueError("the first line must be # and a JSON header. See docs/reference.md")
     try:
         head = json.loads(lines[0][1:])
     except json.JSONDecodeError as e:

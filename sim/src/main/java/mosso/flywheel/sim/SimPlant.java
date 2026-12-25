@@ -5,7 +5,7 @@ import java.util.Random;
 import mosso.flywheel.FlywheelConfig;
 import mosso.flywheel.FlywheelIO;
 
-// one flywheel, its motors, battery and hub. the guide lists the source of each number.
+// one flywheel, its motors, battery and hub. docs/reference.md lists the source of each number.
 final class SimPlant implements FlywheelIO {
     private static final double RPM = Math.PI / 30;
     private static final double RATED_VOLTS = 12;
