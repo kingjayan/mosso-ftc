@@ -8,7 +8,7 @@ from plant import Truth, record, steps
 
 from mosso import __version__, config, export
 from mosso.cli import main
-from mosso.store import Store
+from mosso.store import Store, compare
 
 
 @pytest.fixture(scope="module")
@@ -36,6 +36,9 @@ def test_read_commands(lab, capsys):
     assert json.loads(run(lab, capsys, "list", "--json")[1].out)[0]["id"] == i
     assert "simulated score" in run(lab, capsys, "compare", i, i)[1].out
     assert json.loads(run(lab, capsys, "compare", i, i, "--json")[1].out)["same_conditions"]
+    one = Store(d / "runs").load(i)
+    two = config.merge(one, {"config": {"hardware": {"motors": ["a", "b"]}}})
+    assert "number of motors is 2, not 1" in " ".join(compare([one, two])["warnings"])
     assert json.loads(run(lab, capsys, "export", i)[1].out)["schema"] == 1
 
 

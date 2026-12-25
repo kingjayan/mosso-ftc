@@ -116,6 +116,9 @@ def compare(results):
         for a, b in KEYS:
             if r["config"][a][b] != base["config"][a][b]:
                 warnings.append(f"{r['id']}: {a}.{b} is {r['config'][a][b]}, not {base['config'][a][b]}")
+        a, b = (len(x["config"]["hardware"]["motors"]) for x in (r, base))
+        if a != b:
+            warnings.append(f"{r['id']}: the number of motors is {a}, not {b}")
         if r["speeds"] != base["speeds"]:
             warnings.append(f"{r['id']}: the target speeds are different")
         if r["weights"] != base["weights"]:
