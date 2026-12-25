@@ -28,6 +28,8 @@ A page opens in your browser. If `mosso` is not found, run `python -m mosso serv
 
 ## tuning
 
+**remove all balls from the robot before beginning the tuning process**
+
 1. Click **change setup**, or **robot setup** if the page shows that button. Select your motor and type its name from the robot configuration. Click **send to robot**, then stop and start the OpMode.
 2. Type the speeds that you shoot at. If you do not know them, keep this empty.
 3. Hold **hold to start**. The page tells you when to load balls.
