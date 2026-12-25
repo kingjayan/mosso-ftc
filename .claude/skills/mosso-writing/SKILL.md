@@ -22,12 +22,16 @@ description: Writing rules for the Mosso repo and for chat about it. Use before 
 
 Source: Wikipedia, "Signs of AI writing". Do not use:
 
-- "not X but Y", "it's not just", forced groups of three, one-line dramatic endings
-- words: delve, crucial, seamless, robust, leverage, enhance, showcase, landscape, testament, elevate, empower
+- "not X but Y", "not just X, also Y", "Y rather than X"
+- forced groups of three, one-line dramatic endings, "In summary", "Overall"
+- words: additionally, align with, boasts, bolster, crucial, deep dive, delve, enhance, foster, highlight, landscape, leverage, pivotal, robust, seamless, showcase, testament, underscore, valuable, vibrant
+- "serves as", "stands as", "features". Write "is" or "has"
+- "associated with", "connected to". Say the real link
 - big claims of importance, sales words, "-ing" tails ("..., ensuring that ...")
 - vague sources ("experts say"), guesses that sound like facts
-- em dashes, curly quotes, emoji, bold on every line, Title Case headings
-- text about the text ("This section describes ...")
+- em dashes, curly quotes, emoji, Title Case headings, bold in prose, lists where each line starts with a bold label
+- text about the text ("This section describes ..."), chat leftovers ("I hope this helps")
+- commit text about good process ("preserved", "ensured", "improved clarity"). Say the change
 
 # Truth
 
