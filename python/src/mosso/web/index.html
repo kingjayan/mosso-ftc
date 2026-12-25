@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#000000">
-<title>Mosso</title>
+<title>mosso</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Crect x='-50' y='-50' width='100' height='100' rx='26'/%3E%3Cpath transform='scale(1.25)' fill='%23fff' fill-rule='evenodd' d='M-26.2 0a26.2 26.2 0 1 1 52.4 0a26.2 26.2 0 1 1-52.4 0ZM-9.8-13.9A17 9.6 54.8 1 1 9.8 13.9A17 9.6 54.8 1 1-9.8-13.9Z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="uplot.css">
 <link rel="stylesheet" href="ui.css">
@@ -77,44 +77,44 @@ main>section:not(#p-tune,#p-view),#p-tune>div,#p-view>*{animation:rise .34s var(
 </style>
 <aside>
   <div class="brand" id="brand"></div>
-  <nav class="panel glide" aria-label="Main">
-    <a href="#tune"><svg viewBox="0 0 24 24"><path d="M5 21v-7M5 10V3M12 21v-9M12 8V3M19 21v-5M19 12V3M2 14h6M9 8h6M16 16h6"/></svg>Tune</a>
-    <a href="#drive"><svg viewBox="0 0 24 24"><path d="M4 18a9.5 9.5 0 1 1 16 0M12 14l4-5"/><circle cx="12" cy="14.5" r="1.5"/></svg>Drive</a>
-    <a href="#library"><svg viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 4.5 20 20"/></svg>Library</a>
-    <button id="look"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="3"/><circle cx="8" cy="16" r="3"/></svg><span>Look and feel</span></button>
+  <nav class="panel glide" aria-label="main">
+    <a href="#tune"><svg viewBox="0 0 24 24"><path d="M5 21v-7M5 10V3M12 21v-9M12 8V3M19 21v-5M19 12V3M2 14h6M9 8h6M16 16h6"/></svg>tune</a>
+    <a href="#drive"><svg viewBox="0 0 24 24"><path d="M4 18a9.5 9.5 0 1 1 16 0M12 14l4-5"/><circle cx="12" cy="14.5" r="1.5"/></svg>drive</a>
+    <a href="#library"><svg viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 4.5 20 20"/></svg>library</a>
+    <button id="look"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="3"/><circle cx="8" cy="16" r="3"/></svg><span>look and feel</span></button>
   </nav>
   <div class="panel" id="recent"></div>
 </aside>
 <main>
 <section id="p-tune">
   <div id="t-connect" class="stack" hidden>
-    <h1 tabindex="-1">Connect your robot</h1>
+    <h1 tabindex="-1">connect your robot</h1>
     <div class="split"><div class="stack"><ol class="todo">
-      <li id="s-wifi"><i>1</i><div><h3>Join the robot Wi-Fi on this computer</h3><p class="dim">The page connects automatically.</p></div></li>
-      <li id="s-op"><i>2</i><div><h3>Start the Mosso Tuner OpMode</h3><p class="dim">On the Driver Station, select it in the TeleOp list. Then press INIT and Start.</p></div></li>
+      <li id="s-wifi"><i>1</i><div><h3>join the robot Wi-Fi on this computer</h3><p class="dim">The page connects automatically.</p></div></li>
+      <li id="s-op"><i>2</i><div><h3>start the mosso tuner OpMode</h3><p class="dim">On the Driver Station, select it in the TeleOp list. Then press INIT and Start.</p></div></li>
     </ol>
     <p class="note" id="s-error" hidden><span></span></p>
-    <div class="row"><button class="key" id="setup-early" disabled>Robot setup</button><p class="dim small" style="flex:1;min-width:220px">Use this if the motor name on your robot is not <code>flywheel</code>.</p></div>
-    <details><summary>Different robot address</summary><form class="row end" id="url-form"><label class="f" style="flex:1;max-width:340px">Address<input id="url" autocomplete="off"></label><button class="key">Use this address</button></form></details></div>
+    <div class="row"><button class="key" id="setup-early" disabled>robot setup</button><p class="dim small" style="flex:1;min-width:220px">Use this if the motor name on your robot is not <code>flywheel</code>.</p></div>
+    <details><summary>different robot address</summary><form class="row end" id="url-form"><label class="f" style="flex:1;max-width:340px">address<input id="url" autocomplete="off"></label><button class="key">use this address</button></form></details></div>
     <div class="toy" id="toy" aria-hidden="true"></div></div>
   </div>
 
   <div id="t-ready" class="stack" hidden>
-    <div class="stack tight"><h1 tabindex="-1">Tune your flywheel</h1><p class="lead">The robot measures the motor, this computer finds the gains, and the robot tests them. Without balls, this takes about 3 minutes on a fast computer.</p></div>
+    <div class="stack tight"><h1 tabindex="-1">tune your flywheel</h1><p class="lead">The robot measures the motor, this computer finds the gains, and the robot tests them. Without balls, this takes about 3 minutes on a fast computer.</p></div>
     <div class="split">
       <div class="panel stack">
-        <div class="stack tight"><label class="f" for="speed-in">Shooting speeds</label><div class="chips" id="speeds"><input id="speed-in" inputmode="numeric" placeholder="For example 2500, 3200"></div><p class="dim small">Speeds that you use in a match, in RPM. If you do not know them, keep this empty.</p></div>
-        <label class="toggle"><input type="checkbox" class="switch" id="a-shoot" checked><span><b>Test with balls</b><br><span class="dim small">After the first tune, the page tells you when to load balls.</span></span></label>
-        <details><summary>More options</summary><div class="stack">
-          <div class="stack tight"><h3>Controller</h3><div><div id="a-ctl"></div></div><p class="dim small">Custom runs in your robot code and corrects for battery voltage. Hub PIDF runs in the hub.</p></div>
-          <div class="stack tight"><h3>Search</h3><div><div id="a-effort"></div></div><p class="dim small">A longer search tries more gains.</p></div>
+        <div class="stack tight"><label class="f" for="speed-in">shooting speeds</label><div class="chips" id="speeds"><input id="speed-in" inputmode="numeric" placeholder="for example 2500, 3200"></div><p class="dim small">Speeds that you use in a match, in RPM. If you do not know them, keep this empty.</p></div>
+        <label class="toggle"><input type="checkbox" class="switch" id="a-shoot" checked><span><b>test with balls</b><br><span class="dim small">After the first tune, the page tells you when to load balls.</span></span></label>
+        <details><summary>more options</summary><div class="stack">
+          <div class="stack tight"><h3>controller</h3><div><div id="a-ctl"></div></div><p class="dim small">Custom runs in your robot code and corrects for battery voltage. Hub PIDF runs in the hub.</p></div>
+          <div class="stack tight"><h3>search</h3><div><div id="a-effort"></div></div><p class="dim small">A longer search tries more gains.</p></div>
         </div></details>
         <p class="note" id="a-version" hidden><span></span></p>
         <p class="note" id="a-weak" hidden><span>The battery is weak. Charge it before you start.</span></p>
         <p class="note"><span>The flywheel turns at high speed. Remove all balls, and keep hands, hair and clothing away.</span></p>
-        <div class="row"><button class="key main big" id="a-go"><span>Hold to start</span></button></div>
+        <div class="row"><button class="key main big" id="a-go"><span>hold to start</span></button></div>
       </div>
-      <div class="panel stack"><h2>Robot setup</h2><dl class="facts" id="facts"></dl><button class="key" id="setup-open">Change setup</button></div>
+      <div class="panel stack"><h2>robot setup</h2><dl class="facts" id="facts"></dl><button class="key" id="setup-open">change setup</button></div>
     </div>
   </div>
 
@@ -123,32 +123,32 @@ main>section:not(#p-tune,#p-view),#p-tune>div,#p-view>*{animation:rise .34s var(
     <ol class="steps" id="run-steps"></ol>
     <div id="run-ask" class="panel stack" hidden></div>
     <div class="panel"><div id="run-chart"></div></div>
-    <div class="row"><button class="key main" id="a-next" hidden>Next speed</button><button class="key" id="a-cancel">Cancel Auto Tune</button></div>
+    <div class="row"><button class="key main" id="a-next" hidden>next speed</button><button class="key" id="a-cancel">cancel auto tune</button></div>
   </div>
 
   <div id="t-done" class="stack" hidden></div>
 </section>
 
 <section id="p-drive" class="stack" hidden>
-  <h1 tabindex="-1">Drive</h1>
+  <h1 tabindex="-1">drive</h1>
   <div class="split" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))">
     <div class="panel stack"><div id="dial"></div>
-      <div class="row" style="justify-content:center"><button class="key main big" id="spin" disabled><span>Hold to spin</span></button></div>
+      <div class="row" style="justify-content:center"><button class="key main big" id="spin" disabled><span>hold to spin</span></button></div>
       <p class="dim small" style="text-align:center">Turn the knob to set the speed. The motor stops 2&nbsp;s after this page closes.</p></div>
     <div class="panel stack"><div id="l-vel"></div><div class="stats" id="l-stats"></div></div>
   </div>
-  <div class="panel stack"><div class="row"><h2>Tests</h2><label class="f push" style="grid-auto-flow:column;align-items:center">Speeds, RPM<input id="l-speeds" placeholder="Automatic" style="width:190px"></label></div>
+  <div class="panel stack"><div class="row"><h2>tests</h2><label class="f push" style="grid-auto-flow:column;align-items:center">speeds, RPM<input id="l-speeds" placeholder="automatic" style="width:190px"></label></div>
     <div class="tests" id="tests"></div>
-    <div class="row" id="shot-keys" hidden><button class="key" id="l-mark">Mark a shot</button><button class="key" id="l-next">Next speed</button></div></div>
-  <details class="panel" id="gains"><summary><h2>Gains on the robot</h2></summary><div class="stack"><div id="g-fields" class="stack"></div><div class="row"><button class="key main" id="g-send" disabled>Send to robot</button><button class="key" id="g-load">Discard changes</button><button class="key" id="g-undo">Use the previous config</button></div></div></details>
+    <div class="row" id="shot-keys" hidden><button class="key" id="l-mark">mark a shot</button><button class="key" id="l-next">next speed</button></div></div>
+  <details class="panel" id="gains"><summary><h2>gains on the robot</h2></summary><div class="stack"><div id="g-fields" class="stack"></div><div class="row"><button class="key main" id="g-send" disabled>send to robot</button><button class="key" id="g-load">discard changes</button><button class="key" id="g-undo">use the previous config</button></div></div></details>
 </section>
 
 <section id="p-library" class="stack" hidden>
-  <div class="row"><h1 tabindex="-1">Library</h1><div class="push"><div id="lib-kind"></div></div></div>
+  <div class="row"><h1 tabindex="-1">library</h1><div class="push"><div id="lib-kind"></div></div></div>
   <div id="lib-results" class="panel stack"></div>
   <div id="lib-data" class="panel stack" hidden>
-    <div class="row"><button class="key" id="d-pull">Copy from robot</button><label class="key">Add CSV files<input type="file" id="d-file" accept=".csv" multiple></label><button class="key main push" id="d-tune" disabled>Tune from selected</button></div>
-    <div id="job" class="row" hidden><p id="job-text" role="status"></p><button class="key push" id="job-stop">Cancel tune</button></div>
+    <div class="row"><button class="key" id="d-pull">copy from robot</button><label class="key">add CSV files<input type="file" id="d-file" accept=".csv" multiple></label><button class="key main push" id="d-tune" disabled>tune from selected</button></div>
+    <div id="job" class="row" hidden><p id="job-text" role="status"></p><button class="key push" id="job-stop">cancel tune</button></div>
     <div id="d-list" class="list"></div><p class="dim small" id="folder"></p>
   </div>
 </section>
@@ -158,29 +158,29 @@ main>section:not(#p-tune,#p-view),#p-tune>div,#p-view>*{animation:rise .34s var(
 <div id="toast" role="status"></div>
 
 <dialog id="setup" aria-labelledby="setup-h"><form class="stack">
-  <h2 id="setup-h">Robot setup</h2>
-  <label class="f">Motor<select id="c-motor"></select></label>
-  <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><label class="f">Flywheel turns for each motor turn<input id="c-ratio" type="number" step="any" min="0"></label><label class="f">Maximum flywheel RPM<input id="c-max" type="number" min="0" step="any" placeholder="80 % of free speed"></label></div>
-  <div class="stack tight"><h3>Motors in the robot configuration</h3><div class="stack tight" id="c-motors"></div><div><button type="button" class="key" id="c-add">Add motor</button></div></div>
+  <h2 id="setup-h">robot setup</h2>
+  <label class="f">motor<select id="c-motor"></select></label>
+  <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><label class="f">flywheel turns for each motor turn<input id="c-ratio" type="number" step="any" min="0"></label><label class="f">maximum flywheel RPM<input id="c-max" type="number" min="0" step="any" placeholder="80 % of free speed"></label></div>
+  <div class="stack tight"><h3>motors in the robot configuration</h3><div class="stack tight" id="c-motors"></div><div><button type="button" class="key" id="c-add">add motor</button></div></div>
   <p class="note" id="c-warn" hidden><span>A new motor or ratio clears the gains on the robot.</span></p>
-  <div class="row"><button class="key main" id="c-send">Send to robot</button><button type="button" class="key" data-close>Cancel</button></div>
+  <div class="row"><button class="key main" id="c-send">send to robot</button><button type="button" class="key" data-close>cancel</button></div>
 </form></dialog>
 
 <dialog id="tune-from" aria-labelledby="tf-h"><form class="stack">
-  <h2 id="tf-h">Tune from recordings</h2>
+  <h2 id="tf-h">tune from recordings</h2>
   <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
-    <label class="f">Name<input id="t-name" value="tuned"></label>
-    <label class="f">Speeds, RPM<input id="t-speeds" placeholder="Automatic"></label>
-    <label class="f">Controller<select id="t-ctl"><option value="custom">Custom</option><option value="hub">Hub PIDF</option></select></label>
-    <label class="f">Search<select id="t-effort"><option value="quick">Quick</option><option value="normal" selected>Normal</option><option value="thorough">Thorough</option></select></label>
+    <label class="f">name<input id="t-name" value="tuned"></label>
+    <label class="f">speeds, RPM<input id="t-speeds" placeholder="automatic"></label>
+    <label class="f">controller<select id="t-ctl"><option value="custom">custom</option><option value="hub">hub PIDF</option></select></label>
+    <label class="f">search<select id="t-effort"><option value="quick">quick</option><option value="normal" selected>normal</option><option value="thorough">thorough</option></select></label>
   </div>
-  <details><summary>More options</summary><div class="stack"><div class="fields">
-    <label class="f">Change only<select id="t-params"><option value="">All gains</option><option value="pd">kP, kD</option><option value="pd,i">kP, kI, kD</option><option value="filter">Filters</option><option value="ff">kS, kV</option><option value="hub,hub_f">Hub PIDF</option></select></label>
-    <label class="f">Feedforward<select id="t-ff"><option value="auto">Automatic</option><option value="regression">kS + kV</option><option value="lut">Table</option><option value="regression_lut">kS + kV + table</option></select></label>
-    <label class="f">Battery correction<select id="t-volt"><option value="auto">Automatic</option><option value="off">Off</option></select></label>
-    <label class="f">Speed loss for each shot, %<input id="t-drop" type="number" placeholder="Automatic"></label></div>
-    <h3>Importance</h3><div class="fields" id="t-weights"></div></div></details>
-  <div class="row"><button class="key main" id="t-go">Start</button><button type="button" class="key" data-close>Cancel</button></div>
+  <details><summary>more options</summary><div class="stack"><div class="fields">
+    <label class="f">change only<select id="t-params"><option value="">all gains</option><option value="pd">kP, kD</option><option value="pd,i">kP, kI, kD</option><option value="filter">filters</option><option value="ff">kS, kV</option><option value="hub,hub_f">hub PIDF</option></select></label>
+    <label class="f">feedforward<select id="t-ff"><option value="auto">automatic</option><option value="regression">kS + kV</option><option value="lut">table</option><option value="regression_lut">kS + kV + table</option></select></label>
+    <label class="f">battery correction<select id="t-volt"><option value="auto">automatic</option><option value="off">off</option></select></label>
+    <label class="f">speed loss for each shot, %<input id="t-drop" type="number" placeholder="automatic"></label></div>
+    <h3>importance</h3><div class="fields" id="t-weights"></div></div></details>
+  <div class="row"><button class="key main" id="t-go">start</button><button type="button" class="key" data-close>cancel</button></div>
 </form></dialog>
 <script src="uplot.js"></script>
 <script src="tuner.js"></script>

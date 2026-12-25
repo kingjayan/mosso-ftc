@@ -56,7 +56,7 @@ def fits(page):
 
 
 def hold(page, selector):
-    # The page moves for 0.34 s after a change.
+    # the page moves for 0.34 s after a change.
     page.wait_for_timeout(500)
     page.locator(selector + ":enabled").hover()
     page.mouse.down()
@@ -81,7 +81,7 @@ def test_weak_battery_and_own_motor(page, serve):
     s.app.robot = Weak()
     page.goto(s.url)
     page.get_by_text("The battery is weak").wait_for()
-    page.get_by_text("The robot has an old Mosso version").wait_for()
+    page.get_by_text("The robot has an old mosso version").wait_for()
     page.click("#setup-open")
     page.locator("#setup[open]").wait_for()
     assert page.locator("#c-motor").input_value() == "my-motor"
@@ -167,7 +167,7 @@ def test_drive_and_library(page, serve, robot, theme, width):
     page.click("#d-pull")
     page.locator("#d-list a").first.click()
     page.click("#v-del")
-    page.get_by_text("No recordings", exact=True).wait_for()
+    page.get_by_text("no recordings", exact=True).wait_for()
     assert not s.app.store.raw_files()
 
 
