@@ -12,7 +12,7 @@ import java.io.OutputStreamWriter;
 import java.util.List;
 import java.util.Locale;
 
-// Fixed memory during a run. The file is written after the motor stops.
+// fixed memory during a run. the file is written after the motor stops.
 final class RunLog {
     static final String[] COLUMNS = {"t", "seg", "target", "ref", "hub_tps", "ticks", "vel", "power", "volts", "amps", "mark"};
     private static final int CAPACITY = 60000;

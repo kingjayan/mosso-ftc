@@ -1,6 +1,6 @@
 package mosso.flywheel;
 
-// Positive ticks and positive power must be in the shooting direction.
+// positive ticks and positive power must be in the shooting direction.
 public interface FlywheelIO {
     double positionTicks();
 
@@ -17,6 +17,6 @@ public interface FlywheelIO {
 
     void setHubGains(double p, double i, double d, double f);
 
-    // Simulators return true. The log keeps this value, so simulated runs cannot look like physical runs.
+    // simulators return true. the log keeps this value, so simulated runs cannot look like physical runs.
     default boolean simulated() { return false; }
 }

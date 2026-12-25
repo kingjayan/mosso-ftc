@@ -10,7 +10,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 
-// Speeds are flywheel RPM. Power is motor power, -1 to 1, at nominalVolts.
+// speeds are flywheel RPM. power is motor power, -1 to 1, at nominalVolts.
 public class FlywheelConfig {
     public static final int SCHEMA = 1;
 
@@ -28,9 +28,9 @@ public class FlywheelConfig {
 
     public String motorModel = "gobilda-5203-6000";
     public double ticksPerRev = 28;
-    // Flywheel turns for each encoder turn.
+    // flywheel turns for each encoder turn.
     public double gearRatio = 1;
-    // Flywheel speed at nominalVolts with no load.
+    // flywheel speed at nominalVolts with no load.
     public double freeRpm = 6000;
 
     public double maxRpm = 5000;
@@ -43,7 +43,7 @@ public class FlywheelConfig {
 
     public Feedforward feedforward = Feedforward.REGRESSION;
     public double kS, kV, kA;
-    // RPM/s. Zero disables the profile and kA.
+    // RPM/s. zero disables the profile and kA.
     public double maxAccel;
     public double[] lutRpm = {};
     public double[] lutPower = {};

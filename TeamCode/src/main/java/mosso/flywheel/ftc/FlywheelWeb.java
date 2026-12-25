@@ -13,7 +13,7 @@ import java.util.Map;
 import fi.iki.elonen.NanoHTTPD;
 import mosso.flywheel.TunerApi;
 
-// Adds pages to the SDK web server on port 8080. No new server or port is necessary.
+// adds pages to the SDK web server on port 8080. no new server or port is necessary.
 public final class FlywheelWeb {
     private FlywheelWeb() {}
 

@@ -11,7 +11,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import mosso.flywheel.FlywheelConfig;
 import mosso.flywheel.FlywheelIO;
 
-// Encoder, velocity and power use bulk data. Voltage and current each need a hub transaction.
+// encoder, velocity and power use bulk data. voltage and current each need a hub transaction.
 public final class SdkFlywheelIO implements FlywheelIO {
     private static final double MIN_TPS = 200;
     private static final int MAX_MISSES = 10;
@@ -56,7 +56,7 @@ public final class SdkFlywheelIO implements FlywheelIO {
         mode = next;
     }
 
-    // Drive code can reverse the port of an external encoder. This removes the effect.
+    // drive code can reverse the port of an external encoder. this removes the effect.
     private double sign() {
         return external && encoder.getDirection() == DcMotorSimple.Direction.REVERSE ? -encoderSign : encoderSign;
     }
@@ -65,7 +65,7 @@ public final class SdkFlywheelIO implements FlywheelIO {
 
     @Override public double velocityTps() { return lost() ? Double.NaN : sign() * encoder.getVelocity(); }
 
-    // In hub mode, a motor without an encoder signal goes to full power. This stays on until the OpMode stops.
+    // in hub mode, a motor without an encoder signal goes to full power. this stays on until the OpMode stops.
     private boolean lost() {
         if (misses >= MAX_MISSES) return true;
         double low = Double.POSITIVE_INFINITY, high = 0;

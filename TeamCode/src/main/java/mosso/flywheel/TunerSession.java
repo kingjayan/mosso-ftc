@@ -219,7 +219,7 @@ public final class TunerSession {
                 plan = Segment.parse(cmd, config);
                 String kind = cmd.optString("plan", "custom");
                 if (!kind.matches("[a-z]{1,20}")) throw new IllegalArgumentException("plan name is not valid");
-                // The hub clock can go back, so an old log can have this name.
+                // the hub clock can go back, so an old log can have this name.
                 long stamp = System.currentTimeMillis() / 1000;
                 while (new File(dir, stamp + "-" + kind + ".csv").exists()) stamp++;
                 runName = stamp + "-" + kind + ".csv";
@@ -272,7 +272,7 @@ public final class TunerSession {
         settledAt = Double.NaN;
     }
 
-    // Steady = two 0.4 s means agree. Then the segment continues for 1 s.
+    // steady = two 0.4 s means agree. then the segment continues for 1 s.
     private boolean settled(double t, double rpm) {
         if (!Double.isNaN(settledAt)) return t - settledAt > 1.0;
         settleSum += rpm;
@@ -335,7 +335,7 @@ public final class TunerSession {
         });
     }
 
-    // Call this when the OpMode stops.
+    // call this when the OpMode stops.
     public void close() {
         io.setPower(0);
         if (mode == Mode.RUN) finish("stopped", "OpMode stopped");
@@ -345,7 +345,7 @@ public final class TunerSession {
 
     public FlywheelConfig getConfig() { return config; }
 
-    // The OpMode opens the motors one time only.
+    // the OpMode opens the motors one time only.
     public boolean needsRestart() { return !hardware.equals(config.hardware()); }
 
     public Mode getMode() { return mode; }

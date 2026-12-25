@@ -15,7 +15,7 @@ import mosso.flywheel.FlywheelConfig;
 import mosso.flywheel.TunerApi;
 import mosso.flywheel.TunerSession;
 
-@TeleOp(name = "Mosso Tuner", group = "tuning")
+@TeleOp(name = "mosso tuner", group = "tuning")
 public class FlywheelTuner extends LinearOpMode {
     @Override
     public void runOpMode() throws InterruptedException {
@@ -52,13 +52,13 @@ public class FlywheelTuner extends LinearOpMode {
         ElapsedTime held = new ElapsedTime();
         try {
             while (opModeIsActive()) {
-                // The hub samples in the middle of the read.
+                // the hub samples in the middle of the read.
                 double before = System.nanoTime() * 1e-9;
                 for (LynxModule hub : hubs) hub.getBulkData();
                 session.tick(0.5 * (before + System.nanoTime() * 1e-9));
 
                 if (gamepad1.b) session.post(command("stop"));
-                // A test needs a hold, so one wrong press cannot start the motor.
+                // a test needs a hold, so one wrong press cannot start the motor.
                 if (gamepad1.y == gamepad1.x) {
                     held.reset();
                     sent = false;

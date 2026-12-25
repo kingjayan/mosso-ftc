@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Locale;
 
 public final class Segment {
-    // The log has space for 300 s with a 5 ms loop.
+    // the log has space for 300 s with a 5 ms loop.
     private static final double MAX_SECONDS = 300;
 
     public enum Kind { POWER, VELOCITY, COAST }
@@ -64,7 +64,7 @@ public final class Segment {
         return s;
     }
 
-    // Open-loop holds, a braking step, and two bursts with coast. The last burst and coast check the model.
+    // open-loop holds, a braking step, and two bursts with coast. the last burst and coast check the model.
     public static List<Segment> characterize(FlywheelConfig c) {
         List<Segment> out = new ArrayList<>();
         double over = 1.05 * c.maxRpm;
@@ -90,7 +90,7 @@ public final class Segment {
         int n = rpm.length;
         for (double r : rpm) out.add(new Segment("step", Kind.VELOCITY, r, r, 3));
         if (n > 1) {
-            // Without braking, the flywheel needs many seconds to slow down.
+            // without braking, the flywheel needs many seconds to slow down.
             out.add(new Segment("step", Kind.VELOCITY, rpm[0], rpm[0], 9));
             out.add(new Segment("ramp", Kind.VELOCITY, rpm[0], rpm[n - 1], 4));
             out.add(new Segment("coast", Kind.COAST, 0, 0, 3));
@@ -99,7 +99,7 @@ public final class Segment {
         return out;
     }
 
-    // Closed-loop holds for the LUT.
+    // closed-loop holds for the LUT.
     public static List<Segment> holds(double... rpm) {
         List<Segment> out = new ArrayList<>();
         for (double r : rpm) out.add(new Segment("hold", Kind.VELOCITY, r, r, 6).settle());
