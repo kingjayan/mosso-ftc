@@ -108,8 +108,8 @@ async function readConfig() {
   cfg = await api('robot/config');
   const h = await api('robot/setup');
   feed.max = knob.max = cfg.limits.maxRpm;
-  knob.set(knob.target);
-  $('facts').innerHTML = [['Motor', motors[h.motor]?.name || 'Not selected'], ['Ratio', num(h.ratio)], ['Maximum', Math.round(h.maxRpm) + ' RPM'],
+  knob.set(knob.target, 1);
+  $('facts').innerHTML = [['Motor', motors[h.motor]?.name || h.motor], ['Ratio', num(h.ratio)], ['Maximum', Math.round(h.maxRpm) + ' RPM'],
     [h.motors.length > 1 ? 'Names' : 'Name', h.motors.map((m, i) => m + (h.reversed[i] ? ' (reversed)' : '')).join(', ')], ['Gains', isTuned(cfg) ? cfg.name : 'None']]
     .map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('');
   readConfig.setup = h;
@@ -178,6 +178,7 @@ function tune() {
       $(id).firstElementChild.innerHTML = ok ? '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><title>Complete</title><path d="m3 9.5 4 4 8-9"/></svg>' : n;
     }
   }
+  $('a-weak').hidden = !(s?.online && !moving(s) && feed.last(4) < 12);
   if (phase != 'run') return;
   const shoot = a.wait?.kind, i = shoot ? 4 : Math.max(0, STAGES.findIndex(x => x[1].test(a.step))), part = a.detail.match(/(\d+)\/(\d+)/);
   const p = part ? (part[1] - .5) / part[2] : a.progress, detail = a.detail ? cap(a.detail) : '';
@@ -254,8 +255,8 @@ function motorRow(name = '', reversed = false) {
 $('setup-open').onclick = $('setup-early').onclick = act(async () => {
   await readConfig();
   const h = readConfig.setup;
-  $('c-motor').innerHTML = (motors[h.motor] ? '' : '<option value="">Select a motor</option>') + Object.entries(motors).map(([k, m]) => `<option value="${esc(k)}">${esc(m.name)}</option>`).join('');
-  $('c-motor').value = motors[h.motor] ? h.motor : '';
+  $('c-motor').innerHTML = (motors[h.motor] ? '' : `<option value="${esc(h.motor)}">${esc(h.motor)}</option>`) + Object.entries(motors).map(([k, m]) => `<option value="${esc(k)}">${esc(m.name)}</option>`).join('');
+  $('c-motor').value = h.motor;
   $('c-ratio').value = +h.ratio.toFixed(6);
   $('c-max').value = h.maxRpm;
   $('c-motors').innerHTML = '';
@@ -272,7 +273,6 @@ $('c-add').onclick = () => { motorRow(); $('c-motors').lastChild.firstChild.focu
 $('setup').firstChild.onsubmit = act(async e => {
   e.preventDefault();
   const rows = [...$('c-motors').children].map(d => [d.firstChild.value.trim(), d.querySelector('.switch').checked]).filter(r => r[0]);
-  if (!$('c-motor').value) throw Error('Select a motor');
   if (!rows.length) throw Error('Enter a motor name');
   if (!(+$('c-ratio').value > 0)) throw Error('The ratio must be more than 0');
   const r = await api('robot/setup', {motor: $('c-motor').value, ratio: +$('c-ratio').value, maxRpm: +$('c-max').value || null, hardware: {motors: rows.map(x => x[0]), reversed: rows.map(x => x[1])}});
@@ -292,11 +292,19 @@ $('g-load').onclick = act(async () => { $('g-send').disabled = true; await readC
 $('g-send').onclick = act(async () => {
   const c = gains.read(structuredClone(cfg));
   c.name = 'manual';
+  c.meta = {};
   await api('robot/config', c);
   $('g-send').disabled = true;
   await readConfig();
   toast('Gains sent');
 });
+$('g-undo').onclick = act(async () => {
+  await api('robot/undo', {});
+  $('g-send').disabled = true;
+  await readConfig();
+  toast(`The robot uses ${cfg.name}`);
+});
+addEventListener('beforeunload', e => { if (phase == 'run') e.preventDefault(); });
 
 // Library
 segment($('lib-kind'), [['results', 'Results'], ['data', 'Recordings']], 'results', k => { location.hash = k == 'data' ? 'recordings' : 'library'; });

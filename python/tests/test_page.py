@@ -41,8 +41,11 @@ def serve(tmp_path):
         s.server_close()
 
 
+MATCH = {"name": "match", "gains": {"kP": 0.002}, "feedforward": {"kV": 1.9e-4}, "meta": {"evidence": "measured"}}
+
+
 def push(robot):
-    robot.push(config.merge(config.DEFAULT, {"name": "match", "gains": {"kP": 0.002}, "feedforward": {"kV": 1.9e-4}}))
+    robot.push(config.merge(config.DEFAULT, MATCH))
 
 
 def fits(page):
@@ -56,6 +59,26 @@ def hold(page, selector):
     page.mouse.down()
     page.wait_for_timeout(900)
     page.mouse.up()
+
+
+class Weak:
+    url = "http://robot"
+
+    def state(self, since=0):
+        return {"online": True, "mode": "idle", "message": "ready", "segment": "", "saving": False, "lastRun": "", "loopMs": 9, "next": 1, "rows": [[1, 0, 0, 0, 11.4]]}
+
+    def config(self):
+        return config.new("my-motor", 1.0, 3000, 100, free_rpm=4000)
+
+
+def test_weak_battery_and_own_motor(page, serve):
+    s = serve("http://127.0.0.1:9")
+    s.app.robot = Weak()
+    page.goto(s.url)
+    page.get_by_text("The battery is weak").wait_for()
+    page.click("#setup-open")
+    page.locator("#setup[open]").wait_for()
+    assert page.locator("#c-motor").input_value() == "my-motor"
 
 
 class Offline:
@@ -110,6 +133,17 @@ def test_drive_and_library(page, serve, robot, theme, width):
         page.locator("main>section:visible h1:visible").wait_for()
         assert fits(page), hash
     page.goto(s.url + "/#drive")
+    page.locator("#dial").focus()
+    page.keyboard.press("Shift+ArrowUp")
+    assert page.locator("#dial").get_attribute("aria-valuenow") == "2505"
+    page.locator("#gains summary").click()
+    page.fill("#g-gains-kP", "0.003")
+    page.click("#g-send:enabled")
+    page.get_by_text("Gains sent").wait_for()
+    assert robot.config()["meta"] == {} and robot.config()["gains"]["kP"] == 0.003
+    page.click("#g-undo")
+    page.get_by_text("The robot uses match").wait_for()
+    assert robot.config() == config.merge(config.DEFAULT, MATCH)
     page.fill("#l-speeds", "abc")
     hold(page, "[data-plan=holds]")
     page.get_by_text("Enter speeds as numbers").wait_for()

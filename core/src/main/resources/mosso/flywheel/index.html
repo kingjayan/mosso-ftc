@@ -26,7 +26,7 @@ main{max-width:980px;margin:0 auto}
     <div class="tests" id="tests"></div>
     <div class="row" id="shot-keys" hidden><button class="key" id="mark">Mark a shot</button><button class="key" id="next">Next speed</button></div></div>
   <details class="panel" id="gains"><summary><h2>Gains</h2></summary><div class="stack"><div id="g" class="stack"></div>
-    <div class="row"><button class="key main" id="save" disabled>Save and use</button><a class="key" href="/flywheel/config" download="flywheel.json">Download config</a><label class="key">Upload config<input type="file" id="up" accept=".json"></label></div>
+    <div class="row"><button class="key main" id="save" disabled>Save and use</button><a class="key" href="/flywheel/config" download="flywheel.json">Download config</a><button class="key" id="undo">Use the previous config</button><label class="key">Upload config<input type="file" id="up" accept=".json"></label></div>
     <details><summary>All settings</summary><div class="stack tight"><textarea id="raw" rows="16" spellcheck="false" aria-label="Config JSON"></textarea><div><button class="key" id="saveraw">Save JSON</button></div></div></details></div></details>
   <details class="panel"><summary><h2>Recordings</h2></summary><div id="runs"></div></details>
 </main>
@@ -60,12 +60,13 @@ const gains = gainFields($('g'), dirty => { $('save').disabled = !dirty || !cfg;
 async function load() {
   cfg = await api('config');
   feed.max = knob.max = cfg.limits.maxRpm;
-  knob.set(knob.target);
+  knob.set(knob.target, 1);
   gains.fill(cfg);
   $('raw').value = JSON.stringify(cfg, null, 1);
 }
 const save = async c => { await api('config', c); await load(); toast('Config saved'); };
-$('save').onclick = act(() => save(gains.read(structuredClone(cfg))));
+$('save').onclick = act(() => save({...gains.read(structuredClone(cfg)), name: 'manual', meta: {}}));
+$('undo').onclick = act(async () => { await api('config?undo=1', {}); await load(); toast(`The robot uses ${cfg.name}`); });
 $('saveraw').onclick = act(() => save(JSON.parse($('raw').value)));
 $('up').onchange = act(async () => { const f = $('up').files[0], t = await f.text(); $('up').value = ''; await save(JSON.parse(t)); });
 async function runs() {
