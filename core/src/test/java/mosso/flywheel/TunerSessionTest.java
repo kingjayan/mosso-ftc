@@ -122,6 +122,26 @@ public class TunerSessionTest {
     }
 
     @Test
+    public void undoSwapsTheLastTwoConfigs() throws Exception {
+        TunerApi api = new TunerApi(folder.getRoot());
+        assertEquals(404, api.handle("POST", "/flywheel/config", "undo=1", "", true).code);
+        String a = new FlywheelConfig().toJson().put("name", "match").toString();
+        for (String name : new String[]{"match", "new", "new"}) api.handle("POST", "/flywheel/config", null, a.replace("match", name), true);
+        for (String name : new String[]{"match", "new"}) {
+            assertEquals(200, api.handle("POST", "/flywheel/config", "undo=1", "", true).code);
+            assertEquals(name, TunerApi.loadConfig(folder.getRoot()).name);
+        }
+    }
+
+    @Test
+    public void oldLogIsNotOverwritten() throws Exception {
+        long now = System.currentTimeMillis() / 1000;
+        for (long i = now; i < now + 5; i++) assertTrue(folder.newFile(i + "-validate.csv").exists());
+        stopCutsPowerAndKeepsData();
+        assertTrue(Long.parseLong(s.getLastRun().split("-")[0]) >= now + 5);
+    }
+
+    @Test
     public void changedHardwareNeedsARestart() throws Exception {
         FlywheelConfig c = s.getConfig().copy();
         c.reversed = new boolean[]{true};

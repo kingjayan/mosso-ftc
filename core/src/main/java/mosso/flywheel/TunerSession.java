@@ -218,7 +218,10 @@ public final class TunerSession {
                 plan = Segment.parse(cmd, config);
                 String kind = cmd.optString("plan", "custom");
                 if (!kind.matches("[a-z]{1,20}")) throw new IllegalArgumentException("plan name is not valid");
-                runName = System.currentTimeMillis() / 1000 + "-" + kind + ".csv";
+                // The hub clock can go back, so an old log can have this name.
+                long stamp = System.currentTimeMillis() / 1000;
+                while (new File(dir, stamp + "-" + kind + ".csv").exists()) stamp++;
+                runName = stamp + "-" + kind + ".csv";
                 log.begin(runName, kind, config, plan, io.simulated());
                 index = 0;
                 needsBeat = cmd.optBoolean("beat", true);

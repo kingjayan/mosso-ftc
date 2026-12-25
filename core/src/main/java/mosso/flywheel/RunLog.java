@@ -43,7 +43,8 @@ final class RunLog {
     void write(File dir, String name, String status) throws IOException {
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot make " + dir);
         File part = new File(dir, name + ".part");
-        try (BufferedWriter w = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(part), "UTF-8"))) {
+        try (FileOutputStream file = new FileOutputStream(part);
+             BufferedWriter w = new BufferedWriter(new OutputStreamWriter(file, "UTF-8"))) {
             w.write("#" + header + "\n");
             StringBuilder b = new StringBuilder();
             for (int i = 0; i < COLUMNS.length; i++) b.append(i == 0 ? "" : ",").append(COLUMNS[i]);
@@ -60,6 +61,8 @@ final class RunLog {
                 w.write(b.append('\n').toString());
             }
             w.write("#end," + rows + "," + status + "\n");
+            w.flush();
+            file.getFD().sync();
         }
         if (!part.renameTo(new File(dir, name))) throw new IOException("cannot rename " + part);
     }
