@@ -31,7 +31,7 @@ jobs:
         env:
           V: ${{ steps.version.outputs.version }}
         run: |
-          if ! git diff --exit-code --stat "v$V" HEAD -- core/src/main ftc/src/main python/src python/pyproject.toml; then
+          if ! git diff --exit-code --stat "v$V" HEAD -- core/src/main ftc/src/main python/src python/pyproject.toml examples scripts/make_ftc_project.sh; then
             echo "::error::the code changed after $V. Run scripts/set_version.py"
             exit 1
           fi

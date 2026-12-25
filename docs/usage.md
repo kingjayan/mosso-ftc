@@ -32,7 +32,7 @@ You install two things: one on the robot and one on the computer. Do this before
 
 Use this if you do not have a robot project yet.
 
-1. Download the [robot project](../../../releases/latest/download/mosso-robot.zip) and unzip it. It is the current FtcRobotController from FIRST with mosso in it.
+1. Download the [robot project](../../../releases/latest/download/mosso-robot.zip) and unzip it. It is FtcRobotController from FIRST with mosso in it. The SDK is the newest on the day of the release. If FIRST has a newer SDK, download the [weekly project](../../../archive/refs/heads/robot-controller.zip).
 2. Open the folder in Android Studio.
 3. Connect to the robot and press the green Run button to install TeamCode.
 4. On the Driver Station, add your flywheel motor to the robot configuration. Write down its name.
