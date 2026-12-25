@@ -37,7 +37,7 @@ def cmd_motors(a, store):
 def cmd_new(a, store):
     hw = {"motors": a.names.split(","), "reversed": [x == "1" for x in (a.reversed or ",".join("0" * len(a.names.split(",")))).split(",")],
           "encoder": a.encoder or "", "encoderReversed": a.encoder_reversed, "brake": False}
-    c = config.new(a.motor, a.ratio, a.max_rpm, a.encoder_ticks, a.encoder_on_flywheel, hardware=hw)
+    c = config.new(a.motor, a.ratio, a.max_rpm, a.encoder_ticks, a.encoder_on_flywheel, a.free_rpm, hardware=hw)
     config.save(c, a.out)
     print(f"wrote {a.out}")
 
@@ -112,6 +112,9 @@ def cmd_refine(a, store):
 
 def cmd_compare(a, store):
     c = compare([store.load(i) for i in a.ids])
+    if a.json:
+        print(json.dumps(c, indent=2))
+        return
     keys = list(c["rows"][0])
     for k in keys:
         cells = []
@@ -124,8 +127,17 @@ def cmd_compare(a, store):
 
 
 def cmd_list(a, store):
+    if a.json:
+        print(json.dumps(store.list(), indent=2))
+        return
     for r in store.list():
         print(f"{r['id']:<34} {r['controller']:<7} simulated {r['simulated'] or 0:.3f}  robot {'-' if r['measured'] is None else format(r['measured'], '.3f')}  {r['evidence']}  {r['motor']}")
+
+
+def cmd_delete(a, store):
+    for i in a.ids:
+        store.delete("recording" if i.endswith(".csv") else "result", i)
+        print(f"deleted {i}")
 
 
 def cmd_export(a, store):
@@ -148,8 +160,12 @@ def cmd_robot(a, store):
         robot.push(config.load(a.item) if a.item.endswith(".json") else store.load(a.item)["config"])
         print("config sent")
     elif a.action == "pull":
-        for n in [a.item] if a.item else robot.runs():
+        have = set(store.raw_files())
+        for n in [a.item] if a.item else [n for n in robot.runs() if n not in have]:
             print(store.add_raw(n, robot.fetch(n)))
+    elif a.action == "undo":
+        robot.undo()
+        print("the robot uses its last config again")
     elif a.action == "stop":
         robot.stop()
     elif a.action == "run":
@@ -167,7 +183,7 @@ def cmd_auto(a, store):
     if not _confirm(a):
         return 1
     t = AutoTune(store, Robot(a.robot, tries=4), a.controller or "custom", a.speeds, a.effort, tuple(a.presets.split(",")), not a.no_shooting,
-                 ff_mode=a.ff, voltage=a.voltage, name=a.name, weights=a.weights)
+                 a.shoot_seconds, max_refine=a.max_refine, ff_mode=a.ff, voltage=a.voltage, name=a.name, weights=a.weights)
 
     def ask(kind, text):
         print("\n" + text)
@@ -224,13 +240,14 @@ def main(argv=None):
 
     add("motors", cmd_motors, "show the motor profiles")
     s = add("new", cmd_new, "make a robot config")
-    s.add_argument("--motor", default="gobilda-5203-6000")
+    s.add_argument("--motor", default="gobilda-5203-6000", help="a name from mosso motors, or your own name with --free-rpm and --encoder-ticks")
+    s.add_argument("--free-rpm", type=float, help="motor speed with no load at 12 V")
     s.add_argument("--ratio", type=float, default=1.0, help="flywheel turns for each motor turn")
     s.add_argument("--max-rpm", type=float)
     s.add_argument("--names", default="flywheel", help="motor names in the robot configuration")
     s.add_argument("--reversed", help="1 or 0 for each motor, for example 1,0")
     s.add_argument("--encoder", help="motor port name of an external encoder")
-    s.add_argument("--encoder-ticks", type=float)
+    s.add_argument("--encoder-ticks", type=float, help="encoder ticks for each turn")
     s.add_argument("--encoder-on-flywheel", action="store_true")
     s.add_argument("--encoder-reversed", action="store_true")
     s.add_argument("-o", "--out", default="flywheel.json")
@@ -268,14 +285,18 @@ def main(argv=None):
     s.add_argument("--reject", action="store_true")
     s = add("compare", cmd_compare, "compare results")
     s.add_argument("ids", nargs="+")
-    add("list", cmd_list, "show the saved results")
+    s.add_argument("--json", action="store_true")
+    s = add("list", cmd_list, "show the saved results")
+    s.add_argument("--json", action="store_true")
+    s = add("delete", cmd_delete, "delete results or recordings from the computer")
+    s.add_argument("ids", nargs="+", help="result id or CSV name")
     s = add("export", cmd_export, "write a config or Java file")
     s.add_argument("source", help="result id or config file")
     s.add_argument("--java", action="store_true")
     s.add_argument("--package", default="org.firstinspires.ftc.teamcode")
     s.add_argument("-o", "--out")
     s = add("robot", cmd_robot, "talk to the robot")
-    s.add_argument("action", choices=("state", "push", "pull", "run", "stop"))
+    s.add_argument("action", choices=("state", "push", "undo", "pull", "run", "stop"))
     s.add_argument("item", nargs="?", help="push: id or file. pull: file name. run: characterize, validate, holds or shoot")
     s.add_argument("--speeds", type=_floats)
     s.add_argument("--robot", default=DEFAULT_URL)
@@ -283,6 +304,8 @@ def main(argv=None):
     s = add("auto", cmd_auto, "do the complete workflow with the robot")
     s.add_argument("--robot", default=DEFAULT_URL)
     s.add_argument("--no-shooting", action="store_true")
+    s.add_argument("--shoot-seconds", type=float, default=40, help="time at each speed in the shooting test")
+    s.add_argument("--max-refine", type=int, default=2, help="maximum number of extra searches")
     s.add_argument("--yes", action="store_true", help="do not ask before the start")
     tuning(s)
     s = add("serve", cmd_serve, "start the local web page")

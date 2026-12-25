@@ -75,3 +75,12 @@ def test_setup_keeps_or_clears_gains(robot, tmp_path):
     assert c["gains"]["kP"] == 0.002 and c["hardware"]["motors"] == ["a", "b"] and c["limits"]["maxRpm"] == 4500
     assert app.setup({**b, "ratio": 1.5}) == {"cleared": True}
     assert robot.config()["gains"]["kP"] == 0 and app.get("/api/robot/setup", {})["ratio"] == 1.5
+
+
+def test_setup_keeps_an_own_motor(robot, tmp_path):
+    app = App(Store(tmp_path), robot.url)
+    robot.push(config.new("my-motor", 1.0, 3000, 100, free_rpm=4000))
+    b = {"motor": "my-motor", "ratio": 1, "maxRpm": 2500, "hardware": {"motors": ["a"], "reversed": [False]}}
+    assert app.setup(b) == {"cleared": False}
+    assert app.setup({**b, "ratio": 1.5}) == {"cleared": True}
+    assert robot.config()["motor"] == {"model": "my-motor", "ticksPerRev": 100, "gearRatio": 1.5, "freeRpm": 6000}

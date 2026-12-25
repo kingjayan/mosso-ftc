@@ -34,14 +34,16 @@ def merge(base, extra):
     return out
 
 
-def new(model="gobilda-5203-6000", ratio=1.0, max_rpm=None, encoder_ticks=None, encoder_on_flywheel=False, **sections):
-    # ratio = flywheel turns for each motor turn
+def new(model="gobilda-5203-6000", ratio=1.0, max_rpm=None, encoder_ticks=None, encoder_on_flywheel=False, free_rpm=None, **sections):
+    # ratio = flywheel turns for each motor turn. free_rpm and encoder_ticks describe a motor that is not in the list.
     profile = motors().get(model)
     if profile is None:
-        raise ValueError(f"motor {model} is not known. Known motors: {', '.join(motors())}")
+        if not (free_rpm and encoder_ticks):
+            raise ValueError(f"motor {model} is not known. Known motors: {', '.join(motors())}. For a different motor, give its free speed and encoder ticks")
+        profile = {}
     if not ratio > 0:
         raise ValueError("ratio must be more than 0")
-    free = profile["free_rpm"] * ratio
+    free = float(free_rpm or profile["free_rpm"]) * ratio
     c = merge(DEFAULT, sections)
     c["motor"] = {
         "model": model,

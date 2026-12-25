@@ -104,7 +104,7 @@ class App:
             return {"name": self.store.add_raw(q["name"], body).name}
         b = json.loads(body or "{}")
         s = self.store
-        if path in ("/api/robot/url", "/api/robot/config", "/api/robot/result", "/api/robot/setup") and self.auto_active():
+        if path in ("/api/robot/url", "/api/robot/config", "/api/robot/result", "/api/robot/setup", "/api/robot/undo") and self.auto_active():
             raise ValueError("Auto Tune controls the robot")
         if path == "/api/robot/url":
             self.robot = Robot(b["url"], timeout=2.5)
@@ -114,6 +114,9 @@ class App:
             return {"ok": True}
         if path == "/api/robot/result":
             self.robot.push(s.load(b["id"])["config"])
+            return {"ok": True}
+        if path == "/api/robot/undo":
+            self.robot.undo()
             return {"ok": True}
         if path == "/api/robot/command":
             if self.auto_active() and b.get("cmd") not in ("mark", "next", "stop"):
@@ -171,7 +174,8 @@ class App:
         elif hardware["encoder"]:
             raise ValueError("this robot has an external encoder. Use the command mosso new to change the motor or ratio")
         else:
-            c = config.new(b["motor"], float(b["ratio"]), b.get("maxRpm") or None, hardware=hardware)
+            own = {} if b["motor"] in config.motors() else {"free_rpm": m["freeRpm"] / self.ratio(old), "encoder_ticks": m["ticksPerRev"]}
+            c = config.new(b["motor"], float(b["ratio"]), b.get("maxRpm") or None, hardware=hardware, **own)
         self.robot.push(config.check(c))
         return {"cleared": not same}
 
@@ -271,7 +275,10 @@ def make_server(store, port, robot_url):
 
 
 def serve(store, port, robot_url, browser=True):
-    server = make_server(store, port, robot_url)
+    try:
+        server = make_server(store, port, robot_url)
+    except OSError:
+        raise ValueError(f"port {port} is in use. Mosso is possibly open in another window. Close it, or use --port {port + 1}") from None
     url = f"http://127.0.0.1:{server.server_address[1]}"
     print(f"{url}  (Ctrl+C to stop)\nresults: {store.root.resolve()}")
     if browser:

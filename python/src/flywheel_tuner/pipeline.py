@@ -21,9 +21,12 @@ def feedback_weights(weights, feedback):
     # A tag increases its weights by 50 %, and by 0 to 100 % if there is a rating from 5 to 1. The limit is 3 x.
     out = dict(weights)
     for f in feedback:
+        bad = set(f.get("tags", [])) - set(TAGS)
+        if bad:
+            raise ValueError(f"tag {', '.join(sorted(bad))} is not known. Use: {', '.join(TAGS)}")
         gain = 1.5 if not f.get("rating") else 1 + 0.25 * (5 - f["rating"])
         for tag in f.get("tags", []):
-            for k in TAGS.get(tag, ()):
+            for k in TAGS[tag]:
                 out[k] = min(3 * max(weights[k], 0.5), max(out[k], 0.5) * gain)
     return out
 
@@ -67,6 +70,8 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
     runs = load_runs(paths)
     if any(r.config["hardware"]["brake"] for r in runs):
         raise ValueError("the data has brake = true. Coast data is then not free motion. Set hardware.brake to false and record again")
+    if drop is not None and not 0 < drop <= 0.5:
+        raise ValueError("the shot drop must be more than 0 and not more than 0.5, for example 0.12")
     say("identify", 0.0)
     c = merge(runs[-1].config if base is None else base, {})
     if len({r.simulated for r in runs}) > 1:
@@ -80,8 +85,8 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
     model = ch["model"]
     c = optimize.with_feedforward(c, model, ch["line"], ch["lut"], ff_mode, ch["voltage"]["used"])
     speeds = [float(s) for s in (speeds or optimize.default_speeds(c))]
-    if max(speeds) > c["limits"]["maxRpm"]:
-        raise ValueError("a target speed is more than maxRpm")
+    if not all(0 < s <= c["limits"]["maxRpm"] for s in speeds):
+        raise ValueError(f"a target speed must be from 1 to {c['limits']['maxRpm']:.0f} RPM")
     shots = [x for r in runs if r.usable for x in evaluate.shooting(r)]
     seen = [y["drop"] for x in shots for y in x["list"]]
     if drop is not None:

@@ -60,6 +60,10 @@ class Robot:
         # save=False tests a config. The match config on the robot does not change.
         self._safe("/config" + ("" if save else "?save=0"), config)
 
+    def undo(self):
+        # Not safe to send again, because two times undo is no undo.
+        self._call("/config?undo=1", {})
+
     def command(self, **cmd):
         self._call("/command", cmd)
 
