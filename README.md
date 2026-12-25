@@ -18,15 +18,17 @@ Each part is optional.
 
 one of the below:
 
-- **Complete project.** Use the `robot-controller` branch. GitHub Actions makes it from the current FtcRobotController.
+- **Complete project.** Use the [robot-controller](../../tree/robot-controller) branch ([ZIP file](../../archive/refs/heads/robot-controller.zip)). GitHub Actions makes it from the current FtcRobotController.
 - **Source.** Copy `core/src/main/java/mosso` and `ftc/src/main/java/mosso` to `TeamCode/src/main/java/`. Copy `core/src/main/resources/mosso` to `TeamCode/src/main/resources/`.
-- **JAR.** Run `./gradlew build`. Put `flywheel-core-*.jar` and `flywheel-ftc-*.jar` in `TeamCode/libs`, without the `sources` files. Add `implementation fileTree(dir: 'libs', include: ['*.jar'])` to the TeamCode dependencies.
+- **JAR.** Run `./gradlew build`. Put `mosso-core-*.jar` and `mosso-ftc-*.jar` in `TeamCode/libs`, without the `sources` files. Add `implementation fileTree(dir: 'libs', include: ['*.jar'])` to the TeamCode dependencies.
 
 On computer (requires Python 3.10 or later), in a copy of this repository:
 
 ```
 pip install ./python
 ```
+
+If the command `mosso` is not found, use `python -m mosso`. On Windows this can be `py -m mosso`.
 
 Install before you connect to the robot network. After that, the tool does not need the internet.
 
@@ -81,4 +83,4 @@ mosso export <id> --java -o TunedFlywheel.java
 
 - [User guide](docs/guide.md)
 - [Contributing](CONTRIBUTING.md)
-- [License: MIT](LICENSE), [third-party code](THIRD_PARTY.md)
+- [License: MIT](LICENSE), [third-party code](core/src/main/resources/mosso/flywheel/LICENSES.txt)

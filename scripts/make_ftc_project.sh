@@ -14,8 +14,7 @@ mkdir -p "$main/resources"
 cp -R "$root/core/src/main/java/." "$root/ftc/src/main/java/." "$main/java/"
 cp -R "$root/core/src/main/resources/." "$main/resources/"
 cp "$root"/examples/*.java "$main/java/org/firstinspires/ftc/teamcode/"
-cp "$root/THIRD_PARTY.md" "$main/resources/mosso/flywheel/"
-cat > "$out/FLYWHEEL.md" <<END
+cat > "$out/MOSSO.md" <<END
 A script makes this project. Do not edit it here. Make your own copy.
 
 - FtcRobotController $version, commit $sdk
@@ -23,4 +22,20 @@ A script makes this project. Do not edit it here. Make your own copy.
 - Flywheel code is in \`TeamCode/src/main/java/mosso\` and \`TeamCode/src/main/resources/mosso\`
 - Tuner: OpMode "Mosso Tuner", then http://192.168.43.1:8080/flywheel
 END
+cat - "$out/README.md" > "$out/README.new" <<END
+# Mosso robot project
+
+This is FtcRobotController $version with the Mosso flywheel tuner.
+
+1. Download this branch as a ZIP file, or make your own copy with Git.
+2. Open the folder in Android Studio and install TeamCode on the robot.
+3. Add the flywheel motor to the robot configuration.
+4. Start the OpMode **Mosso Tuner** and open http://192.168.43.1:8080/flywheel.
+
+Install the computer part from the \`main\` branch. The versions are in [MOSSO.md](MOSSO.md).
+
+The text below is from FIRST.
+
+END
+mv "$out/README.new" "$out/README.md"
 echo "FtcRobotController $version in $out"
