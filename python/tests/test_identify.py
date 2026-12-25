@@ -113,3 +113,12 @@ def test_lut_does_not_follow_noise_and_gaps():
 
 def test_isotonic():
     assert lut.isotonic([1, 3, 2, 4], [1, 1, 1, 1]).tolist() == [1, 2.5, 2.5, 4]
+
+
+@pytest.mark.parametrize("said", [2500, 15000])
+def test_wrong_top_speed_in_the_setup_does_not_change_the_model(said):
+    run = data.read(record(Truth()))
+    run.config["motor"]["freeRpm"] = said
+    m = ident.identify([run])
+    assert m.confidence == "high" and m.plant.ke == pytest.approx(Truth().ke, rel=0.02)
+    assert any("motor top speed" in w for w in m.warnings)

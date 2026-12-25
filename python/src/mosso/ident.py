@@ -35,9 +35,11 @@ class Model:
 def _guess(run):
     c = run.config
     m = cfg.motors().get(c["motor"]["model"])
-    ke = 12.0 / c["motor"]["freeRpm"]
     speed, t = run.velocity(0.1), run.t
     acc = np.gradient(speed, t)
+    # the setup can have a wrong top speed, so steady rows give the first value.
+    steady = run.good & (run.data["power"] > 0.2) & (speed > 0.3 * speed.max()) & (np.abs(acc) < 0.1 * speed.max())
+    ke = float(np.median((run.data["power"] * run.data["volts"])[steady] / speed[steady])) if steady.sum() > 50 else 12.0 / c["motor"]["freeRpm"]
     coast = (run.data["power"] == 0) & (speed > 0.1 * speed.max()) & run.good
     # friction from coast rows: accel = -(c0 + c1*w)
     if coast.sum() > 30:
@@ -128,6 +130,11 @@ def identify(runs, span=0.1):
         if level != "high":
             warnings.append(f"the model misses the holdout data by {pct:.1f} % of top speed. "
                             "Check for belt slip, a loose hub or a changed load")
+    motor = runs[0].config["motor"]
+    said, seen = motor["freeRpm"] / motor["motorRatio"], 12 / x[1] / motor["motorRatio"]
+    if abs(seen / said - 1) > 0.25:
+        warnings.append(f"the setup has a motor top speed of {said:.0f} RPM at 12 V, but the data shows {seen:.0f} RPM. "
+                        "Examine the motor, the ratio and the top speed in the robot setup")
     for n, v in zip(NAMES[:2], x[:2]):
         if se[n] > 0.15 * v:
             warnings.append(f"{n} is uncertain: {v:.4g} +/- {se[n]:.2g}")
