@@ -26,9 +26,7 @@ mosso serve
 
 A page opens in your browser. If `mosso` is not found, run `python -m mosso serve`.
 
-## tune
-
-**Remove all balls. Keep hands, hair and clothing away from the flywheel. Hold the Driver Station and be ready to press STOP.**
+## tuning
 
 1. Click **change setup**, or **robot setup** if the page shows that button. Select your motor and type its name from the robot configuration. Click **send to robot**, then stop and start the OpMode.
 2. Type the speeds that you shoot at. If you do not know them, keep this empty.
@@ -41,7 +39,7 @@ A page opens in your browser. If `mosso` is not found, run `python -m mosso serv
 
 The [usage guide](docs/usage.md) shows each step with pictures.
 
-## use it in your code
+## usage
 
 ```java
 Flywheel flywheel = Flywheel.load(hardwareMap);
