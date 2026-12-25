@@ -1,23 +1,23 @@
-# User guide
+# user guide
 
-## Safety
+## safety
 
 - Remove all balls before each test, unless the test asks for balls.
 - Keep hands, hair and clothing away from the flywheel.
 - Hold the Driver Station. Press STOP if you see a problem.
-- Auto Tune starts the motor again after it calculates. It counts down 5 s on the page.
+- Auto tune starts the motor again after it calculates. It counts down 5 s on the page.
 - The motor stops if the computer stops: after 2 s in a spin, after 5 s in a test plan. A plan that you start on the gamepad does not use the computer and does not have this stop.
 - All devices on the robot Wi-Fi can use the tuner page while the tuner OpMode is active.
 
-## Robot setup
+## robot setup
 
 1. Add the motor to the robot configuration.
-2. Start the **Mosso Tuner** OpMode.
-3. In **Tune**, open **Robot setup** or **Change setup**. Set the motor, ratio, maximum speed and motor names. Send them, then stop and start the OpMode. The tuner does not start the motor before that.
+2. Start the **mosso tuner** OpMode.
+3. In **tune**, open **robot setup** or **change setup**. Set the motor, ratio, maximum speed and motor names. Send them, then stop and start the OpMode. The tuner does not start the motor before that.
 
-| Case | What to do |
+| case | what to do |
 |---|---|
-| Two motors on one shaft | Add both motors. Set **Reverse** for each motor. |
+| Two motors on one shaft | Add both motors. Set **reverse** for each motor. |
 | External encoder | `mosso new --encoder <port name> --encoder-ticks <ticks>`, then `mosso robot push flywheel.json`. |
 | Motor that is not in `mosso motors` | `mosso new --motor <your name> --free-rpm <RPM> --encoder-ticks <ticks>`, then `mosso robot push flywheel.json`. |
 | Phone as Robot Controller | Its address is `192.168.49.1`. A Control Hub has `192.168.43.1`. Use `mosso serve --robot 192.168.49.1:8080`, or set the environment variable `MOSSO_ROBOT` to the address. |
@@ -27,19 +27,19 @@ Keep `brake` false. The model uses the free coast of the flywheel.
 
 A new motor or ratio clears the gains. A new motor name does not.
 
-## Auto Tune
+## auto tune
 
-Auto Tune tests gains in memory. It changes the match config on the robot only after it is complete. If it stops early, the match config does not change. You can open the last validated result in **Library** and send it.
+Auto tune tests gains in memory. It changes the match config on the robot only after it is complete. If it stops early, the match config does not change. You can open the last validated result in **library** and send it.
 
-The robot keeps one older match config. **Use the previous config** in **Drive**, or `mosso robot undo`, brings it back. Do it again to return.
+The robot keeps one older match config. To bring it back, press **use the previous config** in **drive**, or run `mosso robot undo`. Do it again to return.
 
-While Auto Tune is active, you cannot send a setup or gains to the robot.
+While auto tune is active, you cannot send a setup or gains to the robot.
 
 In the shooting test, feed single balls, 1 s apart or more. Press RIGHT on the gamepad for the next speed.
 
 After the test, select the problems that you saw. Each problem increases its weights in the next optimization. A low rating makes the problems count more. A rating without a problem only goes into the report.
 
-| Gamepad 1 | Function |
+| gamepad 1 | function |
 |---|---|
 | Hold Y | Characterize: open-loop test for the model |
 | Hold X | Validate: speed steps with the current gains |
@@ -47,23 +47,23 @@ After the test, select the problems that you saw. Each problem increases its wei
 | RIGHT | Next speed |
 | B | Stop |
 
-If you press B, Auto Tune also stops.
+If you press B, auto tune also stops.
 
-## Page
+## page
 
-| Part | Use |
+| part | use |
 |---|---|
-| Tune | Auto Tune and the robot setup |
-| Drive | Turn the knob to set a speed, run one test, or change gains by hand |
-| Library | Results and recordings. Compare results, or tune from recordings |
-| Look and feel | Theme, motion, vibration and click sounds. Each browser keeps its own settings |
-| Bottom bar | Speed, battery and **Stop**, on all pages |
+| tune | Auto tune and the robot setup |
+| drive | Turn the knob to set a speed, run one test, or change gains by hand |
+| library | Results and recordings. Compare results, or tune from recordings |
+| look and feel | Theme, motion, vibration and click sounds. Each browser keeps its own settings |
+| bottom bar | Speed, battery and **stop**, on all pages |
 
 A button that starts the motor works only if you hold it. **Esc** stops the motor. The arrow keys turn the knob in steps of 50 RPM, or 5 RPM with Shift.
 
 The wheel in the logo turns when the flywheel turns.
 
-## Results
+## results
 
 A tune can use only recordings from one robot setup. It does not accept simulated and real recordings together.
 
@@ -71,9 +71,9 @@ The tool saves data in the folder `runs`, in the folder where you start it. Use 
 
 A report shows one of these:
 
-- **Not tested:** simulation only.
-- **Simulated robot:** a test with the desktop simulator.
-- **Tested on robot:** a test on your robot. Only this shows real performance.
+- **not tested:** simulation only.
+- **simulated robot:** a test with the desktop simulator.
+- **tested on robot:** a test on your robot. Only this shows real performance.
 
 The simulation score includes shots and difficult conditions. The robot score includes only speed steps. Do not compare one with the other.
 
@@ -81,9 +81,9 @@ The simulation score includes shots and difficult conditions. The robot score in
 
 Tune again after a change to the flywheel, belt, bearings, motor or ball compression.
 
-**Send to robot** and `mosso robot push <id>` send the gains only. The motor names and directions on the robot stay. If the motor or ratio is different, the tool does not send the result. A JSON file replaces the complete config.
+The button **send to robot** and the command `mosso robot push <id>` send the gains only. The motor names and directions on the robot stay. If the motor or ratio is different, the tool does not send the result. A JSON file replaces the complete config.
 
-## Use in robot code
+## use in robot code
 
 ```java
 Flywheel flywheel = Flywheel.load(hardwareMap);
@@ -101,7 +101,7 @@ Flywheel flywheel = new Flywheel(hardwareMap, TunedFlywheel.config());
 
 Call `update()` one time in each loop. Do not write to the flywheel motors in other code. Use bulk reads and keep the loop below 20 ms. In `MANUAL` mode, call `clearBulkCache()` in each loop.
 
-| Function | Use |
+| function | use |
 |---|---|
 | `setTargetRpm(rpm)` | Flywheel speed. 0 removes power. |
 | `update()` | Reads the encoder and sets the motor. |
@@ -111,7 +111,7 @@ Call `update()` one time in each loop. Do not write to the flywheel motors in ot
 | `hasEncoderFault()` | True if there is no motion for 1 s, if the speed goes to zero faster than a coast, or if the encoder gives no value or only old values. It clears when the flywheel turns again. |
 | `stop()` | Removes power immediately. |
 
-| Framework | Where to call `update()` |
+| framework | where to call `update()` |
 |---|---|
 | OpMode | [ShooterTeleOp.java](../examples/ShooterTeleOp.java) |
 | Subsystem | [Shooter.java](../examples/Shooter.java) |
@@ -128,7 +128,7 @@ controller.setTargetVelocity(3000);
 motor.setPower(controller.update(rpm, volts));
 ```
 
-## Controller
+## controller
 
 ```
 error    = reference - velocity
@@ -137,7 +137,7 @@ power    = (12 / volts)^exponent * (ff + kP * error + integral + kD * (reference
 integral = integral + kI * error * dt
 ```
 
-| Value | Unit | Note |
+| value | unit | note |
 |---|---|---|
 | kS | power | Power is -1 to 1. |
 | kV | power / RPM | RPM of the flywheel, not of the motor |
@@ -153,22 +153,22 @@ integral = integral + kI * error * dt
 
 With `minPower` 0, the flywheel slows down only by friction.
 
-| Feedforward mode | Equation |
+| feedforward mode | equation |
 |---|---|
 | `regression` | `kS + kV * reference` |
 | `lut` | table |
 | `regression_lut` | `kS + kV * reference + table correction` |
 
-**Hub PIDF.** The hub calculates in ticks/s, and 32767 is full power. Its F is not kV: `F = 32767 * power / ticks_per_second`. In hub mode the custom gains control only the encoder fault behavior. With two or more motors, each motor must have its encoder cable, because the hub controls each motor alone. If one speed is missing, the fault behavior starts. The hub uses only the motor encoder and cannot limit power, so the config check rejects `encoder`, `encoderReversed` and `maxPower` below 1. REV does not publish the hub cycle time. The optimizer tries 20 ms and 50 ms.
+**hub PIDF:** The hub calculates in ticks/s, and 32767 is full power. Its F is not kV: `F = 32767 * power / ticks_per_second`. In hub mode the custom gains control only the encoder fault behavior. With two or more motors, each motor must have its encoder cable, because the hub controls each motor alone. If one speed is missing, the fault behavior starts. The hub uses only the motor encoder and cannot limit power, so the config check rejects `encoder`, `encoderReversed` and `maxPower` below 1. REV does not publish the hub cycle time. The optimizer tries 20 ms and 50 ms.
 
-**Faults.** With an encoder fault, the controller uses only feedforward. It uses the encoder again after 0.2 s of motion. Above 120 % of `maxRpm`, power is 0. The tuner stops the motor for each of these faults, for a low battery and for a wrong direction.
+**faults:** With an encoder fault, the controller uses only feedforward. It uses the encoder again after 0.2 s of motion. Above 120 % of `maxRpm`, power is 0. The tuner stops the motor for each of these faults, for a low battery and for a wrong direction.
 
-## Commands
+## commands
 
-| Command | Function |
+| command | function |
 |---|---|
 | `mosso serve` | Web page |
-| `mosso auto` | Auto Tune in the terminal |
+| `mosso auto` | Auto tune in the terminal |
 | `mosso check run.csv` | Finds problems in a log |
 | `mosso tune run.csv --speeds 2500,3200` | Finds gains |
 | `mosso tune run.csv --params pd` | Changes only kP and kD |
@@ -184,7 +184,7 @@ With `minPower` 0, the flywheel slows down only by friction.
 
 `mosso <command> --help` shows all options.
 
-## Log files
+## log files
 
 The robot saves logs and `flywheel.json` in `/sdcard/FIRST/flywheel`. A log is CSV with a JSON header:
 
@@ -195,7 +195,7 @@ t,seg,target,ref,hub_tps,ticks,vel,power,volts,amps,mark
 #end,<rows>,ok
 ```
 
-| Column | Content |
+| column | content |
 |---|---|
 | t | s. Necessary |
 | seg | Index in `segments`. Necessary |
@@ -211,11 +211,11 @@ A plan can be 300 s long. A segment has `label`, `kind` (`power`, `velocity` or 
 
 Hub PIDF logs can validate gains, but they cannot fit the model.
 
-## Simulated robot
+## simulated robot
 
 `./gradlew :sim:run` starts the robot code with a simulated flywheel. The motor, the number of motors, the ratio and the encoder come from the robot setup. After a change of the setup, the simulated OpMode restarts.
 
-| Value | Source |
+| value | source |
 |---|---|
 | goBILDA: 0.144 Nm, 9.2 A, 0.25 A, 5400 RPM without load | goBILDA data. 5400 RPM is their test |
 | REV HD Hex: 0.105 Nm, 8.5 A, 0.4 A, 6000 RPM | REV data |
@@ -230,9 +230,9 @@ Hub PIDF logs can validate gains, but they cannot fit the model.
 
 The simulator does not have motor heat, belt slip or other motors on the battery. No value comes from a robot with this tool. Use the simulator to try the tool, not to get gains.
 
-## Problems
+## problems
 
-| Message or symptom | Solution |
+| message or symptom | solution |
 |---|---|
 | the encoder does not move | Examine the encoder cable and the motor name. |
 | wrong direction | Change `reversed` or `encoderReversed`. |
