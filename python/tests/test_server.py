@@ -1,5 +1,7 @@
 import http.client
 import json
+import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -49,6 +51,22 @@ def test_licenses_and_versions_agree():
     root = Path(__file__).parents[2]
     assert (root / "LICENSE").read_text("utf-8").strip() in (root / "python/src/mosso/web/LICENSES.txt").read_text("utf-8")
     assert f'VERSION = "{__version__}"' in (root / "core/src/main/java/mosso/flywheel/TunerApi.java").read_text("utf-8")
+
+
+@pytest.mark.parametrize("step,new", [("patch", "1.2.10"), ("minor", "1.3.0"), ("major", "2.0.0"), ("big", None)])
+def test_set_version_changes_both_files(tmp_path, step, new):
+    script = Path(__file__).parents[2] / "scripts/set_version.py"
+    files = {"core/src/main/java/mosso/flywheel/TunerApi.java": 'String VERSION = "{}";\n', "python/src/mosso/__init__.py": '__version__ = "{}"\n'}
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True)
+        (tmp_path / name).write_text(text.format("1.2.9"))
+    (tmp_path / "scripts").mkdir()
+    copy = tmp_path / "scripts/set_version.py"
+    copy.write_bytes(script.read_bytes())
+    p = subprocess.run([sys.executable, copy, step], capture_output=True)
+    assert (p.returncode == 0) == bool(new)
+    for name, text in files.items():
+        assert (tmp_path / name).read_text() == text.format(new or "1.2.9")
 
 
 def test_other_sites_have_no_access(ask):
