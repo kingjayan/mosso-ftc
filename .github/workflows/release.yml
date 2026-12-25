@@ -15,6 +15,7 @@ jobs:
       new: ${{ steps.version.outputs.new }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0}
       - name: a version without a tag is a new release
         id: version
         run: |
@@ -25,6 +26,15 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "new=$([ -z "$tag" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "$v ${tag:-has no tag}"
+      - name: changed code needs a new version
+        if: github.ref == 'refs/heads/main' && steps.version.outputs.new == 'false'
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          if ! git diff --exit-code --stat "v$V" HEAD -- core/src/main ftc/src/main python/src python/pyproject.toml; then
+            echo "::error::the code changed after $V. Run scripts/set_version.py"
+            exit 1
+          fi
   build:
     needs: version
     if: needs.version.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
