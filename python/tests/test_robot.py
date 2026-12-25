@@ -145,7 +145,7 @@ def test_old_result_does_not_change_the_robot_setup(robot, tmp_path):
     (tmp_path / "old").mkdir()
     (tmp_path / "old/result.json").write_text(json.dumps({"id": "old", "config": tuned()}))
     hardware = {"motors": ["shooter"], "reversed": [True]}
-    robot.push(config.merge(config.DEFAULT, {"hardware": hardware}))
+    robot.push(config.merge(config.DEFAULT, {"hardware": hardware, "limits": {"maxRpm": 3500, "maxPower": 0.7}, "motor": {"freeRpm": 5400}}))
     app.post("/api/robot/result", {}, '{"id":"old"}')
     c = robot.config()
     assert c["gains"]["kP"] == 0.002 and c["hardware"]["motors"] == ["shooter"] and c["hardware"]["reversed"] == [True]
@@ -199,6 +199,7 @@ def test_top_speed_uses_its_voltage(robot, tmp_path):
 
 
 def test_second_motor_clears_the_gains(robot, tmp_path):
+    assert c["limits"]["maxRpm"] == 3500 and c["limits"]["maxPower"] == 0.7 and c["motor"]["freeRpm"] == 5400
     app = App(Store(tmp_path), robot.url)
     one = config.merge(tuned(), {"limits": {"maxRpm": 4400}})
     robot.push(one)

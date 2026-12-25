@@ -165,11 +165,11 @@ def drive(c):
 
 
 def for_robot(c, robot):
-    # the gains belong to the motors and the ratio. the motor names and directions belong to the robot.
+    # the gains belong to the motors and the ratio. names, directions, limits and top speed belong to the robot.
     c = check(c)
     if drive(c) != drive(robot):
         raise ValueError("the robot setup has a different motor, ratio or number of motors than this result. Change the robot setup first")
-    return check(merge(c, {"hardware": robot["hardware"]}))
+    return check(merge(c, {"hardware": robot["hardware"], "limits": robot["limits"], "motor": {"freeRpm": robot["motor"]["freeRpm"]}}))
 
 
 def load(path):
