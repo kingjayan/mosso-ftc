@@ -68,6 +68,34 @@ public class FlywheelControllerTest {
     }
 
     @Test
+    public void faultGoesAwayWhenTheWheelTurnsAgain() {
+        FlywheelController f = new FlywheelController(config());
+        f.setTargetVelocity(2500);
+        for (int i = 0; i < 150; i++) f.update(i * 0.01, 0, 12);
+        assertTrue(f.hasEncoderFault());
+        for (int i = 150; i < 180; i++) f.update(i * 0.01, 2500, 12);
+        assertFalse(f.hasEncoderFault());
+        assertTrue(f.atSpeed(10));
+    }
+
+    @Test
+    public void atSpeedWithTimeIgnoresACrossing() {
+        FlywheelController f = new FlywheelController(config());
+        f.setTargetVelocity(3000);
+        boolean ready = false;
+        for (int i = 0; i < 40; i++) {
+            f.update(i * 0.01, 2000 + 50 * i, 12);
+            ready |= f.atSpeed(60, 0.1);
+        }
+        assertFalse(ready);
+        for (int i = 40; i < 55; i++) {
+            f.update(i * 0.01, 3000, 12);
+            ready = f.atSpeed(60, 0.1);
+        }
+        assertTrue(ready);
+    }
+
+    @Test
     public void overspeedCutsPower() {
         FlywheelConfig c = config();
         c.kP = 0;

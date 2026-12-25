@@ -32,12 +32,13 @@ public class ParityTest {
         for (int k = 0; k < cases.length(); k++) {
             JSONObject o = cases.getJSONObject(k);
             FlywheelConfig c = FlywheelConfig.fromJson(o.getJSONObject("config"));
+            JSONArray speed = o.has("hub") ? o.getJSONArray("hub") : hub;
             for (int sign = -1; sign <= 1; sign += 2) {
                 FlywheelController f = new FlywheelController(c);
                 VelocityEstimator e = new VelocityEstimator(c.windowS);
                 for (int i = 0; i < t.length(); i++) {
                     double p = e.update(t.getDouble(i), ticks.getDouble(i));
-                    double tps = c.source == FlywheelConfig.Source.HUB ? hub.getDouble(i) : p;
+                    double tps = c.source == FlywheelConfig.Source.HUB ? speed.getDouble(i) : p;
                     f.setTargetVelocity(sign * goals.getDouble(i));
                     double u = f.update(t.getDouble(i), sign * c.tpsToRpm(tps), volts.getDouble(i));
                     assertEquals(o.getString("name") + " row " + i, sign * o.getJSONArray("expected").getDouble(i), u, 1e-7);

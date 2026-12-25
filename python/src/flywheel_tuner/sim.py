@@ -10,8 +10,8 @@ NK = 25
 MODES = ("regression", "lut", "regression_lut")
 
 # Controller state
-S_FRESH, S_T, S_VEL, S_ACC, S_REF, S_INT, S_OUT, S_STALL, S_FAULT = range(9)
-NS = 9
+S_FRESH, S_T, S_VEL, S_ACC, S_REF, S_INT, S_OUT, S_STALL, S_FAULT, S_TURN = range(10)
+NS = 10
 
 
 @dataclass
@@ -127,10 +127,15 @@ def controller_step(s, k, lx, ly, t, meas, volts, goal):
     if k[GAMMA] != 0 and 6 < volts < 16:
         scale = (k[VNOM] / volts) ** k[GAMMA]
 
-    stalled = s[S_OUT] > 0.3 and abs(s[S_VEL]) < 0.01 * k[MAXRPM]
+    push = s[S_OUT] > 0.3 or (k[HUB] and goal > 0.1 * k[MAXRPM])
+    stalled = push and abs(s[S_VEL]) < 0.01 * k[MAXRPM]
     s[S_STALL] = s[S_STALL] + dt if stalled else 0.0
     if s[S_STALL] > 1.0:
         s[S_FAULT] = 1
+    s[S_TURN] = s[S_TURN] + dt if s[S_FAULT] and abs(s[S_VEL]) > 0.05 * k[MAXRPM] else 0.0
+    if s[S_TURN] > 0.2:
+        s[S_FAULT] = 0
+        s[S_INT] = 0
     if s[S_FAULT]:
         s[S_OUT] = max(k[UMIN], min(k[UMAX], ff * scale))
         return s[S_OUT]
