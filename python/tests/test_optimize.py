@@ -158,3 +158,18 @@ def test_feedback_has_a_limit():
     w = optimize.make_weights()
     f = pipeline.feedback_weights(w, [{"tags": ["slow"]}] * 20)
     assert f["recovery"] == 3 * w["recovery"]
+
+
+def test_one_noise_peak_does_not_change_the_recovery():
+    t = np.arange(0, 6, 0.01)
+    w = np.where(t < 1, 3000 * t, 3000.0)
+    w[(t >= 3) & (t < 3.2)] = 2700
+    z = np.zeros(1)
+
+    def score():
+        return sim.measure(t, w, np.zeros(len(t)), 3000.0, 0.012, np.array([2.999]), 0.0, z, z, True)
+
+    clean = score()
+    assert clean[sim.M_RECOVER] == pytest.approx(0.2, abs=0.02) and clean[sim.M_SETTLE] == pytest.approx(0.99, abs=0.02)
+    w[[180, 500]] = 3040
+    assert score()[sim.M_RECOVER] == clean[sim.M_RECOVER] and score()[sim.M_SETTLE] == clean[sim.M_SETTLE]

@@ -14,6 +14,7 @@ S_FRESH, S_T, S_VEL, S_ACC, S_REF, S_INT, S_OUT, S_STALL, S_FAULT, S_TURN = rang
 NS = 10
 # The ball touches the wheel for this time. The guide gives the source.
 CONTACT = 0.03
+HOLD = 0.2
 
 
 @dataclass
@@ -326,16 +327,32 @@ METRICS = ("rise", "settle", "overshoot", "steady_error", "oscillation", "recove
 SCALES = np.array([0.1, 0.3, 0.01, 0.005, 0.004, 0.08, 0.01, 0.03, 0.5])
 
 
+# Time when the speed enters the band and stays for HOLD. One noise peak later does not count.
+@njit(cache=True)
+def time_in_band(t, w, goal, band, a, end):
+    enter = -1.0
+    for i in range(a, len(t)):
+        if t[i] >= end:
+            break
+        if abs(w[i] / goal - 1) > band:
+            enter = -1.0
+        elif enter < 0:
+            enter = t[i]
+        elif t[i] - enter >= HOLD:
+            return enter
+    return end
+
+
 # Raw metrics of one run: a step at t=0, then shots at shot_t. Times in s, speeds as a share of goal.
 @njit(cache=True)
 def measure(t, w, u, goal, band, shot_t, limit_rise, limit_recover, limit_dip, up):
     n = len(t)
     first = shot_t[0] if len(shot_t) else t[n - 1] + 1e-6
     m = np.zeros(9)
-    rise = settle = first
+    rise = first
+    settle = time_in_band(t, w, goal, band, 0, first)
     risen = False
     peak = 0.0
-    last_out = 0.0
     n1 = 0
     s1 = s2 = eff = pw = 0.0
     for i in range(n):
@@ -347,8 +364,6 @@ def measure(t, w, u, goal, band, shot_t, limit_rise, limit_recover, limit_dip, u
             rise = t[i]
         if risen:
             peak = max(peak, err if up else -err)
-        if abs(err) > band:
-            last_out = t[i]
         if t[i] >= first - 0.6:
             n1 += 1
             s1 += err
@@ -356,8 +371,6 @@ def measure(t, w, u, goal, band, shot_t, limit_rise, limit_recover, limit_dip, u
             pw += u[i]
             if i > 0:
                 eff += abs(u[i] - u[i - 1])
-    if last_out < first - 0.3:
-        settle = last_out
     m[M_RISE] = max(0.0, rise - limit_rise)
     m[M_SETTLE] = max(0.0, settle - limit_rise)
     m[M_OVER] = max(0.0, peak - 0.002)
@@ -373,13 +386,11 @@ def measure(t, w, u, goal, band, shot_t, limit_rise, limit_recover, limit_dip, u
         if a >= n:
             break
         low = w[a]
-        back = shot_t[j]
+        back = time_in_band(t, w, goal, band, a, end)
         for i in range(a, n):
             if t[i] >= end:
                 break
             low = min(low, w[i])
-            if abs(w[i] / goal - 1) > band:
-                back = t[i]
         m[M_RECOVER] += max(0.0, back - shot_t[j] - limit_recover[j]) / ns
         m[M_DIP] += max(0.0, (w[a] - low) / goal - limit_dip[j]) / ns
     return m
