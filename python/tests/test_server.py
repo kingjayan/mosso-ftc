@@ -50,6 +50,7 @@ def test_robot_and_computer_have_the_same_ui_files():
 def test_licenses_and_versions_agree():
     root = Path(__file__).parents[2]
     assert (root / "LICENSE").read_text("utf-8").strip() in (root / "python/src/mosso/web/LICENSES.txt").read_text("utf-8")
+    assert (root / "LICENSE").read_text("utf-8") == (root / "python/LICENSE").read_text("utf-8")
     assert f'VERSION = "{__version__}"' in (root / "core/src/main/java/mosso/flywheel/TunerApi.java").read_text("utf-8")
 
 
