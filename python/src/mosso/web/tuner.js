@@ -178,8 +178,9 @@ function tune() {
       $(id).firstElementChild.innerHTML = ok ? '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><title>complete</title><path d="m3 9.5 4 4 8-9"/></svg>' : n;
     }
   }
-  $('a-version').hidden = !s?.warning;
-  $('a-version').firstChild.textContent = s?.warning || '';
+  $('a-version').hidden = !s?.versionProblem;
+  $('a-version').firstChild.textContent = s?.versionProblem || '';
+  $('a-go').disabled = !!s?.versionProblem;
   $('a-weak').hidden = !(s?.online && !moving(s) && feed.last(4) < 12);
   if (phase != 'run') return;
   const shoot = a.wait?.kind, i = shoot ? 4 : Math.max(0, STAGES.findIndex(x => x[1].test(a.step))), part = a.detail.match(/(\d+)\/(\d+)/);

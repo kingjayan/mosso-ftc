@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from . import __version__, config, data, evaluate, export, feedforward, ident, lut, optimize, pipeline
-from .robot import DEFAULT_URL, Robot, RobotError, other_version
+from .robot import DEFAULT_URL, Robot, RobotError, check_version
 from .store import Store, compare
 
 
@@ -198,8 +198,7 @@ def cmd_auto(a, store):
     if not _confirm(a):
         return 1
     robot = Robot(a.robot, tries=4)
-    if warning := other_version(robot.state(1 << 60)):
-        print("WARNING: " + warning)
+    check_version(robot.state(1 << 60))
     t = AutoTune(store, robot, a.controller or "custom", a.speeds, a.effort, tuple(a.presets.split(",")), not a.no_shooting,
                  a.shoot_seconds, max_refine=a.max_refine, ff_mode=a.ff, voltage=a.voltage, name=a.name, weights=a.weights)
 

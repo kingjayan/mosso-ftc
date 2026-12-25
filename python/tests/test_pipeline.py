@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from plant import Truth, record, steps
 
-from mosso import config, data, pipeline
+from mosso import __version__, config, data, pipeline
 from mosso.robot import Robot, RobotError
 from mosso.store import Store
 
@@ -108,7 +108,7 @@ class FakeRobot(Robot):
         s = self.states.pop(0) if len(self.states) > 1 else self.states[0]
         if isinstance(s, BaseException):
             raise s
-        return {"online": True, "lastRun": "old.csv", "saving": False, "segment": "", "message": "", "mode": "idle", **s}
+        return {"version": __version__, "online": True, "lastRun": "old.csv", "saving": False, "segment": "", "message": "", "mode": "idle", **s}
 
     def _call(self, path, body=None):
         self.sent.append(body["cmd"])

@@ -11,7 +11,7 @@ import numpy as np
 
 from . import __version__, config, data, evaluate, ident, optimize, pipeline
 from .autotune import AutoTune, Cancelled
-from .robot import Robot, RobotError, other_version
+from .robot import Robot, RobotError, check_version, version_problem
 from .sim import replay
 from .store import compare
 
@@ -70,6 +70,7 @@ class App:
             state = robot.state(1 << 60)
             if not state["online"]:
                 raise RobotError(state["message"])
+            check_version(state)
             self.auto = AutoTune(self.store, robot, b.get("controller", "custom"), b.get("speeds") or None, b.get("effort", "normal"),
                                  tuple(b.get("presets") or ("balanced",)), b.get("shooting", True), ff_mode=b.get("ff", "auto"),
                                  voltage=b.get("voltage", "auto"), weights=b.get("weights") or None)
@@ -82,7 +83,7 @@ class App:
                     "weights": optimize.WEIGHTS, "tags": list(pipeline.TAGS), "folder": str(self.store.root.resolve())}
         if path == "/api/robot/state":
             state = self.robot.state(int(q.get("since", 0)))
-            return {**state, "warning": other_version(state)}
+            return {**state, "versionProblem": version_problem(state)}
         if path == "/api/robot/config":
             return self.robot.setup()
         if path == "/api/robot/setup":
@@ -123,6 +124,8 @@ class App:
         if path == "/api/robot/command":
             if self.auto_active() and b.get("cmd") not in ("mark", "next", "stop"):
                 raise ValueError("auto tune controls the robot")
+            if b.get("cmd") == "start":
+                check_version(self.robot.state(1 << 60))
             self.robot.command(**b)
             return {"ok": True}
         if path == "/api/robot/pull":

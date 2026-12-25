@@ -6,7 +6,7 @@ import pytest
 
 from mosso import config
 from mosso.autotune import AutoTune
-from mosso.robot import NoConnection, Robot, RobotError
+from mosso.robot import NoConnection, Robot, RobotError, version_problem
 from mosso.server import App
 from mosso.store import Store
 
@@ -59,6 +59,28 @@ def test_balls_out_before_the_test_after_shots(tmp_path, monkeypatch):
     monkeypatch.setattr("mosso.pipeline.validate", lambda *a: r)
     monkeypatch.setattr("mosso.pipeline.refine", lambda *a, **k: r)
     assert auto._shoot(r) is r and asked == ["shoot", "rate", "clear"]
+
+
+@pytest.mark.parametrize("computer,there,fix", [
+    ("0.2.1", "0.2.0", ""), ("0.2.0", "0.2.9", ""), ("1.4.0", "1.0.2", ""),
+    ("0.3.0", "0.2.0", "Install mosso 0.3.0 on the robot"), ("0.2.0", None, "Install mosso 0.2.0 on the robot"),
+    ("0.2.0", "0.10.0", "pip install mosso==0.10.0"), ("0.9.0", "1.0.0", "pip install mosso==1.0.0"), ("2.0.0", "1.9.0", "Install mosso 2.0.0 on the robot"),
+])
+def test_only_a_breaking_version_is_a_problem(monkeypatch, computer, there, fix):
+    monkeypatch.setattr("mosso.robot.__version__", computer)
+    problem = version_problem({"version": there})
+    assert fix in problem and bool(problem) == bool(fix)
+
+
+def test_other_version_cannot_start_but_can_stop(robot, tmp_path, monkeypatch):
+    app = App(Store(tmp_path / "runs"), robot.url)
+    monkeypatch.setattr("mosso.robot.__version__", "99.0.0")
+    with pytest.raises(RobotError, match="do not work together"):
+        app.post("/api/robot/command", {}, '{"cmd":"start","plan":"characterize"}')
+    with pytest.raises(RobotError, match="do not work together"):
+        app.post("/api/auto/start", {}, '{"clear":true}')
+    assert app.auto is None and robot.state()["mode"] == "idle"
+    app.post("/api/robot/command", {}, '{"cmd":"stop"}')
 
 
 def test_plan_stops_without_beats(robot):

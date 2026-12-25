@@ -83,6 +83,7 @@ def test_weak_battery_and_own_motor(page, serve):
     page.goto(s.url)
     page.get_by_text("The battery is weak").wait_for()
     page.get_by_text("The robot has an old mosso version").wait_for()
+    assert page.locator("#a-go").is_disabled()
     page.click("#setup-open")
     page.locator("#setup[open]").wait_for()
     assert page.locator("#c-motor").input_value() == "my-motor"

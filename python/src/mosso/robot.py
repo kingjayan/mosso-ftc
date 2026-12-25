@@ -1,6 +1,7 @@
 import contextlib
 import http.client
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -20,11 +21,24 @@ class NoConnection(RobotError):
     pass
 
 
-def other_version(state):
+def _series(version):
+    # before 1.0 the middle number breaks. after 1.0 the first.
+    m = re.match(r"(\d+)\.(\d+)\.\d+", version or "")
+    major, minor = (int(m[1]), int(m[2])) if m else (0, 0)
+    return (major, 0 if major else minor)
+
+
+def version_problem(state):
     there = state.get("version")
-    if there == __version__:
+    if _series(there) == _series(__version__):
         return ""
-    return f"The robot has {f'mosso {there}' if there else 'an old mosso version'}. This computer has mosso {__version__}. Install the same version on both."
+    fix = f"Run pip install mosso=={there} on this computer." if _series(there) > _series(__version__) else f"Install mosso {__version__} on the robot."
+    return f"The robot has {f'mosso {there}' if there else 'an old mosso version'}. This computer has mosso {__version__}. They do not work together. {fix}"
+
+
+def check_version(state):
+    if problem := version_problem(state):
+        raise RobotError(problem)
 
 
 class Robot:
@@ -103,6 +117,7 @@ class Robot:
         state = self.state(1 << 60)
         if not state["online"]:
             raise RobotError(state["message"])
+        check_version(state)
         old = state["lastRun"]
         self.command(cmd="start", plan=plan, **args)
         try:
