@@ -21,7 +21,7 @@ def java(c, package="org.firstinspires.ftc.teamcode", name="TunedFlywheel"):
         ("encoder", json.dumps(h["encoder"])),
         ("encoderReversed", str(bool(h["encoderReversed"])).lower()), ("brake", str(bool(h["brake"])).lower()),
         ("motorModel", json.dumps(m["model"])),
-        ("ticksPerRev", _n(m["ticksPerRev"])), ("gearRatio", _n(m["gearRatio"])), ("freeRpm", _n(m["freeRpm"])),
+        ("ticksPerRev", _n(m["ticksPerRev"])), ("gearRatio", _n(m["gearRatio"])), ("motorRatio", _n(m["motorRatio"])), ("freeRpm", _n(m["freeRpm"])),
         ("maxRpm", _n(l["maxRpm"])), ("minPower", _n(l["minPower"])), ("maxPower", _n(l["maxPower"])), ("minVolts", _n(l["minVolts"])),
         ("controller", "FlywheelConfig.Controller." + c["controller"].upper()),
         *[(k, _n(g[k])) for k in ("kP", "kI", "kD", "iZone", "iMax")],

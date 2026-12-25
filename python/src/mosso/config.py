@@ -10,7 +10,7 @@ DEFAULT = {
     "schema": SCHEMA,
     "name": "untuned",
     "hardware": {"motors": ["flywheel"], "reversed": [False], "encoder": "", "encoderReversed": False, "brake": False},
-    "motor": {"model": "gobilda-5203-6000", "ticksPerRev": 28.0, "gearRatio": 1.0, "freeRpm": 6000.0},
+    "motor": {"model": "gobilda-5203-6000", "ticksPerRev": 28.0, "gearRatio": 1.0, "motorRatio": 1.0, "freeRpm": 6000.0},
     "limits": {"maxRpm": 5000.0, "minPower": 0.0, "maxPower": 1.0, "minVolts": 9.0},
     "controller": "custom",
     "gains": {"kP": 0.0, "kI": 0.0, "kD": 0.0, "iZone": 0.0, "iMax": 0.2},
@@ -35,8 +35,18 @@ def merge(base, extra):
     return out
 
 
-def new(model="gobilda-5203-6000", ratio=1.0, max_rpm=None, encoder_ticks=None, encoder_on_flywheel=False, free_rpm=None, **sections):
-    # ratio = flywheel turns for each motor turn. free_rpm and encoder_ticks describe a motor that is not in the list.
+def at_12_volts(rpm, volts):
+    # motor speed without load is in proportion to voltage.
+    rpm, volts = float(rpm), float(volts)
+    if not 0 < rpm < math.inf:
+        raise ValueError("the motor top speed must be more than 0")
+    if not 6 <= volts <= 16:
+        raise ValueError("the voltage of the motor top speed must be from 6 to 16 V")
+    return rpm * 12 / volts
+
+
+def new(model="gobilda-5203-6000", ratio=1.0, max_rpm=None, encoder_ticks=None, encoder_on_flywheel=False, free_rpm=None, free_volts=12.0, **sections):
+    # ratio = flywheel turns for each motor turn. free_rpm = motor speed with no load at free_volts.
     profile = motors().get(model)
     if profile is None:
         if not (free_rpm and encoder_ticks):
@@ -44,12 +54,13 @@ def new(model="gobilda-5203-6000", ratio=1.0, max_rpm=None, encoder_ticks=None, 
         profile = {}
     if not ratio > 0:
         raise ValueError("ratio must be more than 0")
-    free = float(free_rpm or profile["free_rpm"]) * ratio
+    free = (at_12_volts(free_rpm, free_volts) if free_rpm else profile["free_rpm"]) * ratio
     c = merge(DEFAULT, sections)
     c["motor"] = {
         "model": model,
         "ticksPerRev": float(encoder_ticks or profile["ticks_per_rev"]),
         "gearRatio": 1.0 if encoder_on_flywheel else float(ratio),
+        "motorRatio": float(ratio),
         "freeRpm": free,
     }
     c["limits"]["maxRpm"] = float(max_rpm or 0.8 * free)
@@ -79,7 +90,7 @@ def problems(c):
     m, lim, f, lut = c["motor"], c["limits"], c["filter"], c["lut"]
     if len(c["hardware"]["motors"]) != len(c["hardware"]["reversed"]) or not c["hardware"]["motors"]:
         out.append("hardware.reversed must have one value for each motor")
-    if not (m["ticksPerRev"] > 0 and m["gearRatio"] > 0 and m["freeRpm"] > 0):
+    if not (m["ticksPerRev"] > 0 and m["gearRatio"] > 0 and m["motorRatio"] > 0 and m["freeRpm"] > 0):
         out.append("motor values must be more than 0")
     if not lim["maxRpm"] > 0:
         out.append("limits.maxRpm must be more than 0")
@@ -137,17 +148,27 @@ def check(c):
     bad = unknown(c, DEFAULT)
     if bad:
         raise ValueError("config: " + "; ".join(bad))
+    old = "motorRatio" not in c.get("motor", {})
     c = merge(DEFAULT, c)
+    if old:
+        c["motor"]["motorRatio"] = c["motor"]["gearRatio"]
     p = problems(c)
     if p:
         raise ValueError("config: " + "; ".join(p))
     return c
 
 
+def drive(c):
+    # the parts that make old gains and old data wrong when they change.
+    m = c["motor"]
+    return m["model"], *(round(m[k], 6) for k in ("ticksPerRev", "gearRatio", "motorRatio")), len(c["hardware"]["motors"])
+
+
 def for_robot(c, robot):
-    # the gains belong to one motor and ratio. the motor names and directions belong to the robot.
-    if any(not math.isclose(c["motor"][k], robot["motor"][k], rel_tol=1e-6) for k in ("ticksPerRev", "gearRatio", "freeRpm")):
-        raise ValueError("the robot setup has a different motor or ratio than this result. Change the robot setup first")
+    # the gains belong to the motors and the ratio. the motor names and directions belong to the robot.
+    c = check(c)
+    if drive(c) != drive(robot):
+        raise ValueError("the robot setup has a different motor, ratio or number of motors than this result. Change the robot setup first")
     return check(merge(c, {"hardware": robot["hardware"]}))
 
 

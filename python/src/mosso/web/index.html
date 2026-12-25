@@ -54,7 +54,9 @@ main>section{max-width:1080px;margin:0 auto}
 .badge{font-size:14px;font-weight:600;padding:5px 12px;border-radius:99px;background:var(--badge);color:var(--badge-ink);white-space:nowrap}
 .badge.real{background:var(--real);color:var(--real-ink)}
 .empty{display:grid;gap:14px;justify-items:start;padding:32px;border-radius:var(--r-m);background:var(--well)}
+#c-dir h3{display:inline-block}
 .motor{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:12px;align-items:center}
+@media(max-width:560px){.motor{grid-template-columns:1fr 44px;padding-bottom:8px}.motor input{grid-column:1/-1}.motor .seg{justify-self:start}}
 .rate{display:flex;gap:8px}.rate .chip{width:48px;padding:0}
 @media(max-width:1180px){.split{grid-template-columns:minmax(0,1fr)}.toy{display:none}}
 @media(max-width:820px){
@@ -160,9 +162,11 @@ main>section:not(#p-tune,#p-view),#p-tune>div,#p-view>*{animation:rise .34s var(
 <dialog id="setup" aria-labelledby="setup-h"><form class="stack">
   <h2 id="setup-h">robot setup</h2>
   <label class="f">motor<select id="c-motor"></select></label>
-  <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><label class="f">flywheel turns for each motor turn<input id="c-ratio" type="number" step="any" min="0"></label><label class="f">maximum flywheel RPM<input id="c-max" type="number" min="0" step="any" placeholder="80 % of free speed"></label></div>
-  <div class="stack tight"><h3>motors in the robot configuration</h3><div class="stack tight" id="c-motors"></div><div><button type="button" class="key" id="c-add">add motor</button></div></div>
-  <p class="note" id="c-warn" hidden><span>A new motor or ratio clears the gains on the robot.</span></p>
+  <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><label class="f">flywheel turns for each motor turn<input id="c-ratio" type="number" step="any" min="0"></label><div class="f"><div><label for="c-max">flywheel speed limit, RPM</label></div><input id="c-max" type="number" min="0" step="any" placeholder="80 % of top speed"></div>
+    <div class="f"><div><label for="c-free">motor top speed, RPM</label></div><input id="c-free" type="number" min="0" step="any"></div><div class="f"><div><label for="c-volts">at battery voltage, V</label></div><input id="c-volts" type="number" min="6" max="16" step="any"></div></div>
+  <p class="note" id="c-odd" hidden><span></span></p>
+  <div class="stack tight"><div id="c-dir"><h3>motors on this flywheel</h3></div><div class="stack tight" id="c-motors"></div><div><button type="button" class="key" id="c-add">add motor</button></div></div>
+  <p class="note" id="c-warn" hidden><span>A new motor, ratio or number of motors clears the gains on the robot.</span></p>
   <div class="row"><button class="key main" id="c-send">send to robot</button><button type="button" class="key" data-close>cancel</button></div>
 </form></dialog>
 

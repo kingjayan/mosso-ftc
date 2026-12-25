@@ -130,6 +130,25 @@ function testList(el, speeds, feed) {
   return allow;
 }
 
+// fixed, so a dialog cannot cut it.
+function tip(el, text) {
+  const t = document.createElement('span'), id = 'tip' + document.querySelectorAll('.tip').length;
+  t.className = 'tip';
+  t.innerHTML = `<button type="button" aria-label="more information" aria-describedby="${id}">i</button><span role="tooltip" id="${id}">${esc(text)}</span>`;
+  const [b, s] = t.children;
+  const show = () => {
+    const r = b.getBoundingClientRect(), up = r.top > s.offsetHeight + 20;
+    s.style.left = Math.max(16, Math.min(innerWidth - s.offsetWidth - 16, r.left - 24)) + 'px';
+    s.style.top = (up ? r.top - s.offsetHeight - 10 : r.bottom + 10) + 'px';
+    t.classList.add('on');
+  };
+  const hide = () => t.classList.remove('on');
+  t.onpointerenter = b.onfocus = b.onclick = show;
+  t.onpointerleave = b.onblur = hide;
+  b.onkeydown = e => { if (e.key == 'Escape' && t.classList.contains('on')) { e.preventDefault(); e.stopPropagation(); hide(); } };
+  el.append(t);
+}
+
 function segment(el, options, value, change) {
   el.className = 'seg';
   el.setAttribute('role', 'group');

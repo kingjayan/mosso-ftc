@@ -295,7 +295,8 @@ public final class TunerSession {
         if (lowTime > 0.25) return "low battery";
         boolean pushing = power > 0.2 || (Double.isNaN(power) && target > 0.1 * top);
         stallTime = pushing && Math.abs(rpm) < 0.01 * top ? stallTime + dt : 0;
-        if (stallTime > 1.0 || (target > 0 && controller.hasEncoderFault())) return "the encoder does not move";
+        if (stallTime > 1.0 || (target > 0 && controller.hasEncoderFault()))
+            return "the encoder does not move" + (config.motors.length > 1 ? ". If the motors push against each other, change the direction of one motor" : "");
         wrongTime = pushing && rpm < -0.03 * top ? wrongTime + dt : 0;
         if (wrongTime > 0.2) return "wrong direction. Change reversed or encoderReversed";
         return null;

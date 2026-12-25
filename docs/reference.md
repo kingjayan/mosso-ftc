@@ -89,6 +89,9 @@ integral = integral + kI * error * dt
 | maxAccel | RPM/s | 0 = no speed profile |
 | windowS, velocityTauS, derivativeTauS | s | A larger value gives less noise and more delay. |
 | gearRatio | turns / turn | Flywheel turns for each encoder turn |
+| motorRatio | turns / turn | Flywheel turns for each motor turn |
+| freeRpm | RPM | Flywheel speed at 12 V without load |
+| maxRpm | RPM | Speed limit of the flywheel. Voltage does not change it |
 
 With `minPower` 0, the flywheel slows down only by friction.
 

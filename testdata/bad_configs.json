@@ -2,6 +2,7 @@
   {"motor": {"freeRpm": 0}},
   {"motor": {"ticksPerRev": 0}},
   {"motor": {"gearRatio": -1}},
+  {"motor": {"motorRatio": 0}},
   {"limits": {"maxRpm": 0}},
   {"limits": {"maxPower": 1.2}},
   {"limits": {"minPower": 0.1}},

@@ -91,14 +91,20 @@ Click **change setup**. If the page cannot find your motor, click **robot setup*
 |---|---|
 | motor | Your motor. If it is not in the list, see the table below. |
 | flywheel turns for each motor turn | 1 if the flywheel is directly on the motor. 2 if the flywheel turns two times for each motor turn. |
-| maximum flywheel RPM | The tuner does not go above this speed. Keep the value if you are not sure. |
-| motors in the robot configuration | The name from the robot configuration. Capital letters are important. |
+| flywheel speed limit, RPM | The tuner stays below this flywheel speed. It is a safety limit. Keep the value if you are not sure. |
+| motor top speed, RPM | The speed of the motor shaft at full power without load. The page enters the value from the data sheet. If you measured it, enter your value. |
+| at battery voltage, V | The battery voltage during your measurement. For a data sheet value, use 12. |
+| motors on this flywheel | The name of each motor from the robot configuration, and its direction. Capital letters are important. |
+
+Both speeds are in RPM. If you have ticks per second, calculate `RPM = ticks per second x 60 / encoder ticks for each turn`.
+
+The top speed of a motor is in proportion to the voltage, so the tool converts it to 12 V: 5850 RPM at 13 V is 5400 RPM at 12 V. The tool uses it for the power of the first tests and for the start of the model fit. The final gains come from the measured data.
 
 Click **send to robot**. Then stop the OpMode and start it again.
 
 | case | what to do |
 |---|---|
-| Two motors on one shaft | Add both motors. Set **reverse** for each motor. |
+| Two motors on one flywheel | Click **add second motor**. Two motors that face each other usually need opposite directions: one **forward** and one **reverse**. Use the same motor type for both. If you do not know the directions, set up one motor at a time, hold **hold to start**, look at the flywheel, and click **stop**. |
 | External encoder | `mosso new --encoder <port name> --encoder-ticks <ticks>`, then `mosso robot push flywheel.json`. |
 | Motor that is not in `mosso motors` | `mosso new --motor <your name> --free-rpm <RPM> --encoder-ticks <ticks>`, then `mosso robot push flywheel.json`. |
 | Phone as Robot Controller | Its address is `192.168.49.1`. A Control Hub has `192.168.43.1`. Use `mosso serve --robot 192.168.49.1:8080`, or set the environment variable `MOSSO_ROBOT` to the address. |
@@ -238,7 +244,7 @@ On Windows, use `gradlew.bat` in place of `./gradlew`. Do not use gains from the
 
 | message or symptom | solution |
 |---|---|
-| the encoder does not move | Examine the encoder cable and the motor name. |
+| the encoder does not move | Examine the encoder cable and the motor name. With two motors, make sure that they push the same way. |
 | wrong direction | Change `reversed` or `encoderReversed`. |
 | low battery | Charge the battery. The limit is `minVolts`. |
 | ... is not known | A name in the config is wrong. Capital letters are important. |

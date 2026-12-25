@@ -54,9 +54,9 @@ def test_export_and_validate(lab, capsys):
 def test_new_config_for_an_own_motor(tmp_path):
     out = tmp_path / "f.json"
     assert main(["new", "--motor", "my-motor", "--ratio", "2", "-o", str(out)]) == 1
-    assert main(["new", "--motor", "my-motor", "--free-rpm", "4000", "--encoder-ticks", "100", "--ratio", "2", "--names", "a, b", "--reversed", "false,1", "-o", str(out)]) == 0
+    assert main(["new", "--motor", "my-motor", "--free-rpm", "4300", "--free-volts", "12.9", "--encoder-ticks", "100", "--ratio", "2", "--names", "a, b", "--reversed", "false,1", "-o", str(out)]) == 0
     c = config.load(out)
-    assert c["motor"] == {"model": "my-motor", "ticksPerRev": 100, "gearRatio": 2, "freeRpm": 8000}
+    assert c["motor"] == {"model": "my-motor", "ticksPerRev": 100, "gearRatio": 2, "motorRatio": 2, "freeRpm": 8000}
     assert c["hardware"]["reversed"] == [False, True] and c["hardware"]["motors"] == ["a", "b"]
     with pytest.raises(SystemExit):
         main(["new", "--reversed", "yes", "-o", str(out)])

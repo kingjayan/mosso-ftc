@@ -50,9 +50,9 @@ final class SimPlant implements FlywheelIO {
         boolean rev = c.motorModel.startsWith("rev-");
         boolean known = rev || c.motorModel.startsWith("gobilda-");
         double stallNm = rev ? 0.105 : 0.1442, stallAmps = rev ? 8.5 : 9.2, freeAmps = rev ? 0.4 : 0.25;
-        double free = (rev ? 6000 : known ? 5400 : c.freeRpm) * RPM;
+        double free = (rev ? 6000 : known ? 5400 : c.freeRpm / c.motorRatio) * RPM;
         count = c.motors.length;
-        ratio = known ? c.freeRpm / 6000 : 1;
+        ratio = c.motorRatio;
         ticks = c.ticksPerRev / c.gearRatio;
         ohms = RATED_VOLTS / stallAmps;
         ke = (RATED_VOLTS - freeAmps * ohms) / free;

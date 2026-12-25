@@ -177,8 +177,7 @@ def physical(c, p):
     if not m:
         return {}
     count = len(c["hardware"]["motors"])
-    ratio = c["motor"]["freeRpm"] / m["free_rpm"]
-    nm_per_volt = m["stall_nm"] * count / ratio / m["volts"]
+    nm_per_volt = m["stall_nm"] * count / c["motor"]["motorRatio"] / m["volts"]
     rad = np.pi / 30
     inertia = nm_per_volt / (p.a * rad)
     return {

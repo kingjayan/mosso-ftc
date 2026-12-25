@@ -11,8 +11,12 @@ from mosso.server import App
 from mosso.store import Store
 
 
-@pytest.mark.parametrize("controller", ["custom", "hub"])
-def test_auto_tune_on_the_simulated_robot(robot, tmp_path, controller):
+@pytest.mark.parametrize("controller,count", [("custom", 1), ("hub", 1), ("custom", 2)])
+def test_auto_tune_on_the_simulated_robot(robot, tmp_path, controller, count):
+    if count == 2:
+        hardware = {"motors": ["a", "b"], "reversed": [False, True]}
+        App(Store(tmp_path), robot.url).setup({"motor": "gobilda-5203-6000", "ratio": 1, "freeRpm": 5850, "freeVolts": 13, "hardware": hardware})
+        time.sleep(1)
     auto = AutoTune(Store(tmp_path / "runs"), robot, controller, [2500, 3300, 4200], "quick", ("balanced",), False, countdown=0)
     auto.run()
     assert auto.status["error"] is None
@@ -92,7 +96,7 @@ def test_plan_stops_without_beats(robot):
 
 def test_setup_keeps_or_clears_gains(robot, tmp_path):
     app = App(Store(tmp_path), robot.url)
-    robot.push(tuned())
+    robot.push(config.merge(tuned(), {"hardware": {"motors": ["x", "y"], "reversed": [False, False]}}))
     b = {"motor": "gobilda-5203-6000", "ratio": 1, "maxRpm": 4500, "hardware": {"motors": ["a", "b"], "reversed": [False, True]}}
     assert app.setup(b) == {"cleared": False}
     c = robot.config()
@@ -111,7 +115,7 @@ def test_old_result_does_not_change_the_robot_setup(robot, tmp_path):
     c = robot.config()
     assert c["gains"]["kP"] == 0.002 and c["hardware"]["motors"] == ["shooter"] and c["hardware"]["reversed"] == [True]
     robot.push(config.new("gobilda-5203-6000", 1.5))
-    with pytest.raises(ValueError, match="different motor or ratio"):
+    with pytest.raises(ValueError, match="different motor, ratio"):
         app.post("/api/robot/result", {}, '{"id":"old"}')
 
 
@@ -139,4 +143,34 @@ def test_setup_keeps_an_own_motor(robot, tmp_path):
     b = {"motor": "my-motor", "ratio": 1, "maxRpm": 2500, "hardware": {"motors": ["a"], "reversed": [False]}}
     assert app.setup(b) == {"cleared": False}
     assert app.setup({**b, "ratio": 1.5}) == {"cleared": True}
-    assert robot.config()["motor"] == {"model": "my-motor", "ticksPerRev": 100, "gearRatio": 1.5, "freeRpm": 6000}
+    assert robot.config()["motor"] == {"model": "my-motor", "ticksPerRev": 100, "gearRatio": 1.5, "motorRatio": 1.5, "freeRpm": 6000}
+    assert app.setup({**b, "ratio": 1.5, "freeRpm": 4200, "freeVolts": 12.6}) == {"cleared": False}
+    assert robot.config()["motor"]["freeRpm"] == pytest.approx(6000)
+
+
+def test_top_speed_uses_its_voltage(robot, tmp_path):
+    app = App(Store(tmp_path), robot.url)
+    robot.push(tuned())
+    b = {"motor": "gobilda-5203-6000", "ratio": 1, "maxRpm": 5000, "freeRpm": 5850, "freeVolts": 13, "hardware": {"motors": ["a"], "reversed": [False]}}
+    assert app.setup(b) == {"cleared": False}
+    c = robot.config()
+    assert c["motor"]["freeRpm"] == pytest.approx(5400) and c["limits"]["maxRpm"] == 5000 and c["gains"]["kP"] == 0.002
+    assert app.setup({**b, "ratio": 1.5}) == {"cleared": True}
+    s = app.get("/api/robot/setup", {})
+    assert s["ratio"] == 1.5 and s["freeRpm"] == pytest.approx(5400) and robot.config()["motor"]["freeRpm"] == pytest.approx(8100)
+    for bad in ({"freeRpm": -1}, {"freeVolts": 120}):
+        with pytest.raises(ValueError, match="top speed"):
+            app.setup({**b, **bad})
+
+
+def test_second_motor_clears_the_gains(robot, tmp_path):
+    app = App(Store(tmp_path), robot.url)
+    one = config.merge(tuned(), {"limits": {"maxRpm": 4400}})
+    robot.push(one)
+    b = {"motor": "gobilda-5203-6000", "ratio": 1, "hardware": {"motors": ["a", "b"], "reversed": [False, True]}}
+    assert app.setup(b) == {"cleared": True}
+    c = robot.config()
+    assert c["gains"]["kP"] == 0 and c["feedforward"]["kV"] == 0 and c["limits"]["maxRpm"] == 4400 and c["hardware"]["reversed"] == [False, True]
+    with pytest.raises(ValueError, match="number of motors"):
+        robot.push_result(one)
+    assert app.setup({**b, "hardware": {"motors": ["a", "c"], "reversed": [True, False]}}) == {"cleared": False}

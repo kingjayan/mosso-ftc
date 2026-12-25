@@ -2,7 +2,7 @@ import contextlib
 import hashlib
 
 from . import data, evaluate, export, feedforward, ident, lut, optimize, report
-from .config import check, merge
+from .config import check, drive
 from .store import compare
 
 TAGS = {"slow": ("settle", "recovery", "rise"), "noisy": ("effort", "oscillation"), "overshoot": ("overshoot",),
@@ -73,12 +73,12 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
     if drop is not None and not 0 < drop <= 0.5:
         raise ValueError("the shot drop must be more than 0 and not more than 0.5, for example 0.12")
     say("identify", 0.0)
-    c = merge(runs[-1].config if base is None else base, {})
+    c = check(runs[-1].config if base is None else base)
     if len({r.simulated for r in runs}) > 1:
         raise ValueError("some files are from a simulated robot and some are from a real robot. Select one type")
     for r in runs:
-        if _setup(r.config) != _setup(c):
-            raise ValueError(f"{r.name} has a different motor, ratio or encoder. Select files from one robot setup")
+        if drive(r.config) != drive(c):
+            raise ValueError(f"{r.name} has a different motor, ratio, encoder or number of motors. Select files from one robot setup")
     if controller:
         c["controller"] = controller
     ch = characterize(runs, c["voltage"]["nominal"], voltage)
@@ -137,10 +137,6 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
     for r in runs:
         attach(result, r, model)
     return finish(store, result, previous)
-
-
-def _setup(c):
-    return *(c["motor"][k] for k in ("freeRpm", "gearRatio", "ticksPerRev")), len(c["hardware"]["motors"])
 
 
 def _clean(o):

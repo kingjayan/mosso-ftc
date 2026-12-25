@@ -49,7 +49,7 @@ def cmd_motors(a, store):
 def cmd_new(a, store):
     hw = {"motors": a.names, "reversed": a.reversed or [False] * len(a.names),
           "encoder": a.encoder or "", "encoderReversed": a.encoder_reversed, "brake": False}
-    c = config.new(a.motor, a.ratio, a.max_rpm, a.encoder_ticks, a.encoder_on_flywheel, a.free_rpm, hardware=hw)
+    c = config.new(a.motor, a.ratio, a.max_rpm, a.encoder_ticks, a.encoder_on_flywheel, a.free_rpm, a.free_volts, hardware=hw)
     config.save(c, a.out)
     print(f"wrote {a.out}")
 
@@ -258,7 +258,8 @@ def main(argv=None):
     add("motors", cmd_motors, "show the motor profiles")
     s = add("new", cmd_new, "make a robot config")
     s.add_argument("--motor", default="gobilda-5203-6000", help="a name from mosso motors, or your own name with --free-rpm and --encoder-ticks")
-    s.add_argument("--free-rpm", type=float, help="motor speed with no load at 12 V")
+    s.add_argument("--free-rpm", type=float, help="motor speed with no load, in RPM")
+    s.add_argument("--free-volts", type=float, default=12.0, help="battery voltage for --free-rpm. Default: 12")
     s.add_argument("--ratio", type=float, default=1.0, help="flywheel turns for each motor turn")
     s.add_argument("--max-rpm", type=float)
     s.add_argument("--names", type=_names, default=["flywheel"], help="motor names in the robot configuration")

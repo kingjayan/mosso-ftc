@@ -104,14 +104,23 @@ function onLive(f, fresh) {
   tune();
 }
 
+const TIPS = {
+  max: 'The tuner keeps the flywheel below this speed. It is a safety limit in RPM of the flywheel, not in ticks per second. Battery voltage does not change it.',
+  free: 'The speed of the motor shaft at full power without load. Use RPM, not ticks per second. RPM = ticks per second x 60 / encoder ticks for each turn.',
+  volts: 'The battery voltage at which you measured the top speed. A data sheet uses 12 V. The tool converts the speed to 12 V.',
+  dir: 'All motors must push the flywheel the same way. Two motors that face each other usually need opposite directions.'
+};
 async function readConfig() {
   cfg = await api('robot/config');
   const h = await api('robot/setup');
   feed.max = knob.max = cfg.limits.maxRpm;
   knob.set(knob.target, 1);
-  $('facts').innerHTML = [['motor', motors[h.motor]?.name || h.motor], ['ratio', num(h.ratio)], ['maximum', Math.round(h.maxRpm) + ' RPM'],
+  $('facts').innerHTML = [['motor', motors[h.motor]?.name || h.motor], ['ratio', num(h.ratio)], ['motor top speed', `${Math.round(h.freeRpm)} RPM at ${num(h.freeVolts)} V`], ['speed limit', Math.round(h.maxRpm) + ' RPM'],
     [h.motors.length > 1 ? 'names' : 'name', h.motors.map((m, i) => m + (h.reversed[i] ? ' (reversed)' : '')).join(', ')], ['gains', isTuned(cfg) ? cfg.name : 'none']]
     .map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('');
+  const rows = $('facts').querySelectorAll('dt');
+  tip(rows[2], TIPS.free);
+  tip(rows[3], TIPS.max);
   readConfig.setup = h;
   if ($('g-send').disabled) gains.fill(cfg);
 }
@@ -247,14 +256,19 @@ async function done(a) {
 }
 
 // setup
+for (const [id, t] of [['c-max', TIPS.max], ['c-free', TIPS.free], ['c-volts', TIPS.volts]]) tip(document.querySelector(`label[for=${id}]`).parentNode, t);
+tip($('c-dir'), TIPS.dir);
+const drawAdd = () => { $('c-add').textContent = $('c-motors').children.length > 1 ? 'add motor' : 'add second motor'; };
 function motorRow(name = '', reversed = false) {
   const d = document.createElement('div');
   d.className = 'motor';
-  d.innerHTML = '<input aria-label="motor name" placeholder="motor name"><label class="toggle"><input type="checkbox" class="switch">reverse</label><button type="button" class="key icon" aria-label="remove motor"><svg viewBox="0 0 18 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9h10"/></svg></button>';
+  d.innerHTML = '<input aria-label="motor name" placeholder="motor name"><div></div><button type="button" class="key icon" aria-label="remove motor"><svg viewBox="0 0 18 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9h10"/></svg></button>';
   d.children[0].value = name;
-  d.querySelector('.switch').checked = reversed;
-  d.lastChild.onclick = () => { if ($('c-motors').children.length > 1) d.remove(); };
+  segment(d.children[1], [['', 'forward'], ['1', 'reverse']], reversed ? '1' : '');
+  d.children[1].setAttribute('aria-label', 'direction');
+  d.lastChild.onclick = () => { if ($('c-motors').children.length > 1) d.remove(); setupChanged(); };
   $('c-motors').append(d);
+  setupChanged();
 }
 $('setup-open').onclick = $('setup-early').onclick = act(async () => {
   await readConfig();
@@ -263,27 +277,42 @@ $('setup-open').onclick = $('setup-early').onclick = act(async () => {
   $('c-motor').value = h.motor;
   $('c-ratio').value = +h.ratio.toFixed(6);
   $('c-max').value = h.maxRpm;
+  $('c-free').value = +h.freeRpm.toFixed(1);
+  $('c-volts').value = h.freeVolts;
   $('c-motors').innerHTML = '';
   h.motors.forEach((m, i) => motorRow(m, h.reversed[i]));
-  $('c-warn').hidden = true;
+  setupChanged();
   $('setup').showModal();
 });
-$('c-motor').onchange = $('c-ratio').oninput = () => {
-  const changed = $('c-motor').value != readConfig.setup.motor || Math.abs(+$('c-ratio').value - readConfig.setup.ratio) > 1e-6;
-  if (changed && $('c-warn').hidden) $('c-max').value = '';
-  $('c-warn').hidden = !changed;
+function setupChanged() {
+  const h = readConfig.setup, m = motors[$('c-motor').value], free = +$('c-free').value * 12 / (+$('c-volts').value || 12);
+  const drive = $('c-motor').value != h.motor || Math.abs(+$('c-ratio').value - h.ratio) > 1e-6;
+  $('c-warn').hidden = !drive && $('c-motors').children.length == h.motors.length;
+  const odd = m && free > 0 && (free < .6 * m.free_rpm || free > 1.3 * m.free_rpm);
+  $('c-odd').hidden = !odd;
+  $('c-odd').firstChild.textContent = odd ? `The data sheet of this motor says ${m.free_rpm} RPM at 12 V. Make sure that your value is not in ticks per second.` : '';
+  drawAdd();
+  return drive;
+}
+$('c-motor').onchange = () => {
+  const m = motors[$('c-motor').value], h = readConfig.setup, back = $('c-motor').value == h.motor;
+  $('c-free').value = back ? +h.freeRpm.toFixed(1) : m.free_rpm;
+  $('c-volts').value = 12;
+  $('c-max').value = setupChanged() ? '' : h.maxRpm;
 };
+$('c-ratio').oninput = () => { $('c-max').value = setupChanged() ? '' : readConfig.setup.maxRpm; };
+$('c-free').oninput = $('c-volts').oninput = setupChanged;
 $('c-add').onclick = () => { motorRow(); $('c-motors').lastChild.firstChild.focus(); };
 $('setup').firstChild.onsubmit = act(async e => {
   e.preventDefault();
-  const rows = [...$('c-motors').children].map(d => [d.firstChild.value.trim(), d.querySelector('.switch').checked]).filter(r => r[0]);
+  const rows = [...$('c-motors').children].map(d => [d.firstChild.value.trim(), !!d.children[1].value]).filter(r => r[0]);
   if (!rows.length) throw Error('enter a motor name');
   if (!(+$('c-ratio').value > 0)) throw Error('the ratio must be more than 0');
-  const r = await api('robot/setup', {motor: $('c-motor').value, ratio: +$('c-ratio').value, maxRpm: +$('c-max').value || null, hardware: {motors: rows.map(x => x[0]), reversed: rows.map(x => x[1])}});
+  const r = await api('robot/setup', {motor: $('c-motor').value, ratio: +$('c-ratio').value, maxRpm: +$('c-max').value || null, freeRpm: +$('c-free').value || null, freeVolts: +$('c-volts').value || null, hardware: {motors: rows.map(x => x[0]), reversed: rows.map(x => x[1])}});
   $('setup').close();
   $('g-send').disabled = true;
   await readConfig();
-  toast('setup sent' + (r.cleared ? ', gains cleared' : '') + '. If you changed a motor name or reverse, start the OpMode again.');
+  toast('setup sent' + (r.cleared ? ', gains cleared' : '') + '. If you changed a motor name or direction, start the OpMode again.');
 });
 
 // drive

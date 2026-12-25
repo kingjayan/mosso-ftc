@@ -87,6 +87,16 @@ def test_weak_battery_and_own_motor(page, serve):
     page.click("#setup-open")
     page.locator("#setup[open]").wait_for()
     assert page.locator("#c-motor").input_value() == "my-motor"
+    page.locator("label[for=c-max] + .tip button").hover()
+    page.get_by_role("tooltip").filter(has_text="not in ticks per second").wait_for()
+    page.select_option("#c-motor", "gobilda-5203-6000")
+    assert page.locator("#c-free").input_value() == "6000" and page.locator("#c-odd").is_hidden()
+    page.fill("#c-free", "2800")
+    assert page.locator("#c-odd").is_visible() and page.locator("#c-warn").is_visible()
+    page.select_option("#c-motor", "my-motor")
+    assert page.locator("#c-warn").is_hidden()
+    page.click("#c-add")
+    assert page.locator("#c-warn").is_visible() and page.locator("#c-motors .seg").count() == 2
 
 
 class Offline:

@@ -88,7 +88,8 @@ class App:
             return self.robot.setup()
         if path == "/api/robot/setup":
             c = self.robot.setup()
-            return {**c["hardware"], "motor": c["motor"]["model"], "ratio": self.ratio(c), "maxRpm": c["limits"]["maxRpm"]}
+            return {**c["hardware"], "motor": c["motor"]["model"], "ratio": c["motor"]["motorRatio"], "maxRpm": c["limits"]["maxRpm"],
+                    "freeRpm": c["motor"]["freeRpm"] / c["motor"]["motorRatio"], "freeVolts": 12}
         if path == "/api/data":
             return {"files": self.store.raw_files()}
         if path == "/api/data/view":
@@ -169,25 +170,26 @@ class App:
         return None
 
     def setup(self, b):
-        # new motor values make the old gains wrong, so they are cleared. a different name or direction keeps them.
+        # a new motor, ratio or number of motors makes the old gains wrong, so they are cleared. a different name or direction keeps them.
         old = self.robot.setup()
-        m = old["motor"]
-        same = b["motor"] == m["model"] and abs(float(b["ratio"]) - self.ratio(old)) < 1e-6
+        m, ratio = old["motor"], float(b["ratio"])
+        same = b["motor"] == m["model"] and abs(ratio - m["motorRatio"]) < 1e-6
         hardware = config.merge(old["hardware"], b["hardware"])
+        free = config.at_12_volts(b["freeRpm"], b.get("freeVolts") or 12) if b.get("freeRpm") else None
         if same:
-            c = config.merge(old, {"hardware": hardware, "limits": {"maxRpm": float(b.get("maxRpm") or old["limits"]["maxRpm"])}})
+            c = config.merge(old, {"hardware": hardware, "limits": {"maxRpm": float(b.get("maxRpm") or old["limits"]["maxRpm"])},
+                                   "motor": {"freeRpm": free * ratio if free else m["freeRpm"]}})
+            if len(hardware["motors"]) != len(old["hardware"]["motors"]):
+                same = False
+                c = config.merge(config.DEFAULT, {k: c[k] for k in ("hardware", "motor", "limits")} | {"filter": {"source": c["filter"]["source"]}})
         elif hardware["encoder"]:
             raise ValueError("this robot has an external encoder. Use the command mosso new to change the motor or ratio")
         else:
-            own = {} if b["motor"] in config.motors() else {"free_rpm": m["freeRpm"] / self.ratio(old), "encoder_ticks": m["ticksPerRev"]}
-            c = config.new(b["motor"], float(b["ratio"]), b.get("maxRpm") or None, hardware=hardware, **own)
+            own = {} if b["motor"] in config.motors() else {"encoder_ticks": m["ticksPerRev"]}
+            free = free or (m["freeRpm"] / m["motorRatio"] if own else None)
+            c = config.new(b["motor"], ratio, b.get("maxRpm") or None, free_rpm=free, hardware=hardware, **own)
         self.robot.push(config.check(c))
         return {"cleared": not same}
-
-    @staticmethod
-    def ratio(c):
-        m = config.motors().get(c["motor"]["model"])
-        return c["motor"]["freeRpm"] / m["free_rpm"] if m else c["motor"]["gearRatio"]
 
     def view(self, name, model_id=None, points=1500):
         r = data.read(self.store.raw_path(name))
