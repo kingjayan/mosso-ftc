@@ -88,6 +88,43 @@ def test_robot_address_and_no_keyboard(monkeypatch, capsys):
     assert "no keyboard input" in capsys.readouterr().err
 
 
+def test_auto_asks_again_after_a_wrong_rating(monkeypatch, capsys):
+    from mosso import autotune, robot
+
+    got = []
+
+    class Fake:
+        def __init__(self, *a, **k):
+            self.status = {"step": "", "error": "end", "result": None}
+
+        def say(self, *a):
+            pass
+
+        def answer(self, reply):
+            got.append(reply)
+
+        def run(self):
+            self.on_wait("rate", "Rate this candidate.")
+            return self.status
+
+    monkeypatch.setattr(autotune, "AutoTune", Fake)
+    monkeypatch.setattr(robot.Robot, "state", lambda *a: {"version": __version__})
+    text = iter(["9", "slow", "good", "", "2", "slo", "2", "slow", "y"])
+    monkeypatch.setattr("builtins.input", lambda _: next(text))
+    main(["auto", "--yes"])
+    assert got == [{"action": "refine", "feedback": {"rating": 2, "tags": ["slow"]}}]
+    out = capsys.readouterr().out
+    assert out.count("from 1 to 5") == 2 and "tag slo is not known" in out
+
+
+@pytest.mark.parametrize("args", [("--speeds", "abc"), ("--speeds", "2500,"), ("--weights", "recovery"), ("--weights", "recovery=x")])
+def test_wrong_lists_give_an_example(capsys, args):
+    with pytest.raises(SystemExit):
+        main(["tune", "a.csv", *args])
+    err = capsys.readouterr().err
+    assert "for example" in err and "_" not in err.splitlines()[-1]
+
+
 def test_start_as_a_module():
     assert subprocess.run([sys.executable, "-m", "mosso", "--version"], capture_output=True, text=True).stdout.strip() == __version__
 

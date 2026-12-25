@@ -10,11 +10,17 @@ from .store import Store, compare
 
 
 def _floats(text):
-    return [float(x) for x in text.split(",")]
+    try:
+        return [float(x) for x in text.split(",")]
+    except ValueError:
+        raise argparse.ArgumentTypeError("use numbers with a comma between them, for example 2500,3200") from None
 
 
 def _weights(text):
-    return {k: float(v) for k, v in (p.split("=") for p in text.split(","))}
+    try:
+        return {k: float(v) for k, v in (p.split("=") for p in text.split(","))}
+    except ValueError:
+        raise argparse.ArgumentTypeError("use a name and a number, for example recovery=5,effort=0.5") from None
 
 
 def _names(text):
@@ -207,11 +213,17 @@ def cmd_auto(a, store):
         if kind != "rate":
             t.answer({"action": "continue" if input("Start? [y/N] ").lower() == "y" else "skip"})
             return
-        rating = input("Rating 1-5 (empty = none): ").strip()
-        tags = input(f"Problems ({', '.join(pipeline.TAGS)}; empty = none): ").strip()
+        while True:
+            rating = input("Rating 1-5 (empty = none): ").strip()
+            tags = input(f"Problems ({', '.join(pipeline.TAGS)}; empty = none): ").strip()
+            fb = {"rating": int(rating) if rating.isdecimal() else rating or None, "tags": [x.strip() for x in tags.split(",") if x.strip()]}
+            try:
+                pipeline.feedback_weights(optimize.WEIGHTS, [fb])
+                break
+            except ValueError as e:
+                print(e)
         again = input("Refine again? [y/N] ").lower() == "y"
-        t.answer({"action": "refine" if again else "accept", "feedback": {"rating": int(rating) if rating.isdigit() else None,
-                  "tags": [x.strip() for x in tags.split(",") if x.strip()]}})
+        t.answer({"action": "refine" if again else "accept", "feedback": fb})
 
     t.on_wait = ask
     say = t.say
@@ -261,7 +273,7 @@ def main(argv=None):
     s.add_argument("--free-rpm", type=float, help="motor speed with no load, in RPM")
     s.add_argument("--free-volts", type=float, default=12.0, help="battery voltage for --free-rpm. Default: 12")
     s.add_argument("--ratio", type=float, default=1.0, help="flywheel turns for each motor turn")
-    s.add_argument("--max-rpm", type=float)
+    s.add_argument("--max-rpm", type=float, help="speed limit of the flywheel. Default: 80 %% of its top speed")
     s.add_argument("--names", type=_names, default=["flywheel"], help="motor names in the robot configuration")
     s.add_argument("--reversed", type=_bools, help="1 or 0 for each motor, for example 1,0")
     s.add_argument("--encoder", help="motor port name of an external encoder")

@@ -21,6 +21,8 @@ def feedback_weights(weights, feedback):
     # a tag increases its weights by 50 %, and by 0 to 100 % if there is a rating from 5 to 1. the limit is 3 x.
     out = dict(weights)
     for f in feedback:
+        if (f.get("rating") or 1) not in range(1, 6):
+            raise ValueError("the rating must be from 1 to 5")
         bad = set(f.get("tags", [])) - set(TAGS)
         if bad:
             raise ValueError(f"tag {', '.join(sorted(bad))} is not known. Use: {', '.join(TAGS)}")
