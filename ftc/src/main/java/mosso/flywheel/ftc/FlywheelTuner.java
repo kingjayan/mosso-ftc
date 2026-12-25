@@ -3,6 +3,7 @@ package mosso.flywheel.ftc;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.util.Device;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.json.JSONException;
@@ -18,15 +19,18 @@ import mosso.flywheel.TunerSession;
 public class FlywheelTuner extends LinearOpMode {
     @Override
     public void runOpMode() throws InterruptedException {
+        // Wi-Fi Direct phones have a different address.
+        String page = "http://192.168." + (Device.isRevControlHub() ? 43 : 49) + ".1:8080";
         FlywheelConfig config;
         SdkFlywheelIO io;
         try {
             config = TunerApi.loadConfig(Flywheel.directory());
             io = new SdkFlywheelIO(hardwareMap, config, 0, true);
         } catch (Exception e) {
-            TunerApi.setupError(e.getMessage());
+            TunerApi.setupError(String.valueOf(e.getMessage()));
             telemetry.addData("Setup error", e.getMessage());
-            telemetry.addLine("Correct the hardware names at http://192.168.43.1:8080/flywheel");
+            telemetry.addLine("On the computer, run: mosso serve --robot " + page);
+            telemetry.addLine("Open Robot setup and correct the motor names.");
             telemetry.addLine("Then stop this OpMode and start it again.");
             telemetry.update();
             waitForStart();
@@ -37,7 +41,7 @@ public class FlywheelTuner extends LinearOpMode {
         telemetry.setMsTransmissionInterval(250);
         telemetry.addLine("WARNING: the flywheel turns at up to " + Math.round(config.maxRpm) + " RPM.");
         telemetry.addLine("Remove balls. Keep hands and hair away. Then press START.");
-        telemetry.addLine("Web page: http://192.168.43.1:8080/flywheel");
+        telemetry.addLine("Web page: " + page + "/flywheel");
         telemetry.update();
         waitForStart();
         if (isStopRequested()) return;
@@ -48,8 +52,10 @@ public class FlywheelTuner extends LinearOpMode {
         ElapsedTime held = new ElapsedTime();
         try {
             while (opModeIsActive()) {
-                for (LynxModule hub : hubs) hub.clearBulkCache();
-                session.tick(System.nanoTime() * 1e-9);
+                // The hub samples in the middle of the read.
+                double before = System.nanoTime() * 1e-9;
+                for (LynxModule hub : hubs) hub.getBulkData();
+                session.tick(0.5 * (before + System.nanoTime() * 1e-9));
 
                 if (gamepad1.b) session.post(command("stop"));
                 // A test needs a hold, so one wrong press cannot start the motor.

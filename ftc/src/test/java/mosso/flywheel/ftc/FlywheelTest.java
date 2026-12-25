@@ -15,8 +15,9 @@ public class FlywheelTest {
 
     static class FakeIO implements FlywheelIO {
         double tps, ticks, power, hub = Double.NaN;
+        boolean frozen;
 
-        @Override public double positionTicks() { return ticks; }
+        @Override public double positionTicks() { return frozen ? ticks : ticks++; }
         @Override public double velocityTps() { return tps; }
         @Override public double volts() { return 12; }
         @Override public double amps() { return Double.NaN; }
@@ -87,6 +88,21 @@ public class FlywheelTest {
         run(f, 0.05);
         assertTrue(Double.isNaN(io.hub));
         assertEquals(0, io.power, 0);
+    }
+
+    @Test
+    public void oldBulkDataIsAFault() throws Exception {
+        Flywheel f = new Flywheel(io, config(FlywheelConfig.Controller.CUSTOM));
+        io.tps = 1400;
+        f.setTargetRpm(3000);
+        run(f, 0.5);
+        assertFalse(f.hasEncoderFault());
+        io.frozen = true;
+        run(f, 0.5);
+        assertTrue(f.hasEncoderFault());
+        io.frozen = false;
+        run(f, 0.5);
+        assertFalse(f.hasEncoderFault());
     }
 
     @Test
