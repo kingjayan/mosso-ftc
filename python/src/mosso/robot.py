@@ -80,8 +80,15 @@ class Robot:
     def config(self):
         return check(json.loads(self._safe("/config")))
 
+    def _now(self):
+        return json.loads(self._safe(f"/state?since={1 << 60}"))
+
     def _same_version(self):
-        check_version(json.loads(self._safe(f"/state?since={1 << 60}")))
+        check_version(self._now())
+
+    def stop_id(self):
+        # a robot with mosso 0.2.0 does not have this value.
+        return self._now().get("stopId")
 
     def setup(self):
         # a damaged config on the robot must not block the setup that corrects it.

@@ -21,10 +21,12 @@ class AutoTune:
         # the robot has the same limit. find it now, not after the first tests.
         if shooting and shoot_seconds * len(speeds or [0]) > 300:
             raise ValueError("the shooting test is longer than 300 s. Use fewer speeds or less time for each speed")
+        pipeline.check_options(presets, weights, voltage)
         self.status = {"step": "ready", "detail": "", "progress": 0.0, "wait": None, "done": False, "error": None, "result": None, "log": []}
         self._answer = threading.Event()
         self._reply = None
         self._stop = False
+        self._stop_id = None
         self.on_wait = None
         self.original = None
 
@@ -58,11 +60,18 @@ class AutoTune:
             raise Cancelled("stopped by the user")
         return self._reply or {"action": "skip"}
 
+    def _check_robot(self):
+        # the motor is off during the search, so no run shows a stop on the robot.
+        if self.robot.stop_id() != self._stop_id:
+            raise Cancelled("stopped on the robot")
+
     def _plan(self, step, plan, warn=False, **args):
         # people can be near the robot after a long step with the motor off.
         for n in range(self.countdown if warn else 0, 0, -1):
             self.say(step, 0.0, f"the motor starts in {n} s")
+            self._check_robot()
             time.sleep(1)
+        self._check_robot()
         self.say(step, 0.0)
 
         def show(state):
@@ -101,6 +110,8 @@ class AutoTune:
         if original["hardware"]["brake"]:
             raise ValueError("set hardware.brake to false. The model needs free coast data")
         base = merge(original, {"controller": self.opts["controller"]})
+        pipeline.check_speeds(base, self.opts["speeds"] or [])
+        self._stop_id = self.robot.stop_id()
         self.robot.push(base, save=False)
         self.original = original
         files = [self._plan("collect motor data", "characterize")]
@@ -174,8 +185,12 @@ class AutoTune:
         for _ in range(1 + self.max_refine):
             if self._ask("shoot", text)["action"] != "continue":
                 return r
-            path = self._plan("shoot", "shoot", rpm=speeds, seconds=self.shoot_seconds)
-            r = pipeline.validate(self.store, r["id"], [path])
+            try:
+                path = self._plan("shoot", "shoot", rpm=speeds, seconds=self.shoot_seconds)
+                r = pipeline.validate(self.store, r["id"], [path])
+            except data.TooShort:
+                text = "The last test was too short to measure. " + text.removeprefix("The last test was too short to measure. ")
+                continue
             reply = self._ask("rate", "Rate this candidate. Select refine to tune again with this data, or accept.")
             fb = reply.get("feedback") or {}
             fb["candidate"] = r["candidates"][r["chosen"]]["name"]

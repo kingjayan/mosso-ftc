@@ -81,7 +81,7 @@ const stop = act(async () => {
   toast('stop sent');
 });
 $('stop').onclick = stop;
-addEventListener('keydown', e => { if (e.key == 'Escape' && moving(feed.s)) stop(); });
+addEventListener('keydown', e => { if (e.key == 'Escape' && (moving(feed.s) || phase == 'run')) stop(); });
 
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 const driveStats = (e, p, l) => { $('l-stats').innerHTML = stat('error', e, 'RPM') + stat('power', p, '%') + stat('loop time', l, 'ms'); };

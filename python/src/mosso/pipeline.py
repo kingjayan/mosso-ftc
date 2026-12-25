@@ -33,6 +33,20 @@ def feedback_weights(weights, feedback):
     return out
 
 
+def check_options(presets, weights, voltage):
+    for p in presets:
+        optimize.make_weights(p, weights)
+    with contextlib.suppress(ValueError):
+        if voltage in ("auto", "off") or 0 <= float(voltage) <= 1.5:
+            return
+    raise ValueError("voltage must be auto, off or a number from 0 to 1.5")
+
+
+def check_speeds(c, speeds):
+    if not all(0 < s <= c["limits"]["maxRpm"] for s in speeds):
+        raise ValueError(f"a target speed must be from 1 to {c['limits']['maxRpm']:.0f} RPM")
+
+
 def characterize(runs, vnom=12.0, voltage="auto", nodes=12):
     # only open-loop runs have a known power without feedback effects.
     usable = [r for r in runs if r.usable]
@@ -68,6 +82,7 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
          ff_mode="auto", voltage="auto", drop=None, seed=0, base=None, feedback=(), name="tuned", previous=None, progress=None,
          refined_from=None):
     say = progress or (lambda *a: None)
+    check_options(presets, weights, voltage)
     paths = [store.import_file(p) for p in paths]
     runs = load_runs(paths)
     if any(r.config["hardware"]["brake"] for r in runs):
@@ -87,8 +102,7 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
     model = ch["model"]
     c = optimize.with_feedforward(c, model, ch["line"], ch["lut"], ff_mode, ch["voltage"]["used"])
     speeds = [float(s) for s in (speeds or optimize.default_speeds(c))]
-    if not all(0 < s <= c["limits"]["maxRpm"] for s in speeds):
-        raise ValueError(f"a target speed must be from 1 to {c['limits']['maxRpm']:.0f} RPM")
+    check_speeds(c, speeds)
     shots = [x for r in runs if r.usable for x in evaluate.shooting(r)]
     seen = [y["drop"] for x in shots for y in x["list"]]
     if drop is not None:
@@ -191,18 +205,21 @@ def attach(result, run, model):
 def validate(store, run_id, paths):
     result = store.load(run_id)
     model = ident.Model.load(result["model"])
-    used = 0
+    used = same = 0
     for p in paths:
         p = store.import_file(p)
         run = data.read(p)
         if not run.usable:
             raise ValueError(f"{p.name} is not usable: " + "; ".join(str(i) for i in run.issues))
+        same += same_controller(result["config"], run.config)
         if attach(result, run, model):
             used += 1
             if p.name not in [x["name"] for x in result["data"]]:
                 result["data"].append(_source(run, p))
     if not used:
-        raise ValueError("no run used the gains of this result")
+        if same:
+            raise data.TooShort("the run is too short. It has no speed step or shot to measure")
+        raise ValueError("no run used the gains, the limits and the motor of this result")
     return finish(store, result, None)
 
 

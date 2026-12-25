@@ -132,6 +132,19 @@ def test_shooting_title_while_the_wheel_turns(page, serve):
     page.get_by_role("heading", name="shooting test").wait_for()
 
 
+def test_escape_stops_auto_tune_while_the_motor_is_off(page, serve):
+    s = serve("http://127.0.0.1:1")
+    s.app.robot = Weak()
+    s.app.robot.command = lambda **k: None
+    s.app.auto = AutoTune(s.app.store, s.app.robot)
+    s.app.auto.status.update(step="validate on the robot", detail="the motor starts in 4 s")
+    page.goto(s.url)
+    page.get_by_text("The motor starts in 4 s").wait_for()
+    page.keyboard.press("Escape")
+    page.get_by_text("Stop sent").wait_for()
+    assert s.app.auto._stop
+
+
 def test_wrong_motor_name_can_be_corrected(page, serve):
     s = serve("http://127.0.0.1:9")
     s.app.robot = Offline()

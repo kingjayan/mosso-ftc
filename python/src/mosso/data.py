@@ -11,6 +11,10 @@ COLUMNS = ("t", "seg", "target", "ref", "hub_tps", "ticks", "vel", "power", "vol
 REQUIRED = ("t", "seg", "ticks", "power", "volts")
 
 
+class TooShort(ValueError):
+    pass
+
+
 @dataclass
 class Issue:
     level: str
@@ -87,7 +91,7 @@ def read(source, name=None):
         else:
             issues.append(Issue("warning", "broken row", f"line {i + 3} does not have {len(names)} values"))
     if len(keep) < 50:
-        raise ValueError(f"the log has only {len(keep)} complete rows")
+        raise TooShort(f"the log has only {len(keep)} complete rows")
     table = np.genfromtxt(io.StringIO("\n".join(keep)), delimiter=",", ndmin=2)
     data = {c: table[:, names.index(c)] if c in names else np.full(len(table), np.nan) for c in COLUMNS}
     if declared is not None and declared != len(keep):

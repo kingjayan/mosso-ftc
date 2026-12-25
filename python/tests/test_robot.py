@@ -45,6 +45,57 @@ def test_stop_on_the_robot_stops_auto_tune_and_keeps_the_match_config(robot, tmp
     assert robot.config() == tuned()
 
 
+@pytest.mark.parametrize("action", ["stop", "restart"])
+def test_stop_during_the_search_stops_auto_tune(robot, tmp_path, action):
+    robot.push(tuned())
+    auto = AutoTune(Store(tmp_path / "runs"), robot, "custom", [2500, 3300], "quick", shooting=False, countdown=1)
+    t = threading.Thread(target=auto.run)
+    t.start()
+    while not auto.status["step"].startswith("optimize"):
+        time.sleep(0.02)
+    if action == "stop":
+        robot.stop()
+    else:
+        # a new hardware setup restarts the simulated OpMode.
+        c = config.merge(robot.config(), {"hardware": {"motors": ["other"]}})
+        robot.push(c, save=False)
+    runs = len(robot.runs())
+    t.join(60)
+    assert auto.status["error"] == "stopped on the robot"
+    assert len(robot.runs()) == runs and robot.config() == tuned()
+
+
+def test_short_shooting_test_keeps_the_gains(robot, tmp_path):
+    auto = AutoTune(Store(tmp_path / "runs"), robot, "custom", [2500, 3300], "quick", countdown=0)
+    asked = []
+
+    def ask(kind, text):
+        asked.append((kind, text))
+        if len(asked) == 1:
+            def skip():
+                for _ in range(2):
+                    while robot.state()["mode"] != "run":
+                        time.sleep(0.005)
+                    robot.command(cmd="next")
+            threading.Thread(target=skip, daemon=True).start()
+        auto.answer({"action": "continue" if len(asked) == 1 else "skip"})
+
+    auto._ask = lambda kind, text: (ask(kind, text), auto._reply)[1]
+    auto.run()
+    assert auto.status["error"] is None
+    assert [k for k, _ in asked] == ["shoot", "shoot"] and "too short" in asked[1][1]
+    assert robot.config()["gains"]["kP"] > 0
+
+
+@pytest.mark.parametrize("bad,text", [({"speeds": [9000]}, "from 1 to 5000 RPM"), ({"voltage": "abc"}, "auto, off"), ({"voltage": "4"}, "auto, off"),
+                                      ({"presets": ("quick",)}, "preset quick"), ({"weights": {"speed": 2}}, "weights are not valid")])
+def test_wrong_options_stop_auto_tune_before_the_motor(robot, tmp_path, bad, text):
+    with pytest.raises(ValueError, match=text):
+        auto = AutoTune(Store(tmp_path / "runs"), robot, countdown=0, **bad)
+        auto._plan = lambda *a, **k: pytest.fail("the motor started")
+        auto._run()
+
+
 def test_setup_is_locked_during_auto_tune(robot, tmp_path):
     app = App(Store(tmp_path), robot.url)
     app.auto = AutoTune(app.store, robot)
@@ -148,6 +199,7 @@ def test_old_result_does_not_change_the_robot_setup(robot, tmp_path):
     robot.push(config.merge(config.DEFAULT, {"hardware": hardware, "limits": {"maxRpm": 3500, "maxPower": 0.7}, "motor": {"freeRpm": 5400}}))
     app.post("/api/robot/result", {}, '{"id":"old"}')
     c = robot.config()
+    assert c["limits"]["maxRpm"] == 3500 and c["limits"]["maxPower"] == 0.7 and c["motor"]["freeRpm"] == 5400
     assert c["gains"]["kP"] == 0.002 and c["hardware"]["motors"] == ["shooter"] and c["hardware"]["reversed"] == [True]
     robot.push(config.new("gobilda-5203-6000", 1.5))
     with pytest.raises(ValueError, match="different motor, ratio"):
@@ -199,7 +251,6 @@ def test_top_speed_uses_its_voltage(robot, tmp_path):
 
 
 def test_second_motor_clears_the_gains(robot, tmp_path):
-    assert c["limits"]["maxRpm"] == 3500 and c["limits"]["maxPower"] == 0.7 and c["motor"]["freeRpm"] == 5400
     app = App(Store(tmp_path), robot.url)
     one = config.merge(tuned(), {"limits": {"maxRpm": 4400}})
     robot.push(one)
