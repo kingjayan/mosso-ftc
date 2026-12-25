@@ -38,6 +38,7 @@ Source: Wikipedia, "Signs of AI writing". Do not use:
 - big claims of importance, sales words, "-ing" tails ("..., ensuring that ...")
 - vague sources ("experts say"), guesses that sound like facts
 - em dashes, curly quotes, emoji, Title Case headings, bold in prose, lists where each line starts with a bold label
+- mottos, taglines, slogans. A line below a heading must tell the user something they need: a time, a step, a warning
 - text about the text ("This section describes ..."), chat leftovers ("I hope this helps")
 - commit text about good process ("preserved", "ensured", "improved clarity"). Say the change
 
