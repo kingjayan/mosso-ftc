@@ -33,6 +33,8 @@ cd python && ruff check . && pytest
 - Name simulated results as simulated. Give a source for motor data and for each number in the simulator.
 - Use short, lowercase commit messages. Write `fixes #n` for an issue.
 
+`.claude/skills` has the same rules for Claude Code. `/rev` does a full review. `/impl <tasks>` does tasks with all rules loaded.
+
 ## Release
 
 Set the same version in `build.gradle`, `python/pyproject.toml` and `flywheel_tuner/__init__.py`. Then push the tag `v<version>` from `main`.
