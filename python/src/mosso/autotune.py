@@ -50,7 +50,9 @@ class AutoTune:
         self._answer.clear()
         if self.on_wait:
             self.on_wait(kind, text)
-        self._answer.wait()
+        # a stop before the clear is not in the event.
+        if not self._stop:
+            self._answer.wait()
         self.status["wait"] = None
         if self._stop:
             raise Cancelled("stopped by the user")

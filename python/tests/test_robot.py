@@ -76,6 +76,41 @@ def test_only_a_breaking_version_is_a_problem(monkeypatch, computer, there, fix)
     assert fix in problem and bool(problem) == bool(fix)
 
 
+def test_old_robot_code_gives_the_version_text(tmp_path, monkeypatch):
+    app = App(Store(tmp_path), "http://127.0.0.1:9")
+    old = config.merge(config.DEFAULT, {})
+    del old["motor"]["motorRatio"]
+
+    def call(path, body=None):
+        if body is None:
+            return json.dumps({"online": True} if path.startswith("/state") else old)
+        pytest.fail("the old robot got a config")
+
+    monkeypatch.setattr(app.robot, "_call", call)
+    assert app.get("/api/robot/setup", {})["ratio"] == 1
+    with pytest.raises(RobotError, match="Install mosso .* on the robot"):
+        app.setup({"motor": "gobilda-5203-6000", "ratio": 1, "hardware": {"motors": ["a"], "reversed": [False]}})
+    with pytest.raises(RobotError, match="Install mosso .* on the robot"):
+        app.robot.push_result(tuned())
+
+
+def test_stop_before_a_question_ends_auto_tune(tmp_path):
+    auto = AutoTune(Store(tmp_path), None)
+    auto.cancel()
+    found = []
+
+    def ask():
+        try:
+            auto._ask("shoot", "")
+        except RuntimeError as e:
+            found.append(str(e))
+
+    t = threading.Thread(target=ask, daemon=True)
+    t.start()
+    t.join(3)
+    assert found == ["stopped by the user"]
+
+
 def test_other_version_cannot_start_but_can_stop(robot, tmp_path, monkeypatch):
     app = App(Store(tmp_path / "runs"), robot.url)
     monkeypatch.setattr("mosso.robot.__version__", "99.0.0")

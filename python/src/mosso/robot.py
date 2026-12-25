@@ -8,7 +8,7 @@ import urllib.parse
 import urllib.request
 
 from . import __version__
-from .config import DEFAULT, for_robot
+from .config import DEFAULT, check, for_robot
 
 DEFAULT_URL = "http://192.168.43.1:8080"
 
@@ -78,7 +78,10 @@ class Robot:
         return json.loads(self._call(f"/state?since={int(since)}"))
 
     def config(self):
-        return json.loads(self._safe("/config"))
+        return check(json.loads(self._safe("/config")))
+
+    def _same_version(self):
+        check_version(json.loads(self._safe(f"/state?since={1 << 60}")))
 
     def setup(self):
         # a damaged config on the robot must not block the setup that corrects it.
@@ -86,14 +89,16 @@ class Robot:
             return self.config()
         except NoConnection:
             raise
-        except RobotError:
+        except (RobotError, ValueError):
             return DEFAULT
 
     def push_result(self, config):
+        self._same_version()
         self.push(for_robot(config, self.config()))
 
     def push(self, config, save=True):
         # save=False tests a config. The match config on the robot does not change.
+        self._same_version()
         self._safe("/config" + ("" if save else "?save=0"), config)
 
     def undo(self):
