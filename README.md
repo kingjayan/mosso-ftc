@@ -8,7 +8,7 @@ This tool tunes FTC flywheel controllers from robot data using Python for analys
 
 You need a robot with a flywheel motor and its encoder cable, Android Studio, and a computer with [Python](https://www.python.org/downloads/) 3.10 or later.
 
-**1. Put mosso on the robot.** Download the [robot project](../../releases/latest/download/mosso-robot.zip). Unzip it, open it in Android Studio and install it on the robot. If you have your own project, [add mosso to it](docs/usage.md#add-mosso-to-your-own-project).
+**1. Put mosso on the robot.** Download the [robot project](../../releases/latest/download/mosso-robot.zip). Unzip it, open it in Android Studio and TeamCode install on the robot. If you have your own project, [add mosso to it](docs/usage.md#add-mosso-to-your-own-project).
 
 **2. Put mosso on the computer.** Open a terminal and run:
 
@@ -35,9 +35,9 @@ A page opens in your browser. If `mosso` is not found, run `python -m mosso serv
 
 ![The page after a tune, with the measured values](docs/img/done.png)
 
-*This picture is from the simulated robot. Your values are different.*
+*This picture is from the simulated robot. Your values will be different.*
 
-The [usage guide](docs/usage.md) shows each step with pictures.
+The [usage guide](docs/usage.md) details all steps with pictures.
 
 ## usage
 
@@ -50,11 +50,11 @@ flywheel.update();
 if (flywheel.atSpeed(40, 0.1)) feed();
 ```
 
-`feed()` is your own code. See the complete [examples](examples).
+`feed()` is whatever your code is to shoot (open transfer gate, etc). See the complete [examples](examples).
 
 ## more
 
-- [Usage guide](docs/usage.md): each step with pictures, and problems
+- [Usage guide](docs/usage.md): all steps with pictures and common issues
 - [Reference](docs/reference.md): functions, controller, commands and log files
 - [Contributing](CONTRIBUTING.md)
 - [License: MIT](LICENSE), [third-party code](core/src/main/resources/mosso/flywheel/LICENSES.txt)
