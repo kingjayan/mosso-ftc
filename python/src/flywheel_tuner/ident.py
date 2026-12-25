@@ -91,7 +91,7 @@ def identify(runs, span=0.1):
     def errors(x, which, raw=False):
         out = []
         for r, w, hold, shot, v0 in sets:
-            p = Plant(*x[:6], delay=0.003).vec()
+            p = Plant(*x[:6]).vec()
             theta, _ = replay(p, r.t, r.data["power"], r.data["volts"], r.tps, v0)
             use = (hold if which == "hold" else ~hold) & ~shot
             a, b = w[use, 0], w[use, 1]
@@ -118,7 +118,7 @@ def identify(runs, span=0.1):
     pct = hrms / top * 100
     dts = np.concatenate([np.diff(r.t)[r.good[1:]] for r in runs])
     sag = _sag(runs, x)
-    plant = Plant(*map(float, x), sag=sag, delay=0.003)
+    plant = Plant(*map(float, x), sag=sag)
     warnings = []
     if not np.isfinite(pct):
         warnings.append("no holdout data, so the prediction error is not known")

@@ -79,7 +79,7 @@ def measured(run, model=None, weights=None):
             skipped.append({"rpm": goal, "start": float(max(0, w[0])), "needs": float(limit), "had": float(t[-1])})
             continue
         power = u[r] if known else np.zeros(len(r))
-        m = sim.measure(t, w, power, goal, max(0.015, 30 / goal, 1.6 / 0.06 / run.tps / goal), np.zeros(0), limit, np.zeros(0), up)
+        m = sim.measure(t, w, power, goal, max(0.015, 30 / goal, 1.6 / 0.06 / run.tps / goal), np.zeros(0), limit, np.zeros(0), np.zeros(0), up)
         d = dict(zip(sim.METRICS, m.tolist()))
         # One tick in 60 ms is 1.8 % at 2000 RPM, so the peak needs a longer window. It must not see the next step.
         reached = np.flatnonzero(np.abs(w / goal - 1) <= 0.03)

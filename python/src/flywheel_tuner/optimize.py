@@ -59,15 +59,16 @@ class Lanes:
     phase: np.ndarray
     limit_rise: np.ndarray
     limit_recover: np.ndarray
+    limit_dip: np.ndarray
     band: np.ndarray
 
     def args(self):
         return (self.plants, self.voc, self.w0, self.goals, self.dts, self.shots, self.shot_t, self.jitter, self.vnoise,
-                self.phase, self.limit_rise, self.limit_recover, self.band)
+                self.phase, self.limit_rise, self.limit_recover, self.limit_dip, self.band)
 
 
-def _case(name, volts=12.6, start=0.0, a=1.0, friction=1.0, delay=0.0, jitter=1.0, cycle=0.05):
-    return dict(name=name, volts=volts, start=start, a=a, friction=friction, delay=delay, jitter=jitter, cycle=cycle)
+def _case(name, volts=12.6, start=0.0, a=1.0, friction=1.0, delay=0.0, jitter=1.0, cycle=0.05, loop=1.0):
+    return dict(name=name, volts=volts, start=start, a=a, friction=friction, delay=delay, jitter=jitter, cycle=cycle, loop=loop)
 
 
 def cases(spread=1.0):
@@ -76,10 +77,12 @@ def cases(spread=1.0):
         _case("nominal"),
         _case("low battery, heavy", volts=11.8, a=1 - s),
         _case("full battery, light", volts=13.4, a=1 + s, cycle=0.02),
-        _case("more friction", volts=12.2, start=0.6, friction=1 + 3 * s),
+        _case("more friction", volts=12.2, start=0.6, friction=1 + 6 * s),
         _case("less friction, noise", start=0.5, friction=1 - 3 * s, jitter=2.0),
         _case("from higher speed", start=1.25),
         _case("stability reserve", a=1.4, delay=0.008),
+        # Match code has more work in the loop than the tuner.
+        _case("slow match loop", a=1 + s, delay=0.005, jitter=2.0, loop=2.0),
     ]
 
 
@@ -87,7 +90,7 @@ def random_cases(count, spread, rng):
     s = 0.1 * spread
     return [_case(f"random {i}", rng.uniform(11.6, 13.6), rng.choice([0, 0.5, 0.8, 1.2]), 1 + s * rng.normal(),
                   max(0.3, 1 + 3 * s * rng.normal()), rng.uniform(0, 0.006), rng.uniform(0.5, 2.0),
-                  rng.choice([0.02, 0.05])) for i in range(count)]
+                  rng.choice([0.02, 0.05]), rng.uniform(0.8, 2.0)) for i in range(count)]
 
 
 def build_lanes(model, c, speeds, case_list, drop=SHOT_DROP, seed=0):
@@ -107,29 +110,31 @@ def build_lanes(model, c, speeds, case_list, drop=SHOT_DROP, seed=0):
             w0 = k["start"] * r
             band = max(0.012, 30 / r)
             rise = sim.best_time(p, volts, umax, w0, (0.97 if w0 < r else 1.03) * r)
-            rows.append((f"{r:.0f} RPM, {k['name']}", p, volts, w0, float(r), rise, band, k["jitter"]))
+            rows.append((f"{r:.0f} RPM, {k['name']}", p, volts, w0, float(r), rise, band, k["jitter"], k["loop"]))
     if not rows:
         raise ValueError("the motor cannot hold the target speeds with a reserve. Use lower speeds")
     spin = max(x[5] for x in rows) + 1.4
     loops = np.array(model.loops)
-    recover = [[sim.best_time(x[1], x[2], umax, (1 - drop) * x[4], (1 - x[6]) * x[4])] * 3 for x in rows]
-    gap = max(x[0] for x in recover) + 0.7
-    n = int((spin + 3 * gap) / loops.mean()) + 5
+    losses = drop * rng.uniform(0.8, 1.2, (len(rows), 3))
+    limits = np.array([[sim.best_shot(x[1], x[2], umax, x[4], (1 - x[6]) * x[4], v) for v in row] for x, row in zip(rows, losses)])
+    gap = limits[:, :, 0].max() + 0.7
+    slow = np.array([x[8] for x in rows])
+    n = int((spin + 3 * gap) / loops.mean() / slow.min()) + 5
     m = len(rows)
-    dts = rng.choice(loops, (m, n))
+    dts = rng.choice(loops, (m, n)) * slow[:, None]
     t = np.cumsum(dts, axis=1) - dts
     shots, shot_t = np.zeros((m, n)), np.zeros((m, 3))
     for q in range(m):
         for j in range(3):
             i = min(n - 1, int(np.searchsorted(t[q], spin + j * gap + rng.uniform(0, 0.05))))
-            shots[q, i] = drop * rng.uniform(0.8, 1.2)
+            shots[q, i] = losses[q, j]
             # The simulator time has rounding errors, so put the event a little before its row.
             shot_t[q, j] = t[q, i] - 1e-4
     return Lanes([x[0] for x in rows], np.array([x[1] for x in rows]), np.array([x[2] for x in rows]),
                  np.array([x[3] for x in rows]), np.array([x[4] for x in rows]), dts, shots, shot_t,
                  rng.normal(0, 1, (m, n)) * model.jitter * np.array([x[7] for x in rows])[:, None],
-                 rng.normal(0, 0.03, (m, n)), rng.uniform(0, 1, m), np.array([x[5] for x in rows]), np.array(recover),
-                 np.array([x[6] for x in rows]))
+                 rng.normal(0, 0.03, (m, n)), rng.uniform(0, 1, m), np.array([x[5] for x in rows]), limits[:, :, 0],
+                 limits[:, :, 1], np.array([x[6] for x in rows]))
 
 
 def aggregate(costs):

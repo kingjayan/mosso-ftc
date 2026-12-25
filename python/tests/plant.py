@@ -68,6 +68,7 @@ def record(truth, segments=None, c=None, loop=(0.007, 0.010), jitter=0.0002, see
     k, (lx, ly), state = sim.pack(c), sim.lut_arrays(c), sim.new_state()
     ts, ticks = np.zeros(60000), np.zeros(60000)
     shots = list(shots)
+    pull, pull_end = 0.0, 0.0
     n = 0
     h = 0.0005
     rpm = 30 / np.pi
@@ -80,7 +81,7 @@ def record(truth, segments=None, c=None, loop=(0.007, 0.010), jitter=0.0002, see
                 break
             s = segments[seg]
         if shots and t >= shots[0][0]:
-            w *= 1 - shots.pop(0)[1]
+            pull, pull_end = -np.log(1 - shots.pop(0)[1]) / 0.03, t + 0.03
         ts[n], ticks[n] = t, np.floor(theta + rng.normal(0, jitter) * w * rpm * tps)
         hub = (ring[-1] - ring[0]) / 0.05
         volts = bus + rng.normal(0, 0.02)
@@ -106,6 +107,8 @@ def record(truth, segments=None, c=None, loop=(0.007, 0.010), jitter=0.0002, see
             torque = np.clip(i * truth.stall_nm / truth.stall_amps, -truth.slip_nm, truth.slip_nm)
             loss = truth.static_nm * np.tanh(w / 2) + truth.viscous * w + truth.drag * w * w
             w += h * (torque - loss + truth.wobble * np.sin(theta / truth.ticks * 6 * np.pi)) / truth.inertia
+            if t < pull_end:
+                w -= h * pull * w
             theta += h * w * rpm * tps
             heat += h * i * i * truth.heating
             amps = abs(i)

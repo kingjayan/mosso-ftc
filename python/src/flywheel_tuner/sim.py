@@ -12,6 +12,8 @@ MODES = ("regression", "lut", "regression_lut")
 # Controller state
 S_FRESH, S_T, S_VEL, S_ACC, S_REF, S_INT, S_OUT, S_STALL, S_FAULT, S_TURN = range(10)
 NS = 10
+# The ball touches the wheel for this time. The guide gives the source.
+CONTACT = 0.03
 
 
 @dataclass
@@ -25,8 +27,8 @@ class Plant:
     brake: float = 1.0
     # Volts lost for each volt of current_term at full power
     sag: float = 0.0
-    # Time from the encoder read to the motor write
-    delay: float = 0.003
+    # Time from the encoder read to the motor write: half a bulk read, then one write
+    delay: float = 0.005
     # Firmware PIDF period. One secondary source gives 50 ms. REV does not publish it.
     hub_cycle: float = 0.05
 
@@ -177,12 +179,12 @@ def bus_volts(p, voc, u, w):
 
 
 @njit(cache=True)
-def derivative(p, u, volts, w):
+def derivative(p, u, volts, w, shot=0.0):
     e = 0.0 if u == 0 else u * volts - p[1] * w
     if e < 0:
         e *= p[5]
     s = np.tanh(w / 20)
-    return p[0] * e - (p[2] * s + p[3] * w + p[4] * w * abs(w))
+    return p[0] * e - (p[2] * s + p[3] * w + p[4] * w * abs(w)) - shot * w
 
 
 # One closed-loop run. dts, goals, noise and shots have one value for each control loop.
@@ -209,9 +211,11 @@ def simulate(k, lx, ly, p, voc, w0, dts, goals, shots, read_jitter, volt_noise, 
     cmds = np.zeros(n)
     sent = 0
     s = new_state()
+    shot, shot_end = 0.0, 0.0
     for i in range(n):
         if shots[i] > 0:
-            w *= 1 - shots[i]
+            shot = -np.log(1 - shots[i]) / CONTACT
+            shot_end = t + CONTACT
         volts = bus_volts(p, voc, u, w) + volt_noise[i]
         ts[i] = t
         ticks[i] = np.floor(theta + read_jitter[i] * w * tps)
@@ -245,8 +249,11 @@ def simulate(k, lx, ly, p, voc, w0, dts, goals, shots, read_jitter, volt_noise, 
                     hub_last = e
                     u = max(-1.0, min(1.0, cmd / 32767))
             v = bus_volts(p, voc, u, w)
-            k1 = derivative(p, u, v, w)
-            k2 = derivative(p, u, v, w + 0.5 * h * k1)
+            pull = shot if t < shot_end - 1e-7 else 0.0
+            if pull:
+                h = min(h, shot_end - t)
+            k1 = derivative(p, u, v, w, pull)
+            k2 = derivative(p, u, v, w + 0.5 * h * k1, pull)
             theta += h * (w + 0.5 * h * k1) * tps
             w += h * k2
             t += h
@@ -303,6 +310,17 @@ def best_time(p, voc, umax, w0, goal):
     return t
 
 
+# Recovery time and speed loss of one shot, if the motor has full power from the first contact.
+@njit(cache=True)
+def best_shot(p, voc, umax, goal, back, drop):
+    shot = -np.log(1 - drop) / CONTACT
+    w, t = goal, 0.0
+    while t < CONTACT - 1e-9:
+        w += 0.001 * derivative(p, umax, bus_volts(p, voc, umax, w), w, shot)
+        t += 0.001
+    return t + best_time(p, voc, umax, w, back) if w < back else 0.0, max(0.0, 1 - w / goal)
+
+
 M_RISE, M_SETTLE, M_OVER, M_SSE, M_OSC, M_RECOVER, M_DIP, M_EFFORT, M_POWER = range(9)
 METRICS = ("rise", "settle", "overshoot", "steady_error", "oscillation", "recovery", "dip", "effort", "power")
 SCALES = np.array([0.1, 0.3, 0.01, 0.005, 0.004, 0.08, 0.01, 0.03, 0.5])
@@ -310,7 +328,7 @@ SCALES = np.array([0.1, 0.3, 0.01, 0.005, 0.004, 0.08, 0.01, 0.03, 0.5])
 
 # Raw metrics of one run: a step at t=0, then shots at shot_t. Times in s, speeds as a share of goal.
 @njit(cache=True)
-def measure(t, w, u, goal, band, shot_t, limit_rise, limit_recover, up):
+def measure(t, w, u, goal, band, shot_t, limit_rise, limit_recover, limit_dip, up):
     n = len(t)
     first = shot_t[0] if len(shot_t) else t[n - 1] + 1e-6
     m = np.zeros(9)
@@ -363,13 +381,13 @@ def measure(t, w, u, goal, band, shot_t, limit_rise, limit_recover, up):
             if abs(w[i] / goal - 1) > band:
                 back = t[i]
         m[M_RECOVER] += max(0.0, back - shot_t[j] - limit_recover[j]) / ns
-        m[M_DIP] += max(0.0, (w[a] - low) / goal) / ns
+        m[M_DIP] += max(0.0, (w[a] - low) / goal - limit_dip[j]) / ns
     return m
 
 
 @njit(cache=True, parallel=True)
 def score_batch(ks, lxs, lys, plants, voc, w0, goals, dts, shots, shot_t, jitter, vnoise, phase, limit_rise,
-                limit_recover, band, weights, scales):
+                limit_recover, limit_dip, band, weights, scales):
     # ks: (candidate, NK). All other arrays have one row for each lane.
     nc, nl = len(ks), len(goals)
     costs = np.zeros((nc, nl))
@@ -380,7 +398,7 @@ def score_batch(ks, lxs, lys, plants, voc, w0, goals, dts, shots, shot_t, jitter
             g = np.full(dts.shape[1], goals[q])
             r = simulate(ks[c], lxs[c], lys[c], plants[q], voc[q], w0[q], dts[q], g, shots[q], jitter[q], vnoise[q],
                          phase[q])
-            m = measure(r[:, 0], r[:, 1], r[:, 3], goals[q], band[q], shot_t[q], limit_rise[q], limit_recover[q],
+            m = measure(r[:, 0], r[:, 1], r[:, 3], goals[q], band[q], shot_t[q], limit_rise[q], limit_recover[q], limit_dip[q],
                         w0[q] < goals[q])
             raw[c, q] = m
             cost = 0.0

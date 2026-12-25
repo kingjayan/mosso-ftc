@@ -11,6 +11,7 @@ import java.net.InetSocketAddress;
 import java.util.Random;
 import java.util.concurrent.Executors;
 
+import mosso.flywheel.FlywheelConfig;
 import mosso.flywheel.TunerApi;
 import mosso.flywheel.TunerSession;
 
@@ -23,8 +24,9 @@ public final class SimRobot {
         int port = args.length > 1 ? Integer.parseInt(args[1]) : 8080;
         double speed = args.length > 2 ? Double.parseDouble(args[2]) : 1;
 
-        SimPlant plant = new SimPlant();
-        TunerSession session = new TunerSession(plant, TunerApi.loadConfig(dir), dir);
+        FlywheelConfig config = TunerApi.loadConfig(dir);
+        SimPlant plant = new SimPlant(config);
+        TunerSession session = new TunerSession(plant, config, dir);
         TunerApi.attach(session);
         TunerApi api = new TunerApi(dir);
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
@@ -37,9 +39,19 @@ public final class SimRobot {
         long start = System.nanoTime();
         double nextShot = 0;
         while (true) {
-            double loop = 0.007 + 0.002 * random.nextDouble() + (random.nextInt(200) == 0 ? 0.015 : 0);
-            plant.advance(loop);
-            session.tick(plant.time);
+            // Telemetry and the Android scheduler.
+            plant.advance(0.0005 + 0.0005 * random.nextDouble() + (random.nextInt(200) == 0 ? 0.015 : 0));
+            session.tick(plant.bulkRead());
+            if (session.getConfig() != config) {
+                config = session.getConfig();
+                plant.setup(config);
+                // This is the restart of the OpMode.
+                if (session.needsRestart()) {
+                    session.close();
+                    session = new TunerSession(plant, config, dir);
+                    TunerApi.attach(session);
+                }
+            }
             boolean shooting = session.state(Long.MAX_VALUE).getString("segment").startsWith("shoot");
             if (!shooting) nextShot = plant.time + 3;
             else if (plant.time > nextShot) {

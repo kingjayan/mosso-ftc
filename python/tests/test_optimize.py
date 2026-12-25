@@ -32,7 +32,7 @@ def test_parity_file_is_current():
     d = json.loads((Path(__file__).parents[2] / "testdata" / "parity.json").read_text())
     t, ticks, hub, volts, goals = (np.array(d[k]) for k in ("t", "ticks", "hub", "volts", "goals"))
     for case in d["cases"]:
-        assert make_parity.run(config.check(case["config"]), t, ticks, hub, volts, goals) == pytest.approx(case["expected"], abs=1e-7)
+        assert make_parity.run(config.check(case["config"]), t, ticks, np.array(case.get("hub", hub)), volts, goals) == pytest.approx(case["expected"], abs=1e-7)
 
 
 def test_simulation_matches_reference_plant(model, tuned):
