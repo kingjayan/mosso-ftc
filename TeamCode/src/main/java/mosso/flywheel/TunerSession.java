@@ -19,10 +19,12 @@ public final class TunerSession {
     private static final double LIVE_PERIOD = 0.04;
     private static final double SPIN_TIMEOUT = 2.0;
     private static final double RUN_TIMEOUT = 5.0;
+    static final String RESTART = "the robot setup changed. Stop and start the OpMode";
 
     private final FlywheelIO io;
     private final HubDriver hub;
     private final File dir;
+    private final String hardware;
     private final ConcurrentLinkedQueue<JSONObject> commands = new ConcurrentLinkedQueue<>();
     private final ExecutorService writer = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "flywheel-log");
@@ -68,6 +70,7 @@ public final class TunerSession {
         this.io = io;
         hub = new HubDriver(io);
         this.dir = dir;
+        hardware = config.hardware();
         apply(config.copy());
     }
 
@@ -200,6 +203,7 @@ public final class TunerSession {
             case "spin":
                 if (mode == Mode.RUN) throw new IllegalArgumentException("a run is active");
                 double rpm = cmd.getDouble("rpm");
+                if (rpm > 0 && needsRestart()) throw new IllegalArgumentException(RESTART);
                 if (!(rpm >= 0 && rpm <= config.maxRpm)) throw new IllegalArgumentException("speed is out of limits");
                 command = rpm;
                 needsBeat = cmd.optBoolean("beat", true);
@@ -210,6 +214,7 @@ public final class TunerSession {
                 break;
             case "start":
                 if (mode == Mode.RUN || saving) throw new IllegalArgumentException("the last run is not complete");
+                if (needsRestart()) throw new IllegalArgumentException(RESTART);
                 plan = Segment.parse(cmd, config);
                 String kind = cmd.optString("plan", "custom");
                 if (!kind.matches("[a-z]{1,20}")) throw new IllegalArgumentException("plan name is not valid");
@@ -280,7 +285,7 @@ public final class TunerSession {
 
     private String danger(double dt, double rpm, double power, double volts, double target) {
         double top = config.maxRpm;
-        if (Double.isNaN(rpm) || Double.isInfinite(rpm)) return "the encoder value is not valid";
+        if (Double.isNaN(rpm) || Double.isInfinite(rpm)) return "the encoder value is not valid. Examine the encoder cable of each motor";
         if (Math.abs(rpm) > 1.15 * top) return "overspeed";
         lowTime = volts > 1 && volts < config.minVolts ? lowTime + dt : 0;
         if (lowTime > 0.25) return "low battery";
@@ -335,6 +340,9 @@ public final class TunerSession {
     }
 
     public FlywheelConfig getConfig() { return config; }
+
+    // The OpMode opens the motors one time only.
+    public boolean needsRestart() { return !hardware.equals(config.hardware()); }
 
     public Mode getMode() { return mode; }
 
