@@ -9,6 +9,9 @@ import java.util.List;
 import java.util.Locale;
 
 public final class Segment {
+    // The log has space for 300 s with a 5 ms loop.
+    private static final double MAX_SECONDS = 300;
+
     public enum Kind { POWER, VELOCITY, COAST }
 
     public final String label;
@@ -131,7 +134,13 @@ public final class Segment {
             }
         }
         if (out.isEmpty()) throw new IllegalArgumentException("plan is empty");
-        for (Segment s : out) s.check(c);
+        double total = 0;
+        for (Segment s : out) {
+            s.check(c);
+            total += s.seconds;
+        }
+        if (total > MAX_SECONDS)
+            throw new IllegalArgumentException("the plan is " + Math.round(total) + " s long. The limit is " + Math.round(MAX_SECONDS) + " s. Use fewer speeds or less time");
         return out;
     }
 }

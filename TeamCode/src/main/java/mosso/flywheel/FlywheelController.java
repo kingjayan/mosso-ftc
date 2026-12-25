@@ -6,6 +6,8 @@ public final class FlywheelController {
     private static final double MAX_DT = 0.25;
     private static final double FAULT_TIME = 1.0;
     private static final double CLEAR_TIME = 0.2;
+    private static final double DROP_TIME = 0.3;
+    private static final double LOST_TIME = 0.05;
 
     private FlywheelConfig c;
     private LinearLut lut;
@@ -22,6 +24,8 @@ public final class FlywheelController {
     private double ff;
     private double stallTime;
     private double turnTime;
+    private double sinceFast = DROP_TIME;
+    private double lostTime;
     private double steadyFrom = Double.NaN;
     private boolean encoderFault;
     private boolean badSpeed;
@@ -53,6 +57,8 @@ public final class FlywheelController {
         ff = 0;
         stallTime = 0;
         turnTime = 0;
+        sinceFast = DROP_TIME;
+        lostTime = 0;
         steadyFrom = Double.NaN;
         encoderFault = false;
         badSpeed = false;
@@ -104,7 +110,7 @@ public final class FlywheelController {
         ff = feedforward(ref) + c.kA * refAccel;
         double scale = voltageScale(volts);
 
-        checkEncoder(dt, valid);
+        checkEncoder(dt, valid, raw);
         if (!valid || encoderFault) {
             output = clamp(ff * scale);
             return sign * output;
@@ -144,12 +150,16 @@ public final class FlywheelController {
         return Math.pow(c.nominalVolts / volts, c.voltageExponent);
     }
 
-    private void checkEncoder(double dt, boolean valid) {
+    private void checkEncoder(double dt, boolean valid, double raw) {
         // The hub does not report its power.
         boolean hubPush = c.controller == FlywheelConfig.Controller.HUB && Math.abs(target) > 0.1 * c.maxRpm;
         boolean stalled = valid && (output > 0.3 || hubPush) && Math.abs(vel) < 0.01 * c.maxRpm;
         stallTime = stalled ? stallTime + dt : 0;
-        if (stallTime > FAULT_TIME) encoderFault = true;
+        // A flywheel cannot coast to zero this fast. The cable is out, or the wheel has a jam.
+        sinceFast = valid && Math.abs(raw) > 0.2 * c.maxRpm ? 0 : sinceFast + dt;
+        boolean lost = valid && Math.abs(raw) < 0.01 * c.maxRpm && Math.abs(target) > 0.1 * c.maxRpm && sinceFast < DROP_TIME;
+        lostTime = lost ? lostTime + dt : 0;
+        if (stallTime > FAULT_TIME || lostTime > LOST_TIME) encoderFault = true;
         // After a jam the wheel turns again.
         turnTime = encoderFault && valid && Math.abs(vel) > 0.05 * c.maxRpm ? turnTime + dt : 0;
         if (turnTime > CLEAR_TIME) {

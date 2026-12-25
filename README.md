@@ -1,3 +1,16 @@
+# Mosso robot project
+
+This is FtcRobotController 12.0.0 with the Mosso flywheel tuner.
+
+1. Download this branch as a ZIP file, or make your own copy with Git.
+2. Open the folder in Android Studio and install TeamCode on the robot.
+3. Add the flywheel motor to the robot configuration.
+4. Start the OpMode **Mosso Tuner** and open http://192.168.43.1:8080/flywheel.
+
+Install the computer part from the `main` branch. The versions are in [MOSSO.md](MOSSO.md).
+
+The text below is from FIRST.
+
 ## NOTICE
 
 This repository contains the public FTC SDK for the BIOBUZZ (2026-2027) competition season.

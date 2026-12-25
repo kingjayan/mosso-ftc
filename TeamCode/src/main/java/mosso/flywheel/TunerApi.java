@@ -14,6 +14,7 @@ import java.util.Arrays;
 
 // Routes for the web page. It has no server, so the SDK server or a test server can use it.
 public final class TunerApi {
+    public static final String VERSION = "0.1.0";
     public static final String[] PATHS = {"/flywheel", "/flywheel/uplot.js", "/flywheel/uplot.css", "/flywheel/ui.js", "/flywheel/ui.css",
             "/flywheel/figtree.woff2", "/flywheel/state",
             "/flywheel/config", "/flywheel/command", "/flywheel/runs", "/flywheel/run"};
@@ -60,7 +61,10 @@ public final class TunerApi {
                 case "/flywheel/ui.css": return resource("ui.css", "text/css");
                 case "/flywheel/figtree.woff2": return resource("figtree.woff2", "font/woff2");
                 case "/flywheel/state": return state(query);
-                case "/flywheel/config": return post ? saveConfig(query, body) : json(200, loadConfig(dir).toJson());
+                case "/flywheel/config":
+                    synchronized (TunerApi.class) {
+                        return post ? saveConfig(query, body) : json(200, loadConfig(dir).toJson());
+                    }
                 case "/flywheel/command": return post ? command(body) : error(405, "use POST");
                 case "/flywheel/runs": return runs();
                 case "/flywheel/run": return run(query);
@@ -75,8 +79,8 @@ public final class TunerApi {
 
     private Reply state(String query) throws JSONException {
         TunerSession s = session;
-        if (s == null) return json(200, new JSONObject().put("online", false).put("message", offline));
-        return json(200, s.state(Long.parseLong(param(query, "since", "0"))));
+        if (s == null) return json(200, new JSONObject().put("online", false).put("message", offline).put("version", VERSION));
+        return json(200, s.state(Long.parseLong(param(query, "since", "0"))).put("version", VERSION));
     }
 
     private Reply saveConfig(String query, String body) throws IOException, JSONException {
@@ -149,7 +153,9 @@ public final class TunerApi {
             // Teams cut the power soon after a save.
             out.getFD().sync();
         }
-        if (!part.renameTo(new File(dir, name))) throw new IOException("cannot save the config");
+        File f = new File(dir, name);
+        // Windows does not rename over an old file.
+        if (!part.renameTo(f) && !(f.delete() && part.renameTo(f))) throw new IOException("cannot save the config");
     }
 
     private static Reply resource(String name, String mime) throws IOException {
