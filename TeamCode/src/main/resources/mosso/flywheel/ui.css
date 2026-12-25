@@ -77,8 +77,13 @@ a{color:inherit}
 .seg button{font:inherit;font-weight:600;font-size:15px;color:var(--dim);background:none;border:0;min-height:40px;padding:0 18px;border-radius:999px;cursor:pointer;transition:color .2s}
 .seg button[aria-pressed=true],.seg button:hover{color:var(--ink)}
 
-label.f{display:grid;gap:6px;font-size:14px;font-weight:500;color:var(--dim);align-content:end}
-label.f small{font-size:13px;font-weight:400}
+.f{display:grid;gap:6px;font-size:14px;font-weight:500;color:var(--dim);align-content:end}
+.tip{position:relative;display:inline-block;margin-left:8px}
+.tip>button{font:700 12px/18px Figtree,sans-serif;width:18px;height:18px;padding:0;border:0;border-radius:50%;color:var(--ink);background:var(--rail);cursor:help;position:relative}
+.tip>button::after{content:"";position:absolute;inset:-13px}
+.tip>span{position:fixed;left:0;top:0;z-index:70;width:min(300px,calc(100vw - 32px));padding:14px 16px;border-radius:var(--r-s);background:var(--cap);color:var(--cap-ink);font-size:14px;font-weight:500;line-height:1.45;text-align:left;visibility:hidden;opacity:0;transition:opacity .15s;pointer-events:none}
+.tip.on>span{visibility:visible;opacity:1}
+.f small{font-size:13px;font-weight:400}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--well);border:0;border-radius:var(--r-s);min-height:44px;padding:0 14px;width:100%;box-shadow:inset 0 0 0 1px var(--field)}
 textarea{padding:12px 14px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
 select{appearance:none;padding-right:36px;background:var(--well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%238a8a93' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center}

@@ -30,7 +30,9 @@ public class FlywheelConfig {
     public double ticksPerRev = 28;
     // flywheel turns for each encoder turn.
     public double gearRatio = 1;
-    // flywheel speed at nominalVolts with no load.
+    // flywheel turns for each motor turn.
+    public double motorRatio = 1;
+    // flywheel speed at 12 V with no load.
     public double freeRpm = 6000;
 
     public double maxRpm = 5000;
@@ -68,7 +70,7 @@ public class FlywheelConfig {
 
     public List<String> problems() {
         List<String> out = new ArrayList<>();
-        double[] all = {ticksPerRev, gearRatio, freeRpm, maxRpm, minPower, maxPower, minVolts, kP, kI, kD, iZone, iMax,
+        double[] all = {ticksPerRev, gearRatio, motorRatio, freeRpm, maxRpm, minPower, maxPower, minVolts, kP, kI, kD, iZone, iMax,
                 kS, kV, kA, maxAccel, windowS, velocityTauS, derivativeTauS, nominalVolts,
                 voltageExponent, hubP, hubI, hubD, hubF};
         for (double v : all) {
@@ -81,6 +83,7 @@ public class FlywheelConfig {
         if (reversed.length != motors.length) out.add("reversed must have one value for each motor");
         if (!(ticksPerRev > 0)) out.add("ticksPerRev must be more than 0");
         if (!(gearRatio > 0)) out.add("gearRatio must be more than 0");
+        if (!(motorRatio > 0)) out.add("motorRatio must be more than 0");
         if (!(freeRpm > 0)) out.add("freeRpm must be more than 0");
         if (!(maxRpm > 0)) out.add("maxRpm must be more than 0");
         if (!(maxPower > 0 && maxPower <= 1)) out.add("maxPower must be in (0, 1]");
@@ -132,7 +135,7 @@ public class FlywheelConfig {
         o.put("hardware", new JSONObject().put("motors", names).put("reversed", rev).put("encoder", encoder)
                 .put("encoderReversed", encoderReversed).put("brake", brake));
         o.put("motor", new JSONObject().put("model", motorModel).put("ticksPerRev", ticksPerRev)
-                .put("gearRatio", gearRatio).put("freeRpm", freeRpm));
+                .put("gearRatio", gearRatio).put("motorRatio", motorRatio).put("freeRpm", freeRpm));
         o.put("limits", new JSONObject().put("maxRpm", maxRpm).put("minPower", minPower)
                 .put("maxPower", maxPower).put("minVolts", minVolts));
         o.put("controller", controller.name().toLowerCase(Locale.ROOT));
@@ -182,6 +185,7 @@ public class FlywheelConfig {
         c.motorModel = m.optString("model", c.motorModel);
         c.ticksPerRev = num(m, "ticksPerRev", c.ticksPerRev);
         c.gearRatio = num(m, "gearRatio", c.gearRatio);
+        c.motorRatio = num(m, "motorRatio", c.gearRatio);
         c.freeRpm = num(m, "freeRpm", c.freeRpm);
         JSONObject l = section(o, "limits");
         c.maxRpm = num(l, "maxRpm", c.maxRpm);
