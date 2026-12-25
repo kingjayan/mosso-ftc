@@ -134,6 +134,47 @@ public class TunerSessionTest {
     }
 
     @Test
+    public void manySavesAtOneTimeWork() throws Exception {
+        TunerApi api = new TunerApi(folder.getRoot());
+        String a = new FlywheelConfig().toJson().toString();
+        java.util.concurrent.atomic.AtomicInteger bad = new java.util.concurrent.atomic.AtomicInteger();
+        Thread[] all = new Thread[8];
+        for (int k = 0; k < all.length; k++) {
+            String c = a.replace("untuned", "n" + k);
+            all[k] = new Thread(() -> {
+                for (int i = 0; i < 40; i++) if (api.handle("POST", "/flywheel/config", null, c, true).code != 200) bad.incrementAndGet();
+            });
+            all[k].start();
+        }
+        for (Thread x : all) x.join();
+        assertEquals(0, bad.get());
+    }
+
+    @Test
+    public void lowerLimitAppliesToAHubSpin() throws Exception {
+        FlywheelConfig c = new FlywheelConfig();
+        c.controller = FlywheelConfig.Controller.HUB;
+        c.hubF = 12;
+        s.postConfig(c);
+        send("{cmd:spin,rpm:5000,beat:false}");
+        run(0.1);
+        c.maxRpm = 3000;
+        s.postConfig(c);
+        run(0.1);
+        assertEquals(1400, io.hub, 1e-9);
+    }
+
+    @Test
+    public void stateHasTheVersion() throws Exception {
+        TunerApi api = new TunerApi(folder.getRoot());
+        for (int i = 0; i < 2; i++) {
+            String state = new String(api.handle("GET", "/flywheel/state", null, "", false).body, StandardCharsets.UTF_8);
+            assertEquals(TunerApi.VERSION, new JSONObject(state).getString("version"));
+            TunerApi.attach(null);
+        }
+    }
+
+    @Test
     public void oldLogIsNotOverwritten() throws Exception {
         long now = System.currentTimeMillis() / 1000;
         for (long i = now; i < now + 5; i++) assertTrue(folder.newFile(i + "-validate.csv").exists());
@@ -204,6 +245,7 @@ public class TunerSessionTest {
         String[] bad = {"{\"cmd\":\"start\",\"segments\":[{\"label\":\"x\",\"kind\":\"power\",\"to\":1.5,\"s\":1}]}",
                 "{\"cmd\":\"start\",\"segments\":[{\"label\":\"x\",\"kind\":\"velocity\",\"to\":9000,\"s\":1}]}",
                 "{\"cmd\":\"start\",\"segments\":[{\"label\":\"x\",\"kind\":\"power\",\"to\":0.5,\"s\":1e9}]}",
+                "{\"cmd\":\"start\",\"plan\":\"shoot\",\"rpm\":[2000,2000,2000,2000],\"seconds\":80}",
                 "{\"cmd\":\"start\",\"plan\":\"nothing\"}", "{"};
         for (String b : bad) assertEquals(b, 400, api.handle("POST", "/flywheel/command", null, b, true).code);
         assertEquals(400, api.handle("GET", "/flywheel/run", "name=../../etc/passwd", "", false).code);

@@ -68,6 +68,27 @@ public class FlywheelControllerTest {
     }
 
     @Test
+    public void lostEncoderAtSpeedDoesNotGiveFullPower() {
+        FlywheelController f = new FlywheelController(config());
+        f.setTargetVelocity(3000);
+        double u = 0;
+        for (int i = 0; i < 100; i++) f.update(i * 0.01, 3000, 12);
+        for (int i = 100; i < 107; i++) u = f.update(i * 0.01, 0, 12);
+        assertTrue(f.hasEncoderFault());
+        assertEquals(0.02 + 1.9e-4 * 3000, u, 1e-9);
+    }
+
+    @Test
+    public void oneZeroReadIsNotAFault() {
+        FlywheelController f = new FlywheelController(config());
+        f.setTargetVelocity(3000);
+        for (int i = 0; i < 300; i++) {
+            f.update(i * 0.01, i % 20 == 5 ? 0 : 3000, 12);
+            assertFalse(f.hasEncoderFault());
+        }
+    }
+
+    @Test
     public void faultGoesAwayWhenTheWheelTurnsAgain() {
         FlywheelController f = new FlywheelController(config());
         f.setTargetVelocity(2500);

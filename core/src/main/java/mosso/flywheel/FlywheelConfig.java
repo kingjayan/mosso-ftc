@@ -87,7 +87,7 @@ public class FlywheelConfig {
         if (!(minPower >= -1 && minPower <= 0)) out.add("minPower must be in [-1, 0]");
         if (!(nominalVolts >= 6 && nominalVolts <= 16)) out.add("nominalVolts must be in [6, 16]");
         if (!(voltageExponent >= 0 && voltageExponent <= 1.5)) out.add("voltageExponent must be in [0, 1.5]");
-        if (kP < 0 || kI < 0 || kD < 0 || iZone < 0 || iMax < 0) out.add("gains must not be negative");
+        if (kP < 0 || kI < 0 || kD < 0 || iZone < 0 || iMax < 0 || hubP < 0 || hubI < 0 || hubD < 0 || hubF < 0) out.add("gains must not be negative");
         if (velocityTauS < 0 || derivativeTauS < 0 || windowS <= 0) out.add("filter times are not valid");
         if (source == Source.HUB && rpmToTps(maxRpm) > 32767)
             out.add("hub velocity overflows at maxRpm. Use the position source");

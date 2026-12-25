@@ -8,6 +8,7 @@
   {"voltage": {"exponent": 1.8}},
   {"voltage": {"nominal": 3}},
   {"gains": {"kP": -1}},
+  {"hub": {"p": -5}},
   {"gains": {"kp": 1}},
   {"gains": 3},
   {"controler": "hub"},

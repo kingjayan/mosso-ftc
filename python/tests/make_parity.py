@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from flywheel_tuner import config, sim
+from mosso import config, sim
 
 OUT = Path(__file__).parents[2] / "testdata" / "parity.json"
 
@@ -46,8 +46,9 @@ def main():
         c = config.check(config.merge(config.DEFAULT, sections))
         cases.append({"name": name, "config": c, "expected": run(c, t, ticks, hub, volts, goals).round(9).tolist()})
     jam = np.where((t > 0.5) & (t < 2.2), 0.0, hub)
+    stuck = np.where(t < 1.7, 0.0, hub)
     fast = np.where((t > 1.0) & (t < 1.2), 6300 * 28 / 60, hub)
-    for name, speed, kind in (("jam", jam, "custom"), ("jam, hub", jam, "hub"), ("overspeed", fast, "custom")):
+    for name, speed, kind in (("jam at speed", jam, "custom"), ("jam at speed, hub", jam, "hub"), ("jam at start", stuck, "custom"), ("jam at start, hub", stuck, "hub"), ("overspeed", fast, "custom")):
         # Low gains, so only the hub check can find the jam in hub mode.
         c = config.check(config.merge(config.DEFAULT, {"controller": kind, "gains": {"kP": 5e-5 if kind == "hub" else 0.002}, "feedforward": {"kV": 3e-5 if kind == "hub" else 1.9e-4}}))
         cases.append({"name": name, "config": c, "hub": speed.tolist(), "expected": run(c, t, ticks, speed, volts, goals).round(9).tolist()})
