@@ -168,7 +168,7 @@ class AutoTune:
     def _shoot(self, r):
         speeds = self.opts["speeds"] or [r["speeds"][len(r["speeds"]) // 2]]
         text = (f"Load balls. The flywheel holds {', '.join(f'{s:.0f}' for s in speeds)} RPM for {self.shoot_seconds} s each. "
-                "Feed single balls, 1 s apart or more. For the next speed, press RIGHT on the gamepad or Next speed.")
+                "Feed single balls, 1 s apart or more. For the next speed, press RIGHT on the gamepad or click next speed.")
         for _ in range(1 + self.max_refine):
             if self._ask("shoot", text)["action"] != "continue":
                 return r

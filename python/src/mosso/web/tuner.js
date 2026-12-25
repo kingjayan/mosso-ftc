@@ -215,6 +215,7 @@ const readFeedback = el => ({
 function ask(w) {
   const e = $('run-ask');
   e.hidden = !w;
+  e.innerHTML = '';
   if (!w) return;
   const rate = w.kind == 'rate', clear = w.kind == 'clear';
   e.innerHTML = (rate ? feedback() : `<p>${esc(w.text)}</p>`) + `<div class="row"><button class="key main big" data-a="${rate ? 'accept' : 'continue'}"><span>${rate ? 'keep these gains' : clear ? 'hold to start the test' : 'hold to start shots'}</span></button><button class="key big" data-a="${rate ? 'refine' : 'skip'}">${rate ? 'tune again with this feedback' : clear ? 'keep the old gains' : 'skip this test'}</button></div>`;

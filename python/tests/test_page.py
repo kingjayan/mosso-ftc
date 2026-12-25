@@ -4,6 +4,7 @@ import threading
 import pytest
 
 from mosso import config
+from mosso.autotune import AutoTune
 from mosso.server import make_server
 from mosso.store import Store
 
@@ -101,6 +102,22 @@ class Offline:
 
     def push(self, c, save=True):
         self.sent = c
+
+
+class Turning(Weak):
+    def state(self, since=0):
+        return {**super().state(), "mode": "run", "segment": "shoot 1/2", "next": since + 1, "rows": [[since, 2500, 2500, 0.5, 12.8]]}
+
+
+def test_shooting_title_while_the_wheel_turns(page, serve):
+    s = serve("http://127.0.0.1:1")
+    s.app.robot = Turning()
+    s.app.auto = AutoTune(s.app.store, s.app.robot)
+    s.app.auto.status.update(step="shoot", wait={"kind": "shoot", "text": "Load balls."})
+    page.goto(s.url)
+    page.get_by_role("heading", name="wait, the flywheel still turns").wait_for()
+    s.app.auto.status.update(wait=None)
+    page.get_by_role("heading", name="shooting test").wait_for()
 
 
 def test_wrong_motor_name_can_be_corrected(page, serve):
