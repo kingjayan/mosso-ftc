@@ -45,6 +45,8 @@ public final class TunerSession {
     private volatile String segmentLabel = "";
     private volatile boolean saving;
     private volatile double loopMs;
+    // changes at each stop command and at each start of the OpMode.
+    private volatile long stopId = System.currentTimeMillis();
 
     private FlywheelController controller;
     private List<Segment> plan;
@@ -185,6 +187,7 @@ public final class TunerSession {
         String name = cmd.getString("cmd");
         switch (name) {
             case "stop":
+                stopId++;
                 stop("stopped");
                 break;
             case "beat":
@@ -372,7 +375,7 @@ public final class TunerSession {
             }
         }
         return new JSONObject().put("online", true).put("mode", mode.name().toLowerCase(Locale.ROOT)).put("message", message)
-                .put("segment", segmentLabel).put("run", runName).put("lastRun", lastRun).put("saving", saving)
+                .put("segment", segmentLabel).put("run", runName).put("lastRun", lastRun).put("saving", saving).put("stopId", stopId)
                 .put("loopMs", Math.round(loopMs * 100) / 100.0).put("next", next).put("rows", rows);
     }
 }
