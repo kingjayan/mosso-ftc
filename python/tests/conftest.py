@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from flywheel_tuner.robot import Robot, RobotError
+from mosso.robot import Robot, RobotError
 
 LIB = Path(__file__).parents[2] / "sim/build/install/sim/lib"
 
@@ -14,7 +14,7 @@ LIB = Path(__file__).parents[2] / "sim/build/install/sim/lib"
 @pytest.fixture
 def robot(tmp_path):
     if not LIB.is_dir():
-        pytest.skip("run ./gradlew :sim:installDist first")
+        (pytest.fail if os.environ.get("CI") else pytest.skip)("run ./gradlew :sim:installDist first")
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]

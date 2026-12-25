@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from flywheel_tuner.server import make_server
-from flywheel_tuner.store import Store
+from mosso import __version__
+from mosso.server import make_server
+from mosso.store import Store
 
 
 @pytest.fixture
@@ -39,9 +40,15 @@ def test_page_and_state(ask):
 
 def test_robot_and_computer_have_the_same_ui_files():
     root = Path(__file__).parents[2]
-    for name in ("uplot.js", "uplot.css", "ui.js", "ui.css", "figtree.woff2"):
+    for name in ("uplot.js", "uplot.css", "ui.js", "ui.css", "figtree.woff2", "LICENSES.txt"):
         a = root / "core/src/main/resources/mosso/flywheel" / name
-        assert a.read_bytes() == (root / "python/src/flywheel_tuner/web" / name).read_bytes(), name
+        assert a.read_bytes() == (root / "python/src/mosso/web" / name).read_bytes(), name
+
+
+def test_licenses_and_versions_agree():
+    root = Path(__file__).parents[2]
+    assert (root / "LICENSE").read_text("utf-8").strip() in (root / "python/src/mosso/web/LICENSES.txt").read_text("utf-8")
+    assert f'VERSION = "{__version__}"' in (root / "core/src/main/java/mosso/flywheel/TunerApi.java").read_text("utf-8")
 
 
 def test_other_sites_have_no_access(ask):
@@ -94,7 +101,7 @@ def test_job_can_be_cancelled(ask):
 
 
 def test_bad_input(ask):
-    assert ask("POST", "/api/robot/config", "[]")[0] == 500
+    assert ask("POST", "/api/robot/config", "[]")[0] == 400
     assert ask("POST", "/api/state", None, **{"Content-Length": "-1"})[0] == 413
     assert ask("POST", "/api/tune", "{")[0] == 400
     assert ask("POST", "/api/tune", '{"files":["none.csv"]}')[0] == 400

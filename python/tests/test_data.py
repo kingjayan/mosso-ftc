@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from plant import Truth, record, steps
 
-from flywheel_tuner import config, data, evaluate, ident
+from mosso import config, data, evaluate, ident
 
 
 @pytest.fixture(scope="module")
@@ -63,7 +63,7 @@ def test_incomplete_and_broken(text):
     lines = text.splitlines()
     r = data.read("\n".join(lines[:2000]) + "\n1.0,2")
     assert {"incomplete", "broken row"} <= kinds(r)
-    for bad in ("a,b\n1,2\n", "#{bad\n", "#{\"schema\":9}\nt\n1\n", "\n".join(lines[:20]) + "\n"):
+    for bad in ("a,b\n1,2\n", "#{bad\n", "#{\"schema\":9}\nt\n1\n", "\n".join(lines[:20]) + "\n", "#{\"schema\":1}\n" + "\n".join(lines[1:]) + "\n"):
         with pytest.raises(ValueError):
             data.read(bad)
 

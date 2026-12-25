@@ -1,12 +1,14 @@
+import json
 import threading
 import time
 
 import pytest
 
-from flywheel_tuner import config
-from flywheel_tuner.autotune import AutoTune
-from flywheel_tuner.server import App
-from flywheel_tuner.store import Store
+from mosso import config
+from mosso.autotune import AutoTune
+from mosso.robot import NoConnection, Robot, RobotError
+from mosso.server import App
+from mosso.store import Store
 
 
 @pytest.mark.parametrize("controller", ["custom", "hub"])
@@ -54,8 +56,8 @@ def test_balls_out_before_the_test_after_shots(tmp_path, monkeypatch):
     auto._plan = lambda *a, **k: "f.csv"
     auto._validate = lambda *a: pytest.fail("the motor started")
     auto._ask = lambda kind, text: asked.append(kind) or {"action": {"shoot": "continue", "rate": "refine", "clear": "skip"}[kind]}
-    monkeypatch.setattr("flywheel_tuner.pipeline.validate", lambda *a: r)
-    monkeypatch.setattr("flywheel_tuner.pipeline.refine", lambda *a, **k: r)
+    monkeypatch.setattr("mosso.pipeline.validate", lambda *a: r)
+    monkeypatch.setattr("mosso.pipeline.refine", lambda *a, **k: r)
     assert auto._shoot(r) is r and asked == ["shoot", "rate", "clear"]
 
 
@@ -75,6 +77,38 @@ def test_setup_keeps_or_clears_gains(robot, tmp_path):
     assert c["gains"]["kP"] == 0.002 and c["hardware"]["motors"] == ["a", "b"] and c["limits"]["maxRpm"] == 4500
     assert app.setup({**b, "ratio": 1.5}) == {"cleared": True}
     assert robot.config()["gains"]["kP"] == 0 and app.get("/api/robot/setup", {})["ratio"] == 1.5
+
+
+def test_old_result_does_not_change_the_robot_setup(robot, tmp_path):
+    app = App(Store(tmp_path), robot.url)
+    (tmp_path / "old").mkdir()
+    (tmp_path / "old/result.json").write_text(json.dumps({"id": "old", "config": tuned()}))
+    hardware = {"motors": ["shooter"], "reversed": [True]}
+    robot.push(config.merge(config.DEFAULT, {"hardware": hardware}))
+    app.post("/api/robot/result", {}, '{"id":"old"}')
+    c = robot.config()
+    assert c["gains"]["kP"] == 0.002 and c["hardware"]["motors"] == ["shooter"] and c["hardware"]["reversed"] == [True]
+    robot.push(config.new("gobilda-5203-6000", 1.5))
+    with pytest.raises(ValueError, match="different motor or ratio"):
+        app.post("/api/robot/result", {}, '{"id":"old"}')
+
+
+def test_setup_can_replace_a_damaged_robot_config(robot, tmp_path):
+    app = App(Store(tmp_path / "runs"), robot.url)
+    (tmp_path / "robot").mkdir(exist_ok=True)
+    (tmp_path / "robot/flywheel.json").write_text('{"schema":1,"live":{}}')
+    with pytest.raises(RobotError, match="live is not known"):
+        robot.config()
+    assert app.get("/api/robot/setup", {})["motors"] == ["flywheel"]
+    app.setup({"motor": "gobilda-5203-6000", "ratio": 1, "hardware": {"motors": ["a"], "reversed": [False]}})
+    assert robot.config()["hardware"]["motors"] == ["a"]
+    with pytest.raises(NoConnection):
+        Robot("http://127.0.0.1:9").setup()
+
+
+def test_long_shooting_test_is_rejected_at_the_start(tmp_path):
+    with pytest.raises(ValueError, match="300 s"):
+        AutoTune(Store(tmp_path), None, speeds=[2000, 2500, 3000], shoot_seconds=110)
 
 
 def test_setup_keeps_an_own_motor(robot, tmp_path):

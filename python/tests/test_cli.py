@@ -1,11 +1,14 @@
+import io
 import json
+import subprocess
+import sys
 
 import pytest
 from plant import Truth, record, steps
 
-from flywheel_tuner import config
-from flywheel_tuner.cli import main
-from flywheel_tuner.store import Store
+from mosso import __version__, config, export
+from mosso.cli import main
+from mosso.store import Store
 
 
 @pytest.fixture(scope="module")
@@ -39,7 +42,9 @@ def test_read_commands(lab, capsys):
 def test_export_and_validate(lab, capsys):
     d, i = lab
     assert run(lab, capsys, "export", i, "--java", "-o", d / "T.java")[0] == 0
-    assert "class TunedFlywheel" in (d / "T.java").read_text()
+    assert "public final class T {" in (d / "T.java").read_text()
+    code, out = run(lab, capsys, "export", i, "--java", "-o", d / "2-left.java")
+    assert code == 1 and "class name" in out.err
     c = Store(d / "runs").load(i)["config"]
     (d / "v.csv").write_text(record(Truth(), steps(2500, 3500), c, plan="validate"))
     code, out = run(lab, capsys, "validate", i, d / "v.csv")
@@ -49,10 +54,39 @@ def test_export_and_validate(lab, capsys):
 def test_new_config_for_an_own_motor(tmp_path):
     out = tmp_path / "f.json"
     assert main(["new", "--motor", "my-motor", "--ratio", "2", "-o", str(out)]) == 1
-    assert main(["new", "--motor", "my-motor", "--free-rpm", "4000", "--encoder-ticks", "100", "--ratio", "2", "--names", "a,b", "--reversed", "0,1", "-o", str(out)]) == 0
+    assert main(["new", "--motor", "my-motor", "--free-rpm", "4000", "--encoder-ticks", "100", "--ratio", "2", "--names", "a, b", "--reversed", "false,1", "-o", str(out)]) == 0
     c = config.load(out)
     assert c["motor"] == {"model": "my-motor", "ticksPerRev": 100, "gearRatio": 2, "freeRpm": 8000}
-    assert c["hardware"]["reversed"] == [False, True]
+    assert c["hardware"]["reversed"] == [False, True] and c["hardware"]["motors"] == ["a", "b"]
+    with pytest.raises(SystemExit):
+        main(["new", "--reversed", "yes", "-o", str(out)])
+
+
+def test_java_strings_are_safe():
+    c = config.merge(config.DEFAULT, {"name": 'a"b\\c\r\n', "hardware": {"motors": ["x\\y"]}})
+    assert r'c.name = "a\"b\\c\r\n";' in export.java(c) and r'{"x\\y"}' in export.java(c)
+
+
+@pytest.mark.parametrize("text,error", [("[]", "one JSON object"), ('{"schema":1,"gains":{"kP":"0.002"}}', "gains.kP must be a number"),
+                                        ('{"schema":1,"hardware":{"motors":"m"}}', "hardware.motors must be a list"),
+                                        ('{"schema":1,"lut":{"rpm":["1"]}}', "each value in lut.rpm must be a number")])
+def test_wrong_types_give_a_clear_error(tmp_path, capsys, text, error):
+    (tmp_path / "f.json").write_text(text)
+    assert main(["export", str(tmp_path / "f.json")]) == 1
+    assert error in capsys.readouterr().err
+
+
+def test_robot_address_and_no_keyboard(monkeypatch, capsys):
+    monkeypatch.setenv("MOSSO_ROBOT", "127.0.0.1:9")
+    assert main(["robot", "state"]) == 1
+    assert "http://127.0.0.1:9" in capsys.readouterr().err
+    monkeypatch.setattr("sys.stdin", io.StringIO())
+    assert main(["auto"]) == 1
+    assert "no keyboard input" in capsys.readouterr().err
+
+
+def test_start_as_a_module():
+    assert subprocess.run([sys.executable, "-m", "mosso", "--version"], capture_output=True, text=True).stdout.strip() == __version__
 
 
 @pytest.mark.parametrize("args,text", [

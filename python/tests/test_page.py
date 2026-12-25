@@ -3,11 +3,14 @@ import threading
 
 import pytest
 
-from flywheel_tuner import config
-from flywheel_tuner.server import make_server
-from flywheel_tuner.store import Store
+from mosso import config
+from mosso.server import make_server
+from mosso.store import Store
 
-sync_api = pytest.importorskip("playwright.sync_api")
+if os.environ.get("CI"):
+    import playwright.sync_api as sync_api
+else:
+    sync_api = pytest.importorskip("playwright.sync_api")
 
 
 @pytest.fixture
@@ -70,12 +73,15 @@ class Weak:
     def config(self):
         return config.new("my-motor", 1.0, 3000, 100, free_rpm=4000)
 
+    setup = config
+
 
 def test_weak_battery_and_own_motor(page, serve):
     s = serve("http://127.0.0.1:9")
     s.app.robot = Weak()
     page.goto(s.url)
     page.get_by_text("The battery is weak").wait_for()
+    page.get_by_text("The robot has an old Mosso version").wait_for()
     page.click("#setup-open")
     page.locator("#setup[open]").wait_for()
     assert page.locator("#c-motor").input_value() == "my-motor"
@@ -90,6 +96,8 @@ class Offline:
 
     def config(self):
         return self.sent or config.DEFAULT
+
+    setup = config
 
     def push(self, c, save=True):
         self.sent = c
