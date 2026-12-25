@@ -24,6 +24,7 @@ def page():
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         page.on("dialog", lambda d: d.accept())
         yield page
+        print("last message:", page.evaluate("document.querySelector('#toast')?.textContent"))
         browser.close()
         assert not page.errors
 
@@ -168,6 +169,11 @@ def test_drive_and_library(page, serve, robot, theme, width):
         page.goto(f"{s.url}/#{hash}")
         page.locator("main>section:visible h1:visible").wait_for()
         assert fits(page), hash
+    page.goto(s.url + "/#tune")
+    page.locator("#facts .tip").first.wait_for()
+    # an animation holds the tips in the card.
+    page.add_style_tag(content="#p-tune>div{transform:translateX(0)!important;animation:none!important}")
+    assert fits(page)
     page.goto(s.url + "/#drive")
     page.locator("#dial").focus()
     page.keyboard.press("Shift+ArrowUp")

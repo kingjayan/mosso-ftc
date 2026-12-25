@@ -81,7 +81,7 @@ a{color:inherit}
 .tip{position:relative;display:inline-block;margin-left:8px}
 .tip>button{font:700 12px/18px Figtree,sans-serif;width:18px;height:18px;padding:0;border:0;border-radius:50%;color:var(--ink);background:var(--rail);cursor:help;position:relative}
 .tip>button::after{content:"";position:absolute;inset:-13px}
-.tip>span{position:fixed;z-index:70;width:min(300px,calc(100vw - 32px));padding:14px 16px;border-radius:var(--r-s);background:var(--cap);color:var(--cap-ink);font-size:14px;font-weight:500;line-height:1.45;text-align:left;visibility:hidden;opacity:0;transition:opacity .15s;pointer-events:none}
+.tip>span{position:fixed;left:0;top:0;z-index:70;width:min(300px,calc(100vw - 32px));padding:14px 16px;border-radius:var(--r-s);background:var(--cap);color:var(--cap-ink);font-size:14px;font-weight:500;line-height:1.45;text-align:left;visibility:hidden;opacity:0;transition:opacity .15s;pointer-events:none}
 .tip.on>span{visibility:visible;opacity:1}
 .f small{font-size:13px;font-weight:400}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--well);border:0;border-radius:var(--r-s);min-height:44px;padding:0 14px;width:100%;box-shadow:inset 0 0 0 1px var(--field)}
