@@ -16,7 +16,8 @@ public class Shooter {
 
     public void stop() { flywheel.stop(); }
 
-    public boolean ready() { return flywheel.atSpeed(40); }
+    // Call this one time in each loop.
+    public boolean ready() { return flywheel.atSpeed(40, 0.1); }
 
     public double rpm() { return flywheel.getRpm(); }
 

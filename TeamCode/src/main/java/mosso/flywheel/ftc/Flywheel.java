@@ -22,6 +22,9 @@ public class Flywheel {
     private final FlywheelController controller;
     private final VelocityEstimator position;
     private double rpm;
+    private double seenAt = Double.NEGATIVE_INFINITY;
+    private double seenTicks = Double.NaN;
+    private boolean frozen;
 
     public Flywheel(HardwareMap map, FlywheelConfig config) {
         this(new SdkFlywheelIO(map, config.check().requireTuned(), 0.1, false), config);
@@ -57,11 +60,14 @@ public class Flywheel {
     }
 
     public void update() {
-        double now = System.nanoTime() * 1e-9;
+        double before = System.nanoTime() * 1e-9;
         boolean fromHub = config.source == FlywheelConfig.Source.HUB;
-        rpm = config.tpsToRpm(fromHub ? io.velocityTps() : position.update(now, io.positionTicks()));
+        double read = fromHub ? io.velocityTps() : io.positionTicks();
+        double now = 0.5 * (before + System.nanoTime() * 1e-9);
+        rpm = config.tpsToRpm(fromHub ? read : position.update(now, read));
+        checkFrozen(now);
         double volts = io.volts();
-        double power = controller.update(now, rpm, volts);
+        double power = controller.update(now, frozen ? Double.NaN : rpm, volts);
         if (controller.getTargetVelocity() == 0) {
             hub.release();
             io.setPower(0);
@@ -73,11 +79,23 @@ public class Flywheel {
         }
     }
 
+    // Without clearBulkCache(), the hub gives the same old values.
+    private void checkFrozen(double now) {
+        if (now - seenAt < 0.2) return;
+        double ticks = io.positionTicks();
+        frozen = ticks == seenTicks && Math.abs(rpm) > 0.05 * config.maxRpm;
+        seenTicks = ticks;
+        seenAt = now;
+    }
+
     public double getRpm() { return rpm; }
 
     public double getTargetRpm() { return controller.getTargetVelocity(); }
 
     public boolean atSpeed(double toleranceRpm) { return controller.atSpeed(toleranceRpm); }
+
+    // True after the speed is in the tolerance for this time. Call it one time in each loop.
+    public boolean atSpeed(double toleranceRpm, double seconds) { return controller.atSpeed(toleranceRpm, seconds); }
 
     public boolean hasEncoderFault() { return controller.hasEncoderFault(); }
 

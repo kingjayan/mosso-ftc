@@ -33,6 +33,8 @@ public final class TunerApi {
     private static volatile TunerSession session;
     private static volatile String offline = "start the Mosso Tuner OpMode";
 
+    private static final String LAST = "flywheel.last.json";
+
     private final File dir;
 
     public TunerApi(File dir) { this.dir = dir; }
@@ -78,7 +80,10 @@ public final class TunerApi {
     }
 
     private Reply saveConfig(String query, String body) throws IOException, JSONException {
-        FlywheelConfig c = FlywheelConfig.fromJson(body);
+        boolean undo = "1".equals(param(query, "undo", "0"));
+        File last = new File(dir, LAST);
+        if (undo && !last.isFile()) return error(404, "there is no earlier config");
+        FlywheelConfig c = FlywheelConfig.fromJson(undo ? new String(bytes(last), "UTF-8") : body);
         TunerSession s = session;
         if (s != null && s.getMode() == TunerSession.Mode.RUN) return error(409, "a run is active");
         // save=0 tests a config. The match config on disk does not change.
@@ -116,28 +121,35 @@ public final class TunerApi {
         if (!name.matches("[A-Za-z0-9_-]+\\.csv")) return error(400, "name is not valid");
         File f = new File(dir, name);
         if (!f.isFile()) return error(404, "not found");
-        try (InputStream in = new FileInputStream(f)) {
-            return new Reply(200, "text/csv", bytes(in));
-        }
+        return new Reply(200, "text/csv", bytes(f));
     }
 
     public static FlywheelConfig loadConfig(File dir) throws IOException {
         File f = new File(dir, "flywheel.json");
         if (!f.isFile()) return new FlywheelConfig();
-        try (InputStream in = new FileInputStream(f)) {
-            return FlywheelConfig.fromJson(new String(bytes(in), "UTF-8"));
-        }
+        return FlywheelConfig.fromJson(new String(bytes(f), "UTF-8"));
     }
 
     public static void saveConfig(File dir, FlywheelConfig c) throws IOException, JSONException {
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot make " + dir);
-        File part = new File(dir, "flywheel.json.part");
+        File f = new File(dir, "flywheel.json");
+        byte[] next = utf8(c.toJson().toString(2));
+        if (f.isFile()) {
+            byte[] old = bytes(f);
+            // Keeps the last different config for undo.
+            if (!Arrays.equals(old, next)) write(dir, LAST, old);
+        }
+        write(dir, "flywheel.json", next);
+    }
+
+    private static void write(File dir, String name, byte[] data) throws IOException {
+        File part = new File(dir, name + ".part");
         try (FileOutputStream out = new FileOutputStream(part)) {
-            out.write(c.toJson().toString(2).getBytes("UTF-8"));
+            out.write(data);
             // Teams cut the power soon after a save.
             out.getFD().sync();
         }
-        if (!part.renameTo(new File(dir, "flywheel.json"))) throw new IOException("cannot save the config");
+        if (!part.renameTo(new File(dir, name))) throw new IOException("cannot save the config");
     }
 
     private static Reply resource(String name, String mime) throws IOException {
@@ -168,6 +180,12 @@ public final class TunerApi {
     }
 
     private static byte[] utf8(String s) { return s.getBytes(java.nio.charset.StandardCharsets.UTF_8); }
+
+    private static byte[] bytes(File f) throws IOException {
+        try (InputStream in = new FileInputStream(f)) {
+            return bytes(in);
+        }
+    }
 
     private static byte[] bytes(InputStream in) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();

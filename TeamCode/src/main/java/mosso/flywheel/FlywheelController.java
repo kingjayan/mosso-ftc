@@ -5,6 +5,7 @@ package mosso.flywheel;
 public final class FlywheelController {
     private static final double MAX_DT = 0.25;
     private static final double FAULT_TIME = 1.0;
+    private static final double CLEAR_TIME = 0.2;
 
     private FlywheelConfig c;
     private LinearLut lut;
@@ -20,6 +21,8 @@ public final class FlywheelController {
     private double output;
     private double ff;
     private double stallTime;
+    private double turnTime;
+    private double steadyFrom = Double.NaN;
     private boolean encoderFault;
     private boolean badSpeed;
     private boolean overspeed;
@@ -49,6 +52,8 @@ public final class FlywheelController {
         output = 0;
         ff = 0;
         stallTime = 0;
+        turnTime = 0;
+        steadyFrom = Double.NaN;
         encoderFault = false;
         badSpeed = false;
         overspeed = false;
@@ -145,6 +150,12 @@ public final class FlywheelController {
         boolean stalled = valid && (output > 0.3 || hubPush) && Math.abs(vel) < 0.01 * c.maxRpm;
         stallTime = stalled ? stallTime + dt : 0;
         if (stallTime > FAULT_TIME) encoderFault = true;
+        // After a jam the wheel turns again.
+        turnTime = encoderFault && valid && Math.abs(vel) > 0.05 * c.maxRpm ? turnTime + dt : 0;
+        if (turnTime > CLEAR_TIME) {
+            encoderFault = false;
+            integral = 0;
+        }
     }
 
     private double clamp(double u) { return Math.max(c.minPower, Math.min(c.maxPower, u)); }
@@ -169,5 +180,12 @@ public final class FlywheelController {
 
     public boolean atSpeed(double toleranceRpm) {
         return target != 0 && !hasEncoderFault() && Math.abs(getError()) <= toleranceRpm;
+    }
+
+    // Call this one time in each loop.
+    public boolean atSpeed(double toleranceRpm, double seconds) {
+        if (!atSpeed(toleranceRpm)) steadyFrom = Double.NaN;
+        else if (Double.isNaN(steadyFrom)) steadyFrom = lastT;
+        return lastT - steadyFrom >= seconds;
     }
 }

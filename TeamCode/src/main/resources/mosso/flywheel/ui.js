@@ -184,8 +184,8 @@ function dial(el, change) {
     <div class="read"><b>0</b><span></span></div>`;
   for (const [k, v] of Object.entries({role: 'slider', tabindex: 0, 'aria-label': 'Target speed, RPM', 'aria-valuemin': 0})) el.setAttribute(k, v);
   const dots = [...el.querySelectorAll('.m')], now = el.querySelector('.now'), hand = el.querySelector('.hand'), knurl = el.querySelector('.knurl'), big = el.querySelector('b'), small = el.querySelector('span');
-  const d = {max: 5000, target: 0, set(v) {
-    d.target = Math.max(0, Math.min(d.max, Math.round(v / 50) * 50));
+  const d = {max: 5000, target: 0, set(v, step = 50) {
+    d.target = Math.max(0, Math.min(d.max, Math.round(v / step) * step));
     hand.style.transform = knurl.style.transform = `rotate(${A0 + SWEEP * d.target / d.max}deg)`;
     dots.forEach((m, i) => m.classList.toggle('lit', i / 40 <= d.target / d.max + 1e-6));
     el.setAttribute('aria-valuenow', d.target);
@@ -199,7 +199,7 @@ function dial(el, change) {
     big.textContent = Math.round(live ? rpm : d.target);
     small.textContent = live ? `Target ${d.target} RPM` : 'Target RPM';
   }};
-  const user = v => { const old = d.target; d.set(v); if (d.target != old) tick(); };
+  const user = (v, step) => { const old = d.target; d.set(v, step); if (d.target != old) tick(); };
   const turn = e => {
     const b = el.getBoundingClientRect(), x = e.clientX - b.x - b.width / 2, y = e.clientY - b.y - b.height / 2;
     if (Math.hypot(x, y) < b.width * .12) return;
@@ -213,7 +213,7 @@ function dial(el, change) {
   el.onpointercancel = () => el.classList.remove('drag');
   el.onkeydown = e => {
     const n = {ArrowUp: 50, ArrowRight: 50, ArrowDown: -50, ArrowLeft: -50, PageUp: 500, PageDown: -500}[e.key];
-    if (n) { e.preventDefault(); user(d.target + n); change?.(d.target); }
+    if (n) { e.preventDefault(); if (e.shiftKey) user(d.target + Math.sign(n) * 5, 5); else user(d.target + n); change?.(d.target); }
   };
   d.set(2500);
   return d;
