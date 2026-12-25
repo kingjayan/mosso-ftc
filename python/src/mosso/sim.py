@@ -10,8 +10,8 @@ NK = 25
 MODES = ("regression", "lut", "regression_lut")
 
 # Controller state
-S_FRESH, S_T, S_VEL, S_ACC, S_REF, S_INT, S_OUT, S_STALL, S_FAULT, S_TURN = range(10)
-NS = 10
+S_FRESH, S_T, S_VEL, S_ACC, S_REF, S_INT, S_OUT, S_STALL, S_FAULT, S_TURN, S_FAST, S_LOST = range(12)
+NS = 12
 # The ball touches the wheel for this time. The guide gives the source.
 CONTACT = 0.03
 HOLD = 0.2
@@ -86,6 +86,7 @@ def _gain(dt, tau):
 def new_state():
     s = np.zeros(NS)
     s[S_FRESH] = 1
+    s[S_FAST] = 0.3
     return s
 
 
@@ -133,7 +134,10 @@ def controller_step(s, k, lx, ly, t, meas, volts, goal):
     push = s[S_OUT] > 0.3 or (k[HUB] and goal > 0.1 * k[MAXRPM])
     stalled = push and abs(s[S_VEL]) < 0.01 * k[MAXRPM]
     s[S_STALL] = s[S_STALL] + dt if stalled else 0.0
-    if s[S_STALL] > 1.0:
+    s[S_FAST] = 0.0 if abs(meas) > 0.2 * k[MAXRPM] else s[S_FAST] + dt
+    lost = abs(meas) < 0.01 * k[MAXRPM] and goal > 0.1 * k[MAXRPM] and s[S_FAST] < 0.3
+    s[S_LOST] = s[S_LOST] + dt if lost else 0.0
+    if s[S_STALL] > 1.0 or s[S_LOST] > 0.05:
         s[S_FAULT] = 1
     s[S_TURN] = s[S_TURN] + dt if s[S_FAULT] and abs(s[S_VEL]) > 0.05 * k[MAXRPM] else 0.0
     if s[S_TURN] > 0.2:

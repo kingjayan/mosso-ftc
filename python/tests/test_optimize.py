@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 from plant import Truth, record, steps
 
-from flywheel_tuner import config, data, evaluate, ident, optimize, pipeline, sim
-from flywheel_tuner.store import Store, compare
+from mosso import config, data, evaluate, ident, optimize, pipeline, sim
+from mosso.store import Store, compare
 
 BASE = config.new("gobilda-5203-6000", 1.0, 5000)
 

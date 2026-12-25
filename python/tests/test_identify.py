@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from plant import Truth, record
 
-from flywheel_tuner import config, data, feedforward, ident, lut, pipeline
+from mosso import config, data, feedforward, ident, lut, pipeline
 
 CASES = {
     "gobilda": (Truth(), config.new("gobilda-5203-6000", 1.0, 5000)),

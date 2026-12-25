@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mosso"
-version = "0.1.0"
+dynamic = ["version"]
 license = {text = "MIT"}
 description = "Automatic flywheel tuning for FTC robots"
 requires-python = ">=3.10"
@@ -14,10 +14,13 @@ dependencies = ["numpy>=1.26", "scipy>=1.15", "numba>=0.60"]
 dev = ["pytest", "ruff", "cma", "playwright"]
 
 [project.scripts]
-mosso = "flywheel_tuner.cli:main"
+mosso = "mosso.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "mosso.__version__"}
 
 [tool.setuptools.package-data]
-flywheel_tuner = ["motors.json", "web/*"]
+mosso = ["motors.json", "web/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

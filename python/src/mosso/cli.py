@@ -1,10 +1,11 @@
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 from . import __version__, config, data, evaluate, export, feedforward, ident, lut, optimize, pipeline
-from .robot import DEFAULT_URL, Robot, RobotError
+from .robot import DEFAULT_URL, Robot, RobotError, other_version
 from .store import Store, compare
 
 
@@ -14,6 +15,17 @@ def _floats(text):
 
 def _weights(text):
     return {k: float(v) for k, v in (p.split("=") for p in text.split(","))}
+
+
+def _names(text):
+    return [x.strip() for x in text.split(",")]
+
+
+def _bools(text):
+    known = {"1": True, "true": True, "0": False, "false": False}
+    if any(x.lower() not in known for x in _names(text)):
+        raise argparse.ArgumentTypeError("use 1 or 0 for each motor, for example 1,0")
+    return [known[x.lower()] for x in _names(text)]
 
 
 def _bar(step, share):
@@ -35,7 +47,7 @@ def cmd_motors(a, store):
 
 
 def cmd_new(a, store):
-    hw = {"motors": a.names.split(","), "reversed": [x == "1" for x in (a.reversed or ",".join("0" * len(a.names.split(",")))).split(",")],
+    hw = {"motors": a.names, "reversed": a.reversed or [False] * len(a.names),
           "encoder": a.encoder or "", "encoderReversed": a.encoder_reversed, "brake": False}
     c = config.new(a.motor, a.ratio, a.max_rpm, a.encoder_ticks, a.encoder_on_flywheel, a.free_rpm, hardware=hw)
     config.save(c, a.out)
@@ -142,7 +154,7 @@ def cmd_delete(a, store):
 
 def cmd_export(a, store):
     c = config.load(a.source) if a.source.endswith(".json") else store.load(a.source)["config"]
-    _write(a.out, export.java(c, a.package) if a.java else json.dumps(c, indent=2))
+    _write(a.out, export.java(c, a.package, Path(a.out).stem if a.out else "TunedFlywheel") if a.java else json.dumps(c, indent=2))
 
 
 def _confirm(a):
@@ -157,7 +169,10 @@ def cmd_robot(a, store):
         s.pop("rows", None)
         print(json.dumps(s, indent=2))
     elif a.action == "push":
-        robot.push(config.load(a.item) if a.item.endswith(".json") else store.load(a.item)["config"])
+        if a.item.endswith(".json"):
+            robot.push(config.load(a.item))
+        else:
+            robot.push_result(store.load(a.item)["config"])
         print("config sent")
     elif a.action == "pull":
         have = set(store.raw_files())
@@ -182,7 +197,10 @@ def cmd_auto(a, store):
     print(f"Start the Mosso Tuner OpMode at {a.robot}.")
     if not _confirm(a):
         return 1
-    t = AutoTune(store, Robot(a.robot, tries=4), a.controller or "custom", a.speeds, a.effort, tuple(a.presets.split(",")), not a.no_shooting,
+    robot = Robot(a.robot, tries=4)
+    if warning := other_version(robot.state(1 << 60)):
+        print("WARNING: " + warning)
+    t = AutoTune(store, robot, a.controller or "custom", a.speeds, a.effort, tuple(a.presets.split(",")), not a.no_shooting,
                  a.shoot_seconds, max_refine=a.max_refine, ff_mode=a.ff, voltage=a.voltage, name=a.name, weights=a.weights)
 
     def ask(kind, text):
@@ -244,8 +262,8 @@ def main(argv=None):
     s.add_argument("--free-rpm", type=float, help="motor speed with no load at 12 V")
     s.add_argument("--ratio", type=float, default=1.0, help="flywheel turns for each motor turn")
     s.add_argument("--max-rpm", type=float)
-    s.add_argument("--names", default="flywheel", help="motor names in the robot configuration")
-    s.add_argument("--reversed", help="1 or 0 for each motor, for example 1,0")
+    s.add_argument("--names", type=_names, default=["flywheel"], help="motor names in the robot configuration")
+    s.add_argument("--reversed", type=_bools, help="1 or 0 for each motor, for example 1,0")
     s.add_argument("--encoder", help="motor port name of an external encoder")
     s.add_argument("--encoder-ticks", type=float, help="encoder ticks for each turn")
     s.add_argument("--encoder-on-flywheel", action="store_true")
@@ -299,10 +317,10 @@ def main(argv=None):
     s.add_argument("action", choices=("state", "push", "undo", "pull", "run", "stop"))
     s.add_argument("item", nargs="?", help="push: id or file. pull: file name. run: characterize, validate, holds or shoot")
     s.add_argument("--speeds", type=_floats)
-    s.add_argument("--robot", default=DEFAULT_URL)
+    s.add_argument("--robot", default=os.environ.get("MOSSO_ROBOT") or DEFAULT_URL, help="robot address. MOSSO_ROBOT sets the default")
     s.add_argument("--yes", action="store_true", help="do not ask before the start")
     s = add("auto", cmd_auto, "do the complete workflow with the robot")
-    s.add_argument("--robot", default=DEFAULT_URL)
+    s.add_argument("--robot", default=os.environ.get("MOSSO_ROBOT") or DEFAULT_URL, help="robot address. MOSSO_ROBOT sets the default")
     s.add_argument("--no-shooting", action="store_true")
     s.add_argument("--shoot-seconds", type=float, default=40, help="time at each speed in the shooting test")
     s.add_argument("--max-refine", type=int, default=2, help="maximum number of extra searches")
@@ -310,7 +328,7 @@ def main(argv=None):
     tuning(s)
     s = add("serve", cmd_serve, "start the local web page")
     s.add_argument("--port", type=int, default=8787)
-    s.add_argument("--robot", default=DEFAULT_URL)
+    s.add_argument("--robot", default=os.environ.get("MOSSO_ROBOT") or DEFAULT_URL, help="robot address. MOSSO_ROBOT sets the default")
     s.add_argument("--no-browser", action="store_true")
     a = p.parse_args(argv)
     if a.command == "robot" and a.action in ("push", "run") and not a.item:
@@ -320,9 +338,8 @@ def main(argv=None):
     except (ValueError, RobotError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
+    except EOFError:
+        print("error: there is no keyboard input. Use --yes, and --no-shooting for auto", file=sys.stderr)
+        return 1
     except KeyboardInterrupt:
         return 130
-
-
-if __name__ == "__main__":
-    sys.exit(main())

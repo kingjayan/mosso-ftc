@@ -1,3 +1,6 @@
+import json
+import re
+
 from . import __version__
 from .config import check
 
@@ -6,17 +9,18 @@ def _n(v):
     return repr(float(v))
 
 
-def java(c, package="org.firstinspires.ftc.teamcode"):
+def java(c, package="org.firstinspires.ftc.teamcode", name="TunedFlywheel"):
+    if not re.fullmatch(r"[A-Za-z_]\w*", name, re.ASCII):
+        raise ValueError(f"{name} cannot be a Java class name. Use a file name such as LeftFlywheel.java")
     c = check(c)
     h, m, l, g, f, t, e, v, b = (c[k] for k in ("hardware", "motor", "limits", "gains", "feedforward", "lut", "filter", "voltage", "hub"))
-    text = ", ".join('"%s"' % x.replace("\\", "").replace('"', "") for x in h["motors"])
     lines = [
-        ("name", '"%s"' % c["name"].replace("\\", "").replace('"', "").replace("\n", " ")),
-        ("motors", "new String[]{%s}" % text),
+        ("name", json.dumps(c["name"])),
+        ("motors", "new String[]{%s}" % ", ".join(map(json.dumps, h["motors"]))),
         ("reversed", "new boolean[]{%s}" % ", ".join(str(bool(x)).lower() for x in h["reversed"])),
-        ("encoder", '"%s"' % h["encoder"].replace("\\", "").replace('"', "")),
+        ("encoder", json.dumps(h["encoder"])),
         ("encoderReversed", str(bool(h["encoderReversed"])).lower()), ("brake", str(bool(h["brake"])).lower()),
-        ("motorModel", '"%s"' % m["model"].replace("\\", "").replace('"', "")),
+        ("motorModel", json.dumps(m["model"])),
         ("ticksPerRev", _n(m["ticksPerRev"])), ("gearRatio", _n(m["gearRatio"])), ("freeRpm", _n(m["freeRpm"])),
         ("maxRpm", _n(l["maxRpm"])), ("minPower", _n(l["minPower"])), ("maxPower", _n(l["maxPower"])), ("minVolts", _n(l["minVolts"])),
         ("controller", "FlywheelConfig.Controller." + c["controller"].upper()),
@@ -32,5 +36,5 @@ def java(c, package="org.firstinspires.ftc.teamcode"):
     ]
     body = "\n".join(f"        c.{k} = {x};" for k, x in lines)
     return (f"package {package};\n\nimport mosso.flywheel.FlywheelConfig;\n\n// Made by mosso {__version__}.\n"
-            f"public final class TunedFlywheel {{\n    private TunedFlywheel() {{}}\n\n    public static FlywheelConfig config() {{\n"
+            f"public final class {name} {{\n    private {name}() {{}}\n\n    public static FlywheelConfig config() {{\n"
             f"        FlywheelConfig c = new FlywheelConfig();\n{body}\n        return c.check();\n    }}\n}}\n")

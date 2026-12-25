@@ -21,6 +21,7 @@ DEFAULT = {
     "hub": {"p": 0.0, "i": 0.0, "d": 0.0, "f": 0.0},
     "meta": {},
 }
+ITEMS = {"motors": "", "reversed": False, "rpm": 0.0, "power": 0.0}
 
 
 def motors():
@@ -86,7 +87,7 @@ def problems(c):
         out.append("power limits are not valid")
     if not 0 <= c["voltage"]["exponent"] <= 1.5 or not 6 <= c["voltage"]["nominal"] <= 16:
         out.append("voltage values are not valid")
-    if any(v < 0 for v in c["gains"].values()):
+    if any(v < 0 for v in (*c["gains"].values(), *c["hub"].values())):
         out.append("gains must not be negative")
     if c["controller"] not in ("custom", "hub") or f["source"] not in ("hub", "position"):
         out.append("controller or filter.source is not known")
@@ -108,17 +109,31 @@ def problems(c):
     return out
 
 
+def wrong_type(v, known):
+    if isinstance(known, bool):
+        return None if isinstance(v, bool) else "true or false"
+    if isinstance(known, (int, float)):
+        return None if isinstance(v, (int, float)) and not isinstance(v, bool) else "a number"
+    return None if isinstance(v, type(known)) else {str: "text", list: "a list", dict: "an object"}[type(known)]
+
+
 def unknown(c, known, path=""):
     out = []
     for k, v in c.items():
         if k not in known:
             out.append(f"{path}{k} is not known")
-        elif k != "meta" and isinstance(known[k], dict):
-            out += unknown(v, known[k], f"{path}{k}.") if isinstance(v, dict) else [f"{path}{k} must be an object"]
+        elif need := wrong_type(v, known[k]):
+            out.append(f"{path}{k} must be {need}")
+        elif k != "meta" and isinstance(v, dict):
+            out += unknown(v, known[k], f"{path}{k}.")
+        elif isinstance(v, list) and (need := next(filter(None, (wrong_type(x, ITEMS[k]) for x in v)), None)):
+            out.append(f"each value in {path}{k} must be {need}")
     return out
 
 
 def check(c):
+    if not isinstance(c, dict):
+        raise ValueError("config: the file must have one JSON object")
     bad = unknown(c, DEFAULT)
     if bad:
         raise ValueError("config: " + "; ".join(bad))
@@ -127,6 +142,13 @@ def check(c):
     if p:
         raise ValueError("config: " + "; ".join(p))
     return c
+
+
+def for_robot(c, robot):
+    # The gains belong to one motor and ratio. The motor names and directions belong to the robot.
+    if any(not math.isclose(c["motor"][k], robot["motor"][k], rel_tol=1e-6) for k in ("ticksPerRev", "gearRatio", "freeRpm")):
+        raise ValueError("the robot setup has a different motor or ratio than this result. Change the robot setup first")
+    return check(merge(c, {"hardware": robot["hardware"]}))
 
 
 def load(path):

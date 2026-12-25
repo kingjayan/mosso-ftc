@@ -1,10 +1,10 @@
-# A reference flywheel for the tests. It does not use flywheel_tuner.sim, and it can break the model rules.
+# A reference flywheel for the tests. It does not use mosso.sim, and it can break the model rules.
 import json
 from dataclasses import dataclass
 
 import numpy as np
 
-from flywheel_tuner import config
+from mosso import config
 
 
 @dataclass
@@ -54,7 +54,7 @@ def characterize_segments(top, free):
 
 def record(truth, segments=None, c=None, loop=(0.007, 0.010), jitter=0.0002, seed=0, plan="characterize", shots=()):
     # Returns the log text that the robot would write.
-    from flywheel_tuner import sim
+    from mosso import sim
 
     rng = np.random.default_rng(seed)
     c = c or config.new("gobilda-5203-6000", 1.0, 5000)

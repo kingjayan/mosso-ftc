@@ -67,8 +67,10 @@ def read(source, name=None):
         head = json.loads(lines[0][1:])
     except json.JSONDecodeError as e:
         raise ValueError(f"the header is not valid JSON: {e}") from None
-    if head.get("schema") != 1:
-        raise ValueError(f"log schema {head.get('schema')} is not supported")
+    if not isinstance(head, dict) or head.get("schema") != 1:
+        raise ValueError("this log schema is not supported")
+    if not isinstance(head.get("segments"), list):
+        raise ValueError("the header has no segments")
     names = lines[1].split(",") if len(lines) > 1 else []
     missing = [c for c in REQUIRED if c not in names]
     if missing:
@@ -90,7 +92,7 @@ def read(source, name=None):
     data = {c: table[:, names.index(c)] if c in names else np.full(len(table), np.nan) for c in COLUMNS}
     if declared is not None and declared != len(keep):
         issues.append(Issue("warning", "missing rows", f"the logger wrote {declared} rows, the file has {len(keep)}"))
-    run = Run(name or (path.name if path else head.get("name", "run")), check(head["config"]), head["segments"], data,
+    run = Run(name or (path.name if path else head.get("name", "run")), check(head.get("config")), head["segments"], data,
               head.get("plan", "custom"), status, issues=issues,
               simulated=bool(head.get("simulated", False)))
     return validate(run)

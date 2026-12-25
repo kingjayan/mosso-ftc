@@ -4,9 +4,9 @@ from pathlib import Path
 import pytest
 from plant import Truth, record, steps
 
-from flywheel_tuner import config, data, pipeline
-from flywheel_tuner.robot import Robot, RobotError
-from flywheel_tuner.store import Store
+from mosso import config, data, pipeline
+from mosso.robot import Robot, RobotError
+from mosso.store import Store
 
 
 @pytest.fixture(scope="module")

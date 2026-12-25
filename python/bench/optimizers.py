@@ -10,7 +10,7 @@ from scipy.optimize import differential_evolution, minimize
 sys.path.insert(0, str(Path(__file__).parents[1] / "tests"))
 from plant import Truth, record
 
-from flywheel_tuner import config, data, ident, optimize
+from mosso import config, data, ident, optimize
 
 SPEEDS = [2000, 2800, 3600, 4400]
 

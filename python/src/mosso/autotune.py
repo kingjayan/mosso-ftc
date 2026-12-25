@@ -18,6 +18,9 @@ class AutoTune:
         self.opts = dict(controller=controller, speeds=speeds, effort=effort, presets=presets, ff_mode=ff_mode, voltage=voltage,
                          name=name, weights=weights)
         self.shooting, self.shoot_seconds, self.max_refine, self.countdown = shooting, shoot_seconds, max_refine, countdown
+        # The robot has the same limit. Find it now, not after the first tests.
+        if shooting and shoot_seconds * len(speeds or [0]) > 300:
+            raise ValueError("the shooting test is longer than 300 s. Use fewer speeds or less time for each speed")
         self.status = {"step": "ready", "detail": "", "progress": 0.0, "wait": None, "done": False, "error": None, "result": None, "log": []}
         self._answer = threading.Event()
         self._reply = None

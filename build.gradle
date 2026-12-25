@@ -1,8 +1,8 @@
 ext.sdkVersion = '12.0.0'
+def api = file('core/src/main/java/mosso/flywheel/TunerApi.java').text
 
 subprojects {
-    group = 'com.github.kingjayan.mosso-ftc'
-    version = '0.1.0'
+    version = (api =~ /VERSION = "(.+?)"/)[0][1]
 
     repositories {
         // The SDK module files offer only Android variants. The POM files have no such limit.
@@ -10,7 +10,6 @@ subprojects {
     }
 
     apply plugin: 'java-library'
-    apply plugin: 'maven-publish'
 
     tasks.withType(JavaCompile).configureEach {
         options.release = 8
@@ -20,14 +19,7 @@ subprojects {
 
     java { withSourcesJar() }
 
-    base { archivesName = "flywheel-${project.name}" }
+    base { archivesName = "mosso-${project.name}" }
 
-    publishing {
-        publications {
-            maven(MavenPublication) {
-                from components.java
-                artifactId = "flywheel-${project.name}"
-            }
-        }
-    }
+    tasks.withType(Jar).configureEach { metaInf { from rootProject.file('LICENSE') } }
 }

@@ -1,5 +1,6 @@
 import contextlib
 import json
+import os
 import threading
 import urllib.parse
 import webbrowser
@@ -8,9 +9,9 @@ from importlib.resources import files
 
 import numpy as np
 
-from . import config, data, evaluate, ident, optimize, pipeline
+from . import __version__, config, data, evaluate, ident, optimize, pipeline
 from .autotune import AutoTune, Cancelled
-from .robot import Robot, RobotError
+from .robot import Robot, RobotError, other_version
 from .sim import replay
 from .store import compare
 
@@ -77,14 +78,15 @@ class App:
 
     def get(self, path, q):
         if path == "/api/state":
-            return {"robot": self.robot.url, "job": self.job, "auto": self.auto and self.auto.status, "motors": config.motors(),
+            return {"version": __version__, "robot": self.robot.url, "job": self.job, "auto": self.auto and self.auto.status, "motors": config.motors(),
                     "weights": optimize.WEIGHTS, "tags": list(pipeline.TAGS), "folder": str(self.store.root.resolve())}
         if path == "/api/robot/state":
-            return self.robot.state(int(q.get("since", 0)))
+            state = self.robot.state(int(q.get("since", 0)))
+            return {**state, "warning": other_version(state)}
         if path == "/api/robot/config":
-            return self.robot.config()
+            return self.robot.setup()
         if path == "/api/robot/setup":
-            c = self.robot.config()
+            c = self.robot.setup()
             return {**c["hardware"], "motor": c["motor"]["model"], "ratio": self.ratio(c), "maxRpm": c["limits"]["maxRpm"]}
         if path == "/api/data":
             return {"files": self.store.raw_files()}
@@ -113,7 +115,7 @@ class App:
             self.robot.push(config.check(b))
             return {"ok": True}
         if path == "/api/robot/result":
-            self.robot.push(s.load(b["id"])["config"])
+            self.robot.push_result(s.load(b["id"])["config"])
             return {"ok": True}
         if path == "/api/robot/undo":
             self.robot.undo()
@@ -165,7 +167,7 @@ class App:
 
     def setup(self, b):
         # New motor values make the old gains wrong, so they are cleared. A different name or direction keeps them.
-        old = self.robot.config()
+        old = self.robot.setup()
         m = old["motor"]
         same = b["motor"] == m["model"] and abs(float(b["ratio"]) - self.ratio(old)) < 1e-6
         hardware = config.merge(old["hardware"], b["hardware"])
@@ -266,9 +268,14 @@ def handler(app, port):
     return Handler
 
 
+class Server(ThreadingHTTPServer):
+    # On Windows this option lets two programs use one port.
+    allow_reuse_address = os.name != "nt"
+
+
 def make_server(store, port, robot_url):
     app = App(store, robot_url)
-    server = ThreadingHTTPServer(("127.0.0.1", port), BaseHTTPRequestHandler)
+    server = Server(("127.0.0.1", port), BaseHTTPRequestHandler)
     server.RequestHandlerClass = handler(app, server.server_address[1])
     server.app = app
     return server

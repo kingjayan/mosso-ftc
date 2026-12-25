@@ -6,6 +6,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import __version__
+from .config import DEFAULT, for_robot
+
 DEFAULT_URL = "http://192.168.43.1:8080"
 
 
@@ -15,6 +18,13 @@ class RobotError(RuntimeError):
 
 class NoConnection(RobotError):
     pass
+
+
+def other_version(state):
+    there = state.get("version")
+    if there == __version__:
+        return ""
+    return f"The robot has {f'Mosso {there}' if there else 'an old Mosso version'}. This computer has Mosso {__version__}. Install the same version on both."
 
 
 class Robot:
@@ -55,6 +65,18 @@ class Robot:
 
     def config(self):
         return json.loads(self._safe("/config"))
+
+    def setup(self):
+        # A damaged config on the robot must not block the setup that corrects it.
+        try:
+            return self.config()
+        except NoConnection:
+            raise
+        except RobotError:
+            return DEFAULT
+
+    def push_result(self, config):
+        self.push(for_robot(config, self.config()))
 
     def push(self, config, save=True):
         # save=False tests a config. The match config on the robot does not change.
