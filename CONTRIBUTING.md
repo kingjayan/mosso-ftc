@@ -28,7 +28,7 @@ cd python && ruff check . && pytest
 - Use ASD-STE100 in documents and in text on the screen.
 - UI: flat matte faces. Depth comes from the solid wall below a key, not from blur. Only round metal parts have a gradient. Colors are tokens in `ui.css`.
 - Do not allocate memory in the controller.
-- `ui.js`, `ui.css`, `figtree.woff2` and uPlot are in `core/` and in `python/`. Keep the copies the same. A test checks this.
+- `ui.js`, `ui.css`, `figtree.woff2`, uPlot and `LICENSES.txt` are in `core/` and in `python/`. Keep the copies the same. A test checks this.
 - The controller is in Java and in `sim.py`. Change both, then run `python python/tests/make_parity.py`.
 - Name simulated results as simulated. Give a source for motor data and for each number in the simulator.
 - Use short, lowercase commit messages. Write `fixes #n` for an issue.
@@ -37,6 +37,6 @@ cd python && ruff check . && pytest
 
 ## Release
 
-Set the same version in `build.gradle`, `python/pyproject.toml` and `flywheel_tuner/__init__.py`. Then push the tag `v<version>` from `main`.
+Set the same version in `TunerApi.java` and `python/src/mosso/__init__.py`. Then push the tag `v<version>` from `main`. To try the build without a release, start the `release` workflow by hand.
 
 `main` also updates the `robot-controller` branch. Do not edit that branch.

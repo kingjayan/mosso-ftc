@@ -20,7 +20,8 @@
 | Two motors on one shaft | Add both motors. Set **Reverse** for each motor. |
 | External encoder | `mosso new --encoder <port name> --encoder-ticks <ticks>`, then `mosso robot push flywheel.json`. |
 | Motor that is not in `mosso motors` | `mosso new --motor <your name> --free-rpm <RPM> --encoder-ticks <ticks>`, then `mosso robot push flywheel.json`. |
-| Phone as Robot Controller | Its address is `192.168.49.1`. A Control Hub has `192.168.43.1`. Use `mosso serve --robot 192.168.49.1:8080`. |
+| Phone as Robot Controller | Its address is `192.168.49.1`. A Control Hub has `192.168.43.1`. Use `mosso serve --robot 192.168.49.1:8080`, or set the environment variable `MOSSO_ROBOT` to the address. |
+| Two separate flywheels | The robot keeps one config. Tune one flywheel and export it with `mosso export <id> --java -o LeftFlywheel.java`. Then change the setup, tune the other one and export it with a different file name. |
 
 Keep `brake` false. The model uses the free coast of the flywheel.
 
@@ -80,6 +81,8 @@ The simulation score includes shots and difficult conditions. The robot score in
 
 Tune again after a change to the flywheel, belt, bearings, motor or ball compression.
 
+**Send to robot** and `mosso robot push <id>` send the gains only. The motor names and directions on the robot stay. If the motor or ratio is different, the tool does not send the result. A JSON file replaces the complete config.
+
 ## Use in robot code
 
 ```java
@@ -105,7 +108,7 @@ Call `update()` one time in each loop. Do not write to the flywheel motors in ot
 | `atSpeed(tolerance, seconds)` | True after the speed is in the tolerance for this time. Use it before you feed a ball. Call it one time in each loop. |
 | `atSpeed(tolerance)` | The same, without the time. It is also true when the speed only goes through the target. |
 | `getRpm()` | Measured speed |
-| `hasEncoderFault()` | True if there is no motion for 1 s, or if the encoder gives no value or only old values. It clears when the flywheel turns again. |
+| `hasEncoderFault()` | True if there is no motion for 1 s, if the speed goes to zero faster than a coast, or if the encoder gives no value or only old values. It clears when the flywheel turns again. |
 | `stop()` | Removes power immediately. |
 
 | Framework | Where to call `update()` |
@@ -204,7 +207,7 @@ t,seg,target,ref,hub_tps,ticks,vel,power,volts,amps,mark
 | amps | Motor current |
 | mark | Number of shots that the driver marked |
 
-A segment has `label`, `kind` (`power`, `velocity` or `coast`), `from`, `to` and `s`. The tool uses the labels `hold`, `down`, `burst`, `coast`, `step`, `ramp` and `shoot`.
+A plan can be 300 s long. A segment has `label`, `kind` (`power`, `velocity` or `coast`), `from`, `to` and `s`. The tool uses the labels `hold`, `down`, `burst`, `coast`, `step`, `ramp` and `shoot`.
 
 Hub PIDF logs can validate gains, but they cannot fit the model.
 
@@ -237,6 +240,8 @@ The simulator does not have motor heat, belt slip or other motors on the battery
 | ... is not known | A name in the config is wrong. Capital letters are important. |
 | the robot setup changed | Stop the OpMode and start it again. |
 | the encoder value is not valid | Examine the encoder cable of each motor. |
+| `mosso` is not found | Use `python -m mosso`, or `py -m mosso` on Windows. |
+| different versions | Copy the robot code and install the Python package from the same version. |
 | cannot connect | Connect to the robot Wi-Fi and start the tuner OpMode. |
 | the model misses the holdout data | Examine the belt, the hub and the bearings. |
 | The tool does not find the shots | It finds speed losses of 6 to 20 % in simulation. Very small losses are not visible. |
