@@ -65,7 +65,7 @@ The simulation score includes shots and difficult conditions. The robot score in
 
 "After limit" is the time after the motor at full power could be at the target. If this time is small, better gains cannot help. Change the motor, ratio or flywheel.
 
-The button **send to robot** and the command `mosso robot push <id>` send the gains only. The motor names and directions on the robot stay. If the motor or ratio is different, the tool does not send the result. A JSON file replaces the complete config.
+The button **send to robot** and the command `mosso robot push <id>` send the gains only. The motor names and directions on the robot stay. If the motor, the ratio or the number of motors is different, the tool does not send the result. A JSON file replaces the complete config.
 
 ## controller
 
@@ -170,4 +170,4 @@ Hub PIDF logs can validate gains, but they cannot fit the model.
 | Braking when the speed is above the power: 60 % | Estimate. REV does not publish it |
 | Shot: 12 % loss in 30 ms | Estimate |
 
-The simulator does not have motor heat, belt slip or other motors on the battery. No value comes from a robot with this tool. Use the simulator to try the tool, not to get gains.
+The simulator does not have motor heat, belt slip or other motors on the battery. It does not use the motor directions, so two motors that push against each other also work there. No value comes from a robot with this tool. Use the simulator to try the tool, not to get gains.

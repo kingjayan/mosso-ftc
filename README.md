@@ -49,7 +49,7 @@ flywheel.setTargetRpm(3000);
 
 // in your loop:
 flywheel.update();
-if (flywheel.atSpeed(40)) feed();
+if (flywheel.atSpeed(40, 0.1)) feed();
 ```
 
 `feed()` is your own code. See the complete [examples](examples).

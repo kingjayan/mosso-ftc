@@ -185,7 +185,7 @@ This reads the gains on the Control Hub. It stops with an error if there are no 
 
 1. Call `flywheel.setTargetRpm(3000)` to set the speed. 0 removes power.
 2. Call `flywheel.update()` one time in each loop.
-3. Feed a ball when `flywheel.atSpeed(40)` is true. 40 is the tolerance in RPM.
+3. Feed a ball when `flywheel.atSpeed(40, 0.1)` is true. The speed is then less than 40 RPM from the target for 0.1 s.
 
 Do not write to the flywheel motors in other code.
 

@@ -30,7 +30,7 @@ public class FlywheelTuner extends LinearOpMode {
             TunerApi.setupError(String.valueOf(e.getMessage()));
             telemetry.addData("Setup error", e.getMessage());
             telemetry.addLine("On the computer, run: mosso serve --robot " + page);
-            telemetry.addLine("Open Robot setup and correct the motor names.");
+            telemetry.addLine("On its web page, open robot setup and correct the motor names.");
             telemetry.addLine("Then stop this OpMode and start it again.");
             telemetry.update();
             waitForStart();
