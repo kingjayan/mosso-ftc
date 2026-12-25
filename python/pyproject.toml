@@ -7,7 +7,9 @@ name = "mosso"
 dynamic = ["version"]
 license = {text = "MIT"}
 description = "Automatic flywheel tuning for FTC robots"
+readme = {text = "The computer part of mosso, a flywheel tuner for FTC robots. The robot part and the guide are on [GitHub](https://github.com/kingjayan/mosso-ftc).", content-type = "text/markdown"}
 requires-python = ">=3.10"
+urls = {source = "https://github.com/kingjayan/mosso-ftc"}
 dependencies = ["numpy>=1.26", "scipy>=1.15", "numba>=0.60"]
 
 [project.optional-dependencies]

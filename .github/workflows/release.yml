@@ -1,14 +1,37 @@
 name: release
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
+concurrency: release-${{ github.ref }}
 permissions:
   contents: read
 jobs:
-  build:
+  version:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: a version without a tag is a new release
+        id: version
+        run: |
+          v=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' python/src/mosso/__init__.py)
+          [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -q "VERSION = \"$v\";" core/src/main/java/mosso/flywheel/TunerApi.java
+          tag=$(git ls-remote --tags origin "refs/tags/v$v")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "new=$([ -z "$tag" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "$v ${tag:-has no tag}"
+  build:
+    needs: version
+    if: needs.version.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      V: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {fetch-depth: 0}
@@ -16,30 +39,59 @@ jobs:
         with: {distribution: temurin, java-version: 17}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: {python-version: '3.12'}
-      - name: check that the tag is on main and agrees with both versions
-        if: github.ref_type == 'tag'
-        run: |
-          v=${GITHUB_REF_NAME#v}
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-          grep -q "VERSION = \"$v\";" core/src/main/java/mosso/flywheel/TunerApi.java
-          grep -qx "__version__ = \"$v\"" python/src/mosso/__init__.py
       - run: ./gradlew build :sim:installDist
       - run: pip install -e 'python[dev]' && playwright install --with-deps chromium && cd python && ruff check . && pytest -q
-      - run: pipx run build python
-      - run: mkdir out && cp core/build/libs/*.jar ftc/build/libs/*.jar python/dist/*.whl out/
+      - run: pipx run build --wheel python
+      - name: try the wheel in a clean place
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install -q python/dist/*.whl
+          cd "$RUNNER_TEMP" && [ "$(clean/bin/mosso --version)" = "$V" ] && clean/bin/mosso motors
+      - name: make the robot project
+        run: |
+          scripts/make_ftc_project.sh "$RUNNER_TEMP/mosso-robot"
+          rm -rf "$RUNNER_TEMP/mosso-robot/.git" "$RUNNER_TEMP/mosso-robot/.github"
+          mkdir out && cp core/build/libs/*.jar ftc/build/libs/*.jar python/dist/*.whl out/
+          out=$PWD/out && cd "$RUNNER_TEMP" && zip -qr "$out/mosso-robot.zip" mosso-robot
+          cd mosso-robot && ./gradlew --no-daemon assembleDebug
+      - name: write the notes
+        run: |
+          {
+            echo "Robot: \`mosso-robot.zip\`. Computer: \`pip install mosso==$V\`."
+            if last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null); then
+              printf '\nChanges after %s:\n\n' "$last"
+              git log --no-merges --format='- %s' "$last..HEAD"
+            fi
+          } > notes.md
+          cat notes.md && ls -l out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: {name: release, path: out}
-  publish:
-    needs: build
-    if: github.ref_type == 'tag'
+        with:
+          name: release
+          path: |
+            out
+            notes.md
+  pypi:
+    needs: [version, build]
+    if: needs.version.outputs.new == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: release}
+      - run: pipx run --spec uv==0.11.32 uv publish --trusted-publishing always --check-url https://pypi.org/simple/ out/*.whl
+  github:
+    needs: [version, pypi]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: {name: release, path: out}
-      - run: gh release create "$GITHUB_REF_NAME" --generate-notes out/*
+        with: {name: release}
+      - run: gh release create "v$V" --target "$GITHUB_SHA" --title "mosso $V" --notes-file notes.md out/*
         env:
+          V: ${{ needs.version.outputs.version }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
