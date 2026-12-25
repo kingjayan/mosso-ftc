@@ -26,40 +26,49 @@ All pictures are from the simulated robot. Your values are different.
 
 ## install
 
-You install two things: one on the robot and one on the computer. Use the same version for both. Do this before you connect to the robot Wi-Fi, because it needs the internet.
+You install two things: one on the robot and one on the computer. Do this before you connect to the robot Wi-Fi, because it needs the internet.
 
 ### on the robot
 
 Use this if you do not have a robot project yet.
 
-1. Download the [robot project](../../../archive/refs/heads/robot-controller.zip) and unzip it. It is the current FtcRobotController from FIRST with mosso in it.
+1. Download the [robot project](../../../releases/latest/download/mosso-robot.zip) and unzip it. It is the current FtcRobotController from FIRST with mosso in it.
 2. Open the folder in Android Studio.
 3. Connect to the robot and press the green Run button to install TeamCode.
 4. On the Driver Station, add your flywheel motor to the robot configuration. Write down its name.
 
 ### add mosso to your own project
 
-Download [this repository](../../../archive/refs/heads/main.zip), unzip it, and copy three folders into your robot project:
+Download the same [robot project](../../../releases/latest/download/mosso-robot.zip) and unzip it. Copy these two folders into the same places in your project:
 
-| copy this | into this folder |
-|---|---|
-| `core/src/main/java/mosso` | `TeamCode/src/main/java/` |
-| `ftc/src/main/java/mosso` | `TeamCode/src/main/java/` |
-| `core/src/main/resources/mosso` | `TeamCode/src/main/resources/` |
+- `TeamCode/src/main/java/mosso`
+- `TeamCode/src/main/resources/mosso`
 
-The first two folders have the same name. Merge them. If `resources` does not exist, make it.
+If `resources` does not exist, make it.
 
-You can also use JAR files. Run `./gradlew build`. Put `mosso-core-*.jar` and `mosso-ftc-*.jar` in `TeamCode/libs`, without the `sources` files. Add `implementation fileTree(dir: 'libs', include: ['*.jar'])` to the TeamCode dependencies.
+You can also use JAR files. Download them from the [latest release](../../../releases/latest). Put `mosso-core-*.jar` and `mosso-ftc-*.jar` in `TeamCode/libs`, without the `sources` files. Add `implementation fileTree(dir: 'libs', include: ['*.jar'])` to the TeamCode dependencies.
 
 ### on the computer
 
 1. Install [Python](https://www.python.org/downloads/) 3.10 or later.
-2. Download [this repository](../../../archive/refs/heads/main.zip) and unzip it.
-3. Open a terminal in the unzipped folder. It is the folder that contains `README.md`.
-4. Run `pip install ./python`. On Windows you can use `py -m pip install ./python`.
-5. Run `mosso --version`. If you see a number, the installation is complete.
+2. Open a terminal and run `pip install mosso`. On Windows you can use `py -m pip install mosso`.
+3. Run `mosso --version`. If you see a number, the installation is complete.
 
 If `mosso` is not found, use `python -m mosso` in its place. On Windows, use `py -m mosso`.
+
+### update
+
+1. On the computer, run `pip install --upgrade mosso`.
+2. On the robot, install the new [robot project](../../../releases/latest/download/mosso-robot.zip), or copy the two folders again. Delete the old `mosso` folders first.
+
+If the versions do not work together, the page tells you which part to update, and you cannot start a tune. Each [release](../../../releases) has its version number:
+
+| change | example | robot and computer |
+|---|---|---|
+| last number | 0.2.0 to 0.2.1 | They work together. |
+| middle number, before 1.0 | 0.2.1 to 0.3.0 | Update both. |
+| middle number, after 1.0 | 1.2.0 to 1.3.0 | They work together. |
+| first number | 1.3.0 to 2.0.0 | Update both. |
 
 ## connect
 
@@ -236,7 +245,7 @@ On Windows, use `gradlew.bat` in place of `./gradlew`. Do not use gains from the
 | the robot setup changed | Stop the OpMode and start it again. |
 | the encoder value is not valid | Examine the encoder cable of each motor. |
 | `mosso` is not found | Use `python -m mosso`, or `py -m mosso` on Windows. |
-| different versions | Copy the robot code and install the Python package from the same version. |
+| They do not work together | The versions are too different. [Update](#update) the part that the message names. |
 | cannot connect | Connect to the robot Wi-Fi and start the tuner OpMode. |
 | the model misses the holdout data | Examine the belt, the hub and the bearings. |
 | The tool does not find the shots | It finds speed losses of 6 to 20 % in simulation. Very small losses are not visible. |

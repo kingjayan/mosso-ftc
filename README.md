@@ -8,12 +8,12 @@ This tool tunes FTC flywheel controllers from robot data using Python for analys
 
 You need a robot with a flywheel motor and its encoder cable, Android Studio, and a computer with [Python](https://www.python.org/downloads/) 3.10 or later.
 
-**1. Put mosso on the robot.** Download the [robot project](../../archive/refs/heads/robot-controller.zip). Unzip it, open it in Android Studio and install it on the robot. If you have your own project, [add mosso to it](docs/usage.md#add-mosso-to-your-own-project).
+**1. Put mosso on the robot.** Download the [robot project](../../releases/latest/download/mosso-robot.zip). Unzip it, open it in Android Studio and install it on the robot. If you have your own project, [add mosso to it](docs/usage.md#add-mosso-to-your-own-project).
 
-**2. Put mosso on the computer.** Download [this repository](../../archive/refs/heads/main.zip) and unzip it. Open a terminal in that folder and run:
+**2. Put mosso on the computer.** Open a terminal and run:
 
 ```
-pip install ./python
+pip install mosso
 ```
 
 Do steps 1 and 2 before you connect to the robot Wi-Fi, because they need the internet.

@@ -38,6 +38,17 @@ cd python && ruff check . && pytest
 
 ## release
 
-Set the same version in `TunerApi.java` and `python/src/mosso/__init__.py`. Then push the tag `v<version>` from `main`. To try the build without a release, start the `release` workflow by hand.
+1. On `dev`, run `python scripts/set_version.py patch`, `minor` or `major`. It sets the version for the robot and the computer. Commit the change.
+2. Merge `dev` into `main`.
+
+| command | use it when |
+|---|---|
+| `patch` | The old robot code works with the new computer code, and the other way. |
+| `minor` | Before 1.0: robot and computer must both update. After 1.0: a new function that does not break old code. |
+| `major` | After 1.0: robot and computer must both update, or team code must change. |
+
+When `main` has a version without a tag, the `release` workflow tests it, sends it to PyPI, and makes the tag and the GitHub release. If the version has a tag, there is no release. To try the build without a release, start the workflow by hand. If PyPI fails, correct the cause and run the failed jobs again.
+
+PyPI accepts only the workflow `release.yml` of this repository. There is no password or token.
 
 `main` also updates the `robot-controller` branch. Do not edit that branch.

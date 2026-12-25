@@ -12,6 +12,8 @@ description: Git and GitHub rules for the mosso repo. Use before you commit, pus
 - Commit: one short lowercase line, `area: what changed (fixes #n)`. Small commits. No unrelated change. Never commit the owner's open edits.
 - Push `dev`. Wait for CI. Red = fix the cause. Text only = no CI run.
 - Merge `dev` into `main` only when the owner says so: `git merge --ff-only dev`. If not possible, merge `main` into `dev` first. No force push.
+- Before a merge with code change: `python scripts/set_version.py patch|minor|major`, own commit `release: x.y.z`. Rule table is in `CONTRIBUTING.md`. Merge of a new version = public release on PyPI, cannot be undone. Say the version when you ask for the merge.
+- After the merge look at the `release` run. Never make a tag by hand.
 - PR only when the owner asks.
 
 # Issues
