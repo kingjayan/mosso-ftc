@@ -9,9 +9,10 @@ description: Code rules for the Mosso repo. Use before you write or change Java,
 - No TODO, no placeholder math, no dead code.
 - Small change. Same style as the file. No new dependency if old one works.
 - Java 8 only. `core/` has no FTC class. No memory allocation in the controller.
-- Check SDK behavior in the SDK jar before you say it. Version is in `build.gradle`.
+- Check SDK behavior in the SDK jar before you say it. SDK version is in `build.gradle`. Mosso version is in `TunerApi.java` and `__init__.py`.
 - Controller is in `FlywheelController.java` and in `sim.py`. Change both. Run `python python/tests/make_parity.py`.
-- `ui.js`, `ui.css`, `figtree.woff2`, uPlot are in `core/` and `python/`. Same bytes.
+- `ui.js`, `ui.css`, `figtree.woff2`, uPlot, `LICENSES.txt` are in `core/` and `python/`. Same bytes.
+- Windows too: a file cannot be renamed over an old one there. CI has a Windows job.
 - Config key change: Java, Python, `export.py`, `testdata/bad_configs.json`.
 - Motor safety first: hold to start, stop always works, no retry of a start command.
 - Never make up motor data, test data or results. Number in the simulator = source in `docs/guide.md`.

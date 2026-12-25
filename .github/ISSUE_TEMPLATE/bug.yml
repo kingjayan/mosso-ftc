@@ -1,0 +1,23 @@
+name: Bug
+description: Something does not work
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: Problem
+      description: What did you do? What did you see? Copy the full message.
+    validations: {required: true}
+  - type: input
+    attributes:
+      label: Versions
+      description: Output of `mosso --version`, the FTC SDK version, and Windows, macOS or Linux
+    validations: {required: true}
+  - type: dropdown
+    attributes:
+      label: Robot
+      options: [Control Hub, Phone, Simulated robot, No robot]
+    validations: {required: true}
+  - type: textarea
+    attributes:
+      label: Log
+      description: Attach the CSV file from the `runs/raw` folder, if there is one.

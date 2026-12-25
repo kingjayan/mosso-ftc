@@ -10,7 +10,7 @@ description: Git and GitHub rules for the Mosso repo. Use before you commit, pus
 - No model name in the repo.
 - Work on `dev`. `main` is default. `robot-controller` belongs to a workflow: never touch.
 - Commit: one short lowercase line, `area: what changed (fixes #n)`. Small commits. No unrelated change. Never commit the owner's open edits.
-- Push `dev`. Wait for CI. Red = fix the cause.
+- Push `dev`. Wait for CI. Red = fix the cause. Text only = no CI run.
 - Merge `dev` into `main` only when the owner says so: `git merge --ff-only dev`. If not possible, merge `main` into `dev` first. No force push.
 - PR only when the owner asks.
 
