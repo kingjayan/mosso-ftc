@@ -1,0 +1,10 @@
+[
+  {},
+  {"hardware": {"motors": ["a", "b"]}},
+  {"hardware": {"motors": ["a", "b"], "reversed": [false, true]}},
+  {"motor": {"gearRatio": 2}},
+  {"controller": "hub", "hub": {"p": 10, "f": 12}},
+  {"feedforward": {"mode": "lut"}, "lut": {"rpm": [1000, 2000], "power": [0.2, 0.4]}},
+  {"motor": {"ticksPerRev": 8192}, "filter": {"source": "position"}},
+  {"meta": {"note": "x"}}
+]

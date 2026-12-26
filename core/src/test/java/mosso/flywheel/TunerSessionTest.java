@@ -84,6 +84,25 @@ public class TunerSessionTest {
     }
 
     @Test
+    public void speedNeedsGains() throws Exception {
+        FlywheelConfig c = s.getConfig().copy();
+        c.kP = c.kV = 0;
+        for (FlywheelConfig.Controller type : FlywheelConfig.Controller.values()) {
+            c.controller = type;
+            s.postConfig(c, true);
+            for (String cmd : new String[]{"{cmd:spin,rpm:2000}", "{cmd:start,plan:validate}"}) {
+                send(cmd);
+                run(0.1);
+                assertEquals(TunerSession.Mode.IDLE, s.getMode());
+                assertTrue(s.getMessage(), s.getMessage().contains("no gains"));
+            }
+        }
+        send("{cmd:start,plan:characterize}");
+        run(0.1);
+        assertEquals(TunerSession.Mode.RUN, s.getMode());
+    }
+
+    @Test
     public void spinStopsWithoutTheWebPage() throws Exception {
         send("{cmd:spin,rpm:2000}");
         run(1.5);
@@ -199,6 +218,7 @@ public class TunerSessionTest {
         for (int i = 0; i < 2; i++) {
             String state = new String(api.handle("GET", "/flywheel/state", null, "", false).body, StandardCharsets.UTF_8);
             assertEquals(TunerApi.VERSION, new JSONObject(state).getString("version"));
+            assertEquals(i == 1, !new JSONObject(state).has("simulated"));
             TunerApi.attach(null);
         }
     }

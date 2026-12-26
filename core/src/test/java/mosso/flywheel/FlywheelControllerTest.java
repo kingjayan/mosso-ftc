@@ -117,6 +117,24 @@ public class FlywheelControllerTest {
     }
 
     @Test
+    public void atSpeedWithTimeStartsAgainAfterAPause() {
+        FlywheelController f = new FlywheelController(config());
+        f.setTargetVelocity(3000);
+        for (int i = 0; i < 20; i++) {
+            f.update(i * 0.01, 3000, 12);
+            f.atSpeed(60, 0.1);
+        }
+        for (int i = 20; i < 99; i++) f.update(i * 0.01, 2500, 12);
+        f.update(0.99, 3000, 12);
+        assertFalse(f.atSpeed(60, 0.1));
+        for (int i = 100; i < 112; i++) {
+            f.update(i * 0.01, 3000, 12);
+            f.atSpeed(60, 0.1);
+        }
+        assertTrue(f.atSpeed(60, 0.1));
+    }
+
+    @Test
     public void overspeedCutsPower() {
         FlywheelConfig c = config();
         c.kP = 0;

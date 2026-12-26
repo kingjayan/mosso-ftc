@@ -25,6 +25,25 @@ public class ParityTest {
     }
 
     @Test
+    public void goodConfigsAreAccepted() throws Exception {
+        JSONArray good = new JSONArray(new String(Files.readAllBytes(Paths.get(System.getProperty("testdata"), "good_configs.json")), "UTF-8"));
+        for (int i = 0; i < good.length(); i++) {
+            FlywheelConfig c = FlywheelConfig.fromJson(good.getJSONObject(i).put("schema", 1).toString());
+            assertEquals(c.motors.length, c.reversed.length);
+        }
+    }
+
+    @Test
+    public void wrongNameShowsTheRightOnes() {
+        try {
+            FlywheelConfig.fromJson("{\"schema\":1,\"feedforward\":{\"mode\":\"table\"}}");
+            fail();
+        } catch (IllegalArgumentException e) {
+            assertEquals("flywheel config: feedforward.mode must be one of [regression, lut, regression_lut]", e.getMessage());
+        }
+    }
+
+    @Test
     public void javaAndPythonControllersAgree() throws Exception {
         JSONObject d = new JSONObject(new String(Files.readAllBytes(Paths.get(System.getProperty("testdata"), "parity.json")), "UTF-8"));
         JSONArray t = d.getJSONArray("t"), ticks = d.getJSONArray("ticks"), hub = d.getJSONArray("hub"),
