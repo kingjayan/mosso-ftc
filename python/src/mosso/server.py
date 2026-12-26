@@ -209,7 +209,7 @@ class App:
         out = {n: [None if not np.isfinite(x) else round(float(x), 4) for x in v[k]] for n, v in cols.items()}
         return {"name": name, "usable": r.usable, "plan": r.plan, "simulated": r.simulated, "issues": [str(i) for i in r.issues],
                 "timing": evaluate.timing(r), "good": float(r.good.mean()), "columns": out, "config": r.config,
-                "shots": evaluate.shooting(r)}
+                "shots": evaluate.shooting(r), "moments": evaluate.moments(r)}
 
 
 def handler(app, port):

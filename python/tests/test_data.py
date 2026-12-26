@@ -131,6 +131,17 @@ def test_shots_are_counted():
     assert 0.05 < s["recovery"] < 0.6
 
 
+def test_moments_of_a_shot_run():
+    seg = [dict(label="shoot", kind="velocity", **{"from": 2500.0, "to": 2500.0}, s=8.0)]
+    m = evaluate.moments(data.read(record(Truth(), seg, tuned(), plan="shoot", shots=[(4.0, 0.10), (6.0, 0.10)])))
+    assert [n for _, n in m] == ["at speed", "shot", "recovered", "shot", "recovered"]
+    assert m[1][0] == pytest.approx(4.0, abs=0.1) and m[3][0] == pytest.approx(6.0, abs=0.1)
+
+
+def test_power_test_has_no_moments():
+    assert evaluate.moments(data.read(record(Truth()))) == []
+
+
 def test_no_shots_no_detections():
     for rpm in (2000.0, 3000.0, 4000.0):
         seg = [dict(label="shoot", kind="velocity", **{"from": rpm, "to": rpm}, s=20.0)]

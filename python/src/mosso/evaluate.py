@@ -56,6 +56,25 @@ def shooting(run):
     return out
 
 
+def moments(run):
+    # the same limit as "time to speed".
+    out = []
+    speed = run.velocity(0.06)
+    for i, s in enumerate(run.segments):
+        r = run.rows(i)
+        if s["kind"] != "velocity" or s["from"] != s["to"] or not s["to"] > 0 or not len(r):
+            continue
+        w = speed[r] / s["to"]
+        there = np.flatnonzero(w >= 0.97 if w[0] < 1 else w <= 1.03)
+        if abs(w[0] - 1) > 0.03 and len(there):
+            out.append((float(run.t[r[there[0]]]), "at speed"))
+    for x in (x for s in shooting(run) for x in s["list"]):
+        out.append((x["t"], "shot"))
+        if x["recovery"] is not None:
+            out.append((x["t"] + x["recovery"], "recovered"))
+    return sorted(out)
+
+
 def measured(run, model=None, weights=None):
     # the same metrics as the simulation, but from the encoder.
     weights = weights or make_weights()
