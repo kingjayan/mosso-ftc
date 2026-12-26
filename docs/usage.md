@@ -118,7 +118,7 @@ A new motor or ratio clears the gains. A new motor name does not.
 
 ![The tune page](img/tune.png)
 
-1. In **shooting speeds**, type the speeds that you use in a match and press Enter. If you do not know them, keep this empty.
+1. In **shooting speeds**, type the speeds that you use in a match and press Enter. Use the speed of the flywheel in RPM. If you do not know them, keep this empty.
 2. If you cannot shoot balls now, set **test with balls** to off.
 3. Remove all balls. Then hold **hold to start** until the page changes.
 
@@ -221,7 +221,7 @@ You can also start a test with gamepad 1:
 | gamepad 1 | function |
 |---|---|
 | Hold Y | Characterize: open-loop test for the model |
-| Hold X | Validate: speed steps with the current gains |
+| Hold X | Validate: speed steps with the current gains. It needs gains |
 | A | Mark a shot |
 | RIGHT | Next speed |
 | B | Stop |
@@ -240,7 +240,7 @@ You need Java 17 and a copy of this repository. Open two terminals in the folder
 mosso serve --robot 127.0.0.1:8099
 ```
 
-On Windows, use `gradlew.bat` in place of `./gradlew`. Do not use gains from the simulator on a robot.
+On Windows, use `gradlew.bat` in place of `./gradlew`. Do not use gains from the simulator on a robot. The page does not send them to a real robot.
 
 ## problems
 
@@ -254,6 +254,7 @@ On Windows, use `gradlew.bat` in place of `./gradlew`. Do not use gains from the
 | the encoder value is not valid | Examine the encoder cable of each motor. |
 | `mosso` is not found | Use `python -m mosso`, or `py -m mosso` on Windows. |
 | They do not work together | The versions are too different. [Update](#update) the part that the message names. |
+| the robot has no gains | Do an auto tune first. |
 | cannot connect | Connect to the robot Wi-Fi and start the tuner OpMode. |
 | the robot has no mosso code | [Install](#on-the-robot) the robot project. |
 | the motor cannot hold ... RPM | The speed is too high for the motor. Use a lower speed or a different ratio. |

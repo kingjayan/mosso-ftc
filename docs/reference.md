@@ -22,9 +22,10 @@ Call `update()` one time in each loop. Do not write to the flywheel motors in ot
 
 | function | use |
 |---|---|
-| `setTargetRpm(rpm)` | Flywheel speed. 0 removes power. |
+| `setTargetRpm(rpm)` | Flywheel speed. 0 removes power. A speed above `maxRpm` becomes `maxRpm`. |
+| `getTargetRpm()` | The speed that the controller uses, after the limit |
 | `update()` | Reads the encoder and sets the motor. |
-| `atSpeed(tolerance, seconds)` | True after the speed is in the tolerance for this time. Use it before you feed a ball. Call it one time in each loop. |
+| `atSpeed(tolerance, seconds)` | True after the speed is in the tolerance for this time. Use it before you feed a ball. Call it one time in each loop. If there is no call for 0.25 s, the time starts again. |
 | `atSpeed(tolerance)` | The same, without the time. It is also true when the speed only goes through the target. |
 | `getRpm()` | Measured speed |
 | `hasEncoderFault()` | True if there is no motion for 1 s, if the speed goes to zero faster than a coast, or if the encoder gives no value or only old values. It clears when the flywheel turns again. |
@@ -65,7 +66,7 @@ The simulation score includes shots and difficult conditions. The robot score in
 
 "After limit" is the time after the motor at full power could be at the target. If this time is small, better gains cannot help. Change the motor, ratio or flywheel.
 
-The button **send to robot** and the command `mosso robot push <id>` send the gains only. The motor names, directions, limits and top speed on the robot stay. If the motor, the ratio or the number of motors is different, the tool does not send the result. A JSON file replaces the complete config.
+The button **send to robot** and the command `mosso robot push <id>` send the gains only. The motor names, directions, limits and top speed on the robot stay. If the motor, the ratio or the number of motors is different, the tool does not send the result. It also does not send a result from the simulated robot to a real robot. A JSON file replaces the complete config.
 
 ## controller
 
@@ -124,7 +125,7 @@ With `minPower` 0, the flywheel slows down only by friction.
 | `mosso list --json` | Shows the results as JSON. `compare` also has `--json` |
 | `mosso delete <id>` | Deletes a result or a recording from the computer |
 
-`mosso <command> --help` shows all options.
+`mosso --help` shows all commands, and `mosso <command> --help` shows all options.
 
 ## log files
 
