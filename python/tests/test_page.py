@@ -203,6 +203,27 @@ def test_page_does_not_keep_a_different_device_alive(page, serve):
     assert not r.sent
 
 
+def test_no_target_line_in_a_power_test(page, serve):
+    s = serve("http://127.0.0.1:9")
+    s.app.robot = Turning()
+    s.app.robot.state = lambda since=0: {**Turning.state(s.app.robot, since), "rows": [[since, 0, 900, 0.3, 12.8]]}
+    page.goto(s.url + "/#drive")
+    page.wait_for_function("vel.data[0].length > 2")
+    assert page.evaluate("vel.data[1].every(v => v === null) && vel.data[2].at(-1) == 900")
+
+
+def test_speed_shows_one_time_on_drive(page, serve):
+    s = serve("http://127.0.0.1:9")
+    s.app.robot = Turning()
+    page.goto(s.url + "/#drive")
+    page.locator("#dial b", has_text="2500").wait_for()
+    page.locator(".meter").wait_for(state="hidden")
+    page.locator("#gains").scroll_into_view_if_needed()
+    page.locator(".meter").wait_for()
+    page.goto(s.url + "/#library")
+    page.locator(".meter").wait_for()
+
+
 def test_shooting_title_while_the_wheel_turns(page, serve):
     s = serve("http://127.0.0.1:1")
     s.app.robot = Turning()

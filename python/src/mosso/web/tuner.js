@@ -70,8 +70,8 @@ settings($('look'));
 flick($('toy'));
 const feed = new Feed(n => api('robot/state?since=' + n), c => api('robot/command', c), onLive, () => page == 'drive' || feed.owner || phase == 'run' ? 120 : 700);
 feed.max = 5000;
-const vel = chart($('l-vel'), 'speed, RPM', 'time, s', [['target', '--ref', 1], ['measured', '--s1']], 270);
-const runVel = chart($('run-chart'), 'speed, RPM', 'time, s', [['target', '--ref', 1], ['measured', '--s1']], 230);
+const vel = chart($('l-vel'), 'speed, RPM', 'time, s', [['target', '--ref', 1], ['measured', '--s1']], 330);
+const runVel = chart($('run-chart'), 'speed, RPM', 'time, s', [['target', '--ref', 1], ['measured', '--s1']], 320);
 const knob = dial($('dial'), act(async v => { if (feed.s?.mode == 'spin' && feed.owner) await feed.spin(v); }));
 
 const stop = act(async () => {
@@ -84,16 +84,16 @@ $('stop').onclick = stop;
 addEventListener('keydown', e => { if (e.key == 'Escape' && (moving(feed.s) || phase == 'run')) stop(); });
 
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
-const driveStats = (e, p, l) => { $('l-stats').innerHTML = stat('error', e, 'RPM') + stat('power', p, '%') + stat('loop time', l, 'ms'); };
+const driveStats = (e, p, l) => { $('l-stats').innerHTML = stat('error, RPM', e) + stat('power, %', p) + stat('loop time, ms', l); };
 driveStats('-', '-', '-');
 function onLive(f, fresh) {
   showBar(f);
   const s = f.s, on = moving(s), auto = S?.auto && !S.auto.done;
-  if (fresh) for (const u of [vel, runVel]) if (shown(u)) u.setData([f.d[0], f.d[1], f.d[2]]);
+  if (fresh) for (const u of [vel, runVel]) if (shown(u)) u.setData([f.d[0], aim(f.d[1]), f.d[2]]);
   if (s && !s.missing && !liveOnce) { liveOnce = true; readConfig().catch(() => { liveOnce = false; }); }
   if (!s) liveOnce = false;
   if (page == 'drive') {
-    knob.show(f.last(2) ?? 0, on);
+    knob.show(f.last(2) ?? 0, turns(f));
     const ready = s?.online && !auto && s.mode != 'run' && !s.saving, tuned = cfg && isTuned(cfg);
     $('spin').disabled = !ready || !tuned;
     $('spin').firstChild.textContent = !s?.online ? 'robot is not ready' : auto ? 'auto tune is active' : !tuned ? 'run auto tune first' : s.mode == 'spin' ? 'hold to restart' : 'hold to spin';
@@ -200,9 +200,9 @@ function tune() {
     li.className = k < i ? 'ok' : k == i ? (p || shoot ? 'on' : 'on wait') : '';
     li.querySelector('i').style.width = k == i && p ? p * 100 + '%' : '';
   });
-  const turns = Math.abs(feed.last(2) ?? 0) > 60, go = $('run-ask').querySelector('[data-a=continue]');
-  if (go && turns) $('run-title').textContent = 'wait, the flywheel still turns';
-  if (go && !go.sent) go.disabled = turns;
+  const spins = Math.abs(feed.last(2) ?? 0) > 60, go = $('run-ask').querySelector('[data-a=continue]');
+  if (go && spins) $('run-title').textContent = 'wait, the flywheel still turns';
+  if (go && !go.sent) go.disabled = spins;
   $('a-next').hidden = a.step != 'shoot' || !!shoot;
   const key = a.wait ? a.wait.kind + a.log.length : '';
   if (key != tune.asked) { tune.asked = key; ask(a.wait); }
@@ -383,9 +383,9 @@ $('tune-from').firstChild.onsubmit = act(async e => {
 // views
 const back = (h, t) => `<div><a class="key quiet" style="margin-left:-12px" href="#${h}"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m11 3-6 6 6 6"/></svg>${t}</a></div>`;
 const worst = a => { const v = a.filter(x => x != null); return v.length ? Math.max(...v) : null; };
-function summary(r) {
+function summary(r, badged) {
   const m = r.measured, s = m?.steps || [], c = r.candidates[r.chosen].robust.median, shots = worst(r.shooting.map(x => x.recovery));
-  const from = !m ? 'From the simulation only. The robot did not test these gains.' : m.simulated ? 'From a simulated robot. The worst value of the test.' : 'Measured on your robot. The worst value of the test.';
+  const from = m && badged ? 'The worst value of the test.' : !m ? 'From the simulation only. The robot did not test these gains.' : m.simulated ? 'From a simulated robot. The worst value of the test.' : 'Measured on your robot. The worst value of the test.';
   return `<div class="stack tight"><div class="stats">${m ? stat('time to speed', num(worst(s.filter(x => x.rpm > x.start).map(x => x.rise_total)), 2), 's') : ''}${stat('above target', ((m ? worst(s.map(x => x.overshoot)) : c.overshoot) * 100).toFixed(1), '%')}${stat('speed error', ((m ? worst(s.map(x => x.steady_error)) : c.steady_error) * 100).toFixed(1), '%')}${m ? stat('recovery after a shot', num(shots, 2), 's') : stat('failed hard cases', (r.candidates[r.chosen].robust.fail_share * 100).toFixed(1), '%')}</div><p class="dim small">${from}</p></div>`;
 }
 const remove = (kind, name, to) => act(async () => {
@@ -407,13 +407,13 @@ async function openRecording(name, my) {
   $('v-del').onclick = remove('recording', name, 'recordings');
 }
 function runCharts(v, el) {
-  const c = v.columns, add = (t, s, d) => { const x = document.createElement('div'); x.className = 'panel'; el.append(x); chart(x, t, 'time, s', s).setData([c.t, ...d]); };
-  add('speed, RPM', [['target', '--ref', 1], ['measured', '--s1']], [c.target, c.rpm]);
-  if (c.residual) add('model error, RPM', [['model - measured', '--s1']], [c.residual]);
-  add('acceleration, RPM/s', [['acceleration', '--s1']], [c.accel]);
-  if (c.power.filter(a => a != null).length > c.t.length / 2) add('motor power', [['power', '--s1']], [c.power]);
-  add('battery, V', [['voltage', '--s1']], [c.volts]);
-  if (c.amps.some(a => a != null)) add('motor current, A', [['current', '--s1']], [c.amps]);
+  const c = v.columns, add = (t, s, d, h, marks) => { const x = document.createElement('div'); if (!h) x.className = 'panel'; el.append(x); chart(x, t, 'time, s', s, h, marks).setData([c.t, ...d]); };
+  add('speed, RPM', [['target', '--ref', 1], ['measured', '--s1']], [aim(c.target), c.rpm], 340, v.moments);
+  if (c.residual) add('model error, RPM', [['model - measured', '--ref']], [c.residual]);
+  add('acceleration, RPM/s', [['acceleration', '--ref']], [c.accel]);
+  if (c.power.filter(a => a != null).length > c.t.length / 2) add('motor power', [['power', '--ref']], [c.power]);
+  add('battery, V', [['voltage', '--ref']], [c.volts]);
+  if (c.amps.some(a => a != null)) add('motor current, A', [['current', '--ref']], [c.amps]);
 }
 async function openCompare(ids, my) {
   const c = await api('compare?ids=' + ids), el = $('p-view'), k = Object.keys(c.rows[0]).filter(x => x != 'id');
@@ -429,7 +429,7 @@ async function openResult(id, my) {
   const g = hub ? ['p', 'i', 'd', 'f'].map(k => [k.toUpperCase(), r.config.hub[k]]) : [...['kP', 'kI', 'kD'].map(k => [k, r.config.gains[k]]), ...['kS', 'kV'].map(k => [k, r.config.feedforward[k]])];
   el.innerHTML = `${back('library', 'library')}
     <div class="stack tight"><div class="row"><h1 tabindex="-1">${esc(n)}</h1>${badge(m ? m.simulated ? 'simulated robot' : 'measured' : 'simulation')}</div><p class="lead">${esc(d)}</p></div>
-    ${summary(r)}
+    ${summary(r, true)}
     <div class="row"><button class="key main big" id="r-send">send to robot</button><button class="key big" id="r-java">copy Java code</button><a class="key quiet" href="/api/file?id=${q(id)}&name=config.json">download config</a><button class="key quiet" id="r-del">delete</button></div>
     ${r.warnings.map(w => `<p class="note"><span>${esc(cap(w))}</span></p>`).join('')}
     <div class="stack" id="r-speed"></div>
@@ -464,9 +464,9 @@ async function openResult(id, my) {
     drawn = true;
     const ps = r.points, l = r.lut, f = r.config.feedforward, x = [...new Set([...(l ? l.rpm : []), ...ps.map(p => p.rpm)])].sort((a, b) => a - b);
     const at = v => { if (!l || v < l.rpm[0] || v > l.rpm.at(-1)) return null; let i = 0; while (i < l.rpm.length - 2 && v > l.rpm[i + 1]) i++; return l.power[i] + (v - l.rpm[i]) / (l.rpm[i + 1] - l.rpm[i]) * (l.power[i + 1] - l.power[i]); };
-    chart($('r-lut'), 'feedforward power at 12 V', 'speed, RPM', [['measured', '--s2', 0, 1], ['kS + kV', '--s1'], ['table', '--s3', 1]]).setData([x, x.map(v => ps.find(p => p.rpm == v)?.power ?? null), x.map(v => f.kS + f.kV * v), x.map(at)]);
+    chart($('r-lut'), 'feedforward power at 12 V', 'speed, RPM', [['measured', '--s2', 0, 1], ['kS + kV', '--ref'], ['table', '--s3', 1]]).setData([x, x.map(v => ps.find(p => p.rpm == v)?.power ?? null), x.map(v => f.kS + f.kV * v), x.map(at)]);
     const k = Math.max(...r.candidates.map(c => c.history.length));
-    chart($('r-conv'), 'search cost', 'generation', r.candidates.map(c => [c.name])).setData([[...Array(k).keys()], ...r.candidates.map(c => [...c.history, ...Array(k - c.history.length).fill(null)])]);
+    chart($('r-conv'), 'search cost', 'generation', r.candidates.map((c, i) => [c.name, ['--ref', '--s2', '--s3'][i % 3], i > 2])).setData([[...Array(k).keys()], ...r.candidates.map(c => [...c.history, ...Array(k - c.history.length).fill(null)])]);
     $('r-rep').textContent = await (await fetch(`/api/file?id=${q(id)}&name=report.txt&show=1`)).text();
   });
   const run = m ? m.run : r.data.find(x => x.usable)?.name;
@@ -474,9 +474,8 @@ async function openResult(id, my) {
   const v = await api('data/view?name=' + q(run)).catch(() => null);
   if (!v || my != openId) return;
   const box = document.createElement('div');
-  box.className = 'panel';
   $('r-speed').append(box);
-  chart(box, m ? 'robot test, RPM' : 'motor data, RPM', 'time, s', [['target', '--ref', 1], ['measured', '--s1']]).setData([v.columns.t, v.columns.target, v.columns.rpm]);
+  chart(box, m ? 'robot test, RPM' : 'motor data, RPM', 'time, s', [['target', '--ref', 1], ['measured', '--s1']], 340, v.moments).setData([v.columns.t, aim(v.columns.target), v.columns.rpm]);
 }
 
 const place = move => glide(document.querySelector('nav'), document.querySelector('nav [aria-current]'), move);
