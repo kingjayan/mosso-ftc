@@ -11,7 +11,7 @@ import numpy as np
 
 from . import __version__, config, data, evaluate, ident, optimize, pipeline
 from .autotune import AutoTune, Cancelled
-from .robot import Robot, RobotError, check_version, version_problem
+from .robot import NotInstalled, Robot, RobotError, check_version, version_problem
 from .sim import replay
 from .store import compare
 
@@ -74,7 +74,8 @@ class App:
             self.auto = AutoTune(self.store, robot, b.get("controller", "custom"), b.get("speeds") or None, b.get("effort", "normal"),
                                  tuple(b.get("presets") or ("balanced",)), b.get("shooting", True), ff_mode=b.get("ff", "auto"),
                                  voltage=b.get("voltage", "auto"), weights=b.get("weights") or None)
-        threading.Thread(target=self.auto.run, daemon=True).start()
+        self.auto_thread = threading.Thread(target=self.auto.run, daemon=True)
+        self.auto_thread.start()
         return {"ok": True}
 
     def get(self, path, q):
@@ -82,7 +83,10 @@ class App:
             return {"version": __version__, "robot": self.robot.url, "job": self.job, "auto": self.auto and self.auto.status, "motors": config.motors(),
                     "weights": optimize.WEIGHTS, "tags": list(pipeline.TAGS), "folder": str(self.store.root.resolve())}
         if path == "/api/robot/state":
-            state = self.robot.state(int(q.get("since", 0)))
+            try:
+                state = self.robot.state(int(q.get("since", 0)))
+            except NotInstalled as e:
+                return {"online": False, "missing": True, "message": str(e)}
             return {**state, "versionProblem": version_problem(state)}
         if path == "/api/robot/config":
             return self.robot.setup()
@@ -287,8 +291,11 @@ def make_server(store, port, robot_url):
 
 
 def serve(store, port, robot_url, browser=True):
+    store.ready()
     try:
         server = make_server(store, port, robot_url)
+    except PermissionError:
+        raise ValueError(f"this computer does not permit port {port}. Use a different --port, for example 8787") from None
     except OSError:
         raise ValueError(f"port {port} is in use. mosso is possibly open in another window. Close it, or use --port {port + 1}") from None
     url = f"http://127.0.0.1:{server.server_address[1]}"
@@ -298,7 +305,11 @@ def serve(store, port, robot_url, browser=True):
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        if server.app.auto:
+        active = server.app.auto_active()
+        if active:
             server.app.auto.cancel()
         with contextlib.suppress(RobotError):
             server.app.robot.stop()
+        if active:
+            # auto tune puts the match config back.
+            server.app.auto_thread.join(10)

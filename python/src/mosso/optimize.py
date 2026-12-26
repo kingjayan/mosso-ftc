@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -39,7 +40,7 @@ def make_weights(preset="balanced", extra=None):
         raise ValueError(f"preset {preset} is not known. Use: {', '.join(PRESETS)}")
     w = {**WEIGHTS, **PRESETS[preset], **(extra or {})}
     bad = set(w) - set(WEIGHTS)
-    if bad or any(not v >= 0 for v in w.values()) or not sum(w.values()) > 0:
+    if bad or any(not 0 <= v < math.inf for v in w.values()) or not sum(w.values()) > 0:
         raise ValueError(f"weights are not valid: {sorted(bad) or w}")
     return w
 
@@ -93,6 +94,16 @@ def random_cases(count, spread, rng):
                   rng.choice([0.02, 0.05]), rng.uniform(0.8, 2.0)) for i in range(count)]
 
 
+def can_hold(plant, rpm, umax, volts=12.6):
+    # 7 % of the power is the reserve for corrections.
+    return plant.steady_volts(rpm) <= 0.93 * umax * volts
+
+
+def fastest(model, c):
+    top = c["limits"]["maxRpm"]
+    return max((r for r in np.linspace(0, top, 501) if can_hold(model.plant, r, c["limits"]["maxPower"])), default=0.0)
+
+
 def build_lanes(model, c, speeds, case_list, drop=SHOT_DROP, seed=0):
     rng = np.random.default_rng(seed)
     top, umax = c["limits"]["maxRpm"], c["limits"]["maxPower"]
@@ -105,14 +116,14 @@ def build_lanes(model, c, speeds, case_list, drop=SHOT_DROP, seed=0):
             p = replace(base, a=base.a * k["a"], c0=base.c0 * k["friction"], c1=base.c1 * k["friction"],
                         c2=base.c2 * k["friction"], delay=base.delay + k["delay"], hub_cycle=k["cycle"]).vec()
             volts = k["volts"]
-            if model.plant.steady_volts(r) > 0.93 * umax * volts:
+            if not can_hold(model.plant, r, umax, volts):
                 continue
             w0 = k["start"] * r
             band = max(0.012, 30 / r)
             rise = sim.best_time(p, volts, umax, w0, (0.97 if w0 < r else 1.03) * r)
             rows.append((f"{r:.0f} RPM, {k['name']}", p, volts, w0, float(r), rise, band, k["jitter"], k["loop"]))
     if not rows:
-        raise ValueError("the motor cannot hold the target speeds with a reserve. Use lower speeds")
+        raise ValueError(f"the motor cannot hold the target speeds with a reserve. It holds up to {fastest(model, c):.0f} RPM. Use lower speeds")
     spin = max(x[5] for x in rows) + 1.4
     loops = np.array(model.loops)
     losses = drop * rng.uniform(0.8, 1.2, (len(rows), 3))
@@ -323,6 +334,6 @@ def with_feedforward(c, model, line=None, table=None, mode="auto", exponent=1.0)
     return check(out)
 
 
-def default_speeds(c, count=4):
-    top = c["limits"]["maxRpm"]
+def default_speeds(model, c, count=4):
+    top = min(c["limits"]["maxRpm"], fastest(model, c) / 0.9)
     return [round(v) for v in np.linspace(0.4, 0.9, count) * top]

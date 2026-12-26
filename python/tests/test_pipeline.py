@@ -5,8 +5,9 @@ import pytest
 from plant import Truth, record, steps
 
 from mosso import __version__, config, data, pipeline
+from mosso.autotune import AutoTune
 from mosso.robot import Robot, RobotError
-from mosso.store import Store
+from mosso.store import Store, compare
 
 
 @pytest.fixture(scope="module")
@@ -112,6 +113,42 @@ class FakeRobot(Robot):
 
     def _call(self, path, body=None):
         self.sent.append(body["cmd"])
+
+
+@pytest.mark.parametrize("key", ["rpm", "power"])
+def test_nan_in_the_lut_is_rejected(key):
+    with pytest.raises(ValueError, match="not finite"):
+        config.check({"lut": {"rpm": [1000, 2000], "power": [0.2, 0.4], key: [1.0, float("nan")]}})
+
+
+@pytest.mark.parametrize("text,url", [("192.168.49.1", "http://192.168.49.1:8080"), ("http://192.168.43.1:8080/flywheel", "http://192.168.43.1:8080"),
+                                      ("robot:9000/", "http://robot:9000"), ("http://127.0.0.1", "http://127.0.0.1:8080")])
+def test_robot_address_forms(text, url):
+    assert Robot(text).url == url
+
+
+def test_bad_robot_address():
+    for text in ("https://192.168.43.1", "http://", "robot:x"):
+        with pytest.raises(ValueError):
+            Robot(text)
+
+
+def test_motor_ratio_is_a_condition(result):
+    store, r = result
+    warnings = compare([r, config.merge(r, {"config": {"motor": {"motorRatio": 2.0}}})])["warnings"]
+    assert "motor.motorRatio is 2.0, not 1.0" in " ".join(warnings)
+
+
+def test_folder_that_cannot_save_is_an_early_error(tmp_path):
+    (tmp_path / "runs").write_text("x")
+    sent = []
+
+    class Never(Robot):
+        def _call(self, *a, **k):
+            sent.append(a)
+
+    status = AutoTune(Store(tmp_path / "runs"), Never()).run()
+    assert "cannot save in" in status["error"] and [a[1]["cmd"] for a in sent] == ["stop"]
 
 
 def test_failed_log_ends_the_wait():

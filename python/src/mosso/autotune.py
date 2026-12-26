@@ -19,6 +19,8 @@ class AutoTune:
                          name=name, weights=weights)
         self.shooting, self.shoot_seconds, self.max_refine, self.countdown = shooting, shoot_seconds, max_refine, countdown
         # the robot has the same limit. find it now, not after the first tests.
+        if shooting and not 0 < shoot_seconds <= 120:
+            raise ValueError("the time for each speed in the shooting test must be more than 0 and not more than 120 s")
         if shooting and shoot_seconds * len(speeds or [0]) > 300:
             raise ValueError("the shooting test is longer than 300 s. Use fewer speeds or less time for each speed")
         pipeline.check_options(presets, weights, voltage)
@@ -106,6 +108,7 @@ class AutoTune:
         return self.status
 
     def _run(self):
+        self.store.ready()
         original = self.robot.config()
         if original["hardware"]["brake"]:
             raise ValueError("set hardware.brake to false. The model needs free coast data")

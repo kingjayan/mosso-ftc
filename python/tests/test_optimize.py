@@ -103,6 +103,21 @@ def test_unreachable_speed_is_an_error(model):
         optimize.optimize(model, c, [4500], effort="quick")
 
 
+def test_speeds_the_motor_cannot_hold(model, tmp_path, log):
+    c = config.new("gobilda-5203-6000", 1.0, 9000)
+    top = optimize.fastest(model, c)
+    assert 4000 < top < 5500 and max(optimize.default_speeds(model, c)) <= top
+    (tmp_path / "a.csv").write_text(log)
+    r = pipeline.tune(Store(tmp_path / "runs"), [tmp_path / "a.csv"], base=c, speeds=[3000, 5900], effort="quick", presets=("balanced",))
+    assert "cannot hold 5900 RPM" in " ".join(r["warnings"])
+
+
+@pytest.mark.parametrize("value", ["inf", "nan", "-1"])
+def test_wrong_weights(value):
+    with pytest.raises(ValueError):
+        optimize.make_weights("balanced", {"recovery": float(value)})
+
+
 def test_one_bad_speed_cannot_hide():
     good, uneven = np.full((1, 12), 0.5), np.array([[0.1] * 10 + [2.0] * 2])
     assert optimize.aggregate(uneven)[0] > optimize.aggregate(good)[0]

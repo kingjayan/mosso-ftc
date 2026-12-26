@@ -101,7 +101,7 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
     ch = characterize(runs, c["voltage"]["nominal"], voltage)
     model = ch["model"]
     c = optimize.with_feedforward(c, model, ch["line"], ch["lut"], ff_mode, ch["voltage"]["used"])
-    speeds = [float(s) for s in (speeds or optimize.default_speeds(c))]
+    speeds = [float(s) for s in (speeds or optimize.default_speeds(model, c))]
     check_speeds(c, speeds)
     shots = [x for r in runs if r.usable for x in evaluate.shooting(r)]
     seen = [y["drop"] for x in shots for y in x["list"]]
@@ -135,6 +135,11 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
     warnings = list(model.warnings)
     if ch["regression"]:
         warnings += ch["regression"].warnings
+    # the fit changes a little with new data.
+    fast = [s for s in speeds if s > 1.02 * optimize.fastest(model, c)]
+    if fast:
+        warnings.append(f"the motor cannot hold {', '.join(f'{s:.0f}' for s in fast)} RPM. It holds up to {optimize.fastest(model, c):.0f} RPM. "
+                        "Use a lower speed or a different ratio")
     if candidates[chosen]["robust"]["fail_share"] > 0.02:
         warnings.append(f"the candidate fails in {candidates[chosen]['robust']['fail_share']:.0%} of the random conditions")
     if o["at_limit"]:

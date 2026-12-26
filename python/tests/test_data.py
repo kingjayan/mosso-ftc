@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pytest
 from plant import Truth, record, steps
@@ -66,6 +68,25 @@ def test_incomplete_and_broken(text):
     for bad in ("a,b\n1,2\n", "#{bad\n", "#{\"schema\":9}\nt\n1\n", "\n".join(lines[:20]) + "\n", "#{\"schema\":1}\n" + "\n".join(lines[1:]) + "\n"):
         with pytest.raises(ValueError):
             data.read(bad)
+
+
+def test_blank_lines_at_the_end(text):
+    assert data.read(text + "\n\n").status == "ok"
+
+
+@pytest.mark.parametrize("segments", [[], [{}], [1], "x", [{"label": "hold", "kind": "power", "from": "0", "to": 1}]])
+def test_broken_segments(text, segments):
+    first, rest = text.split("\n", 1)
+    head = json.loads(first.lstrip("# "))
+    with pytest.raises(ValueError, match="segment"):
+        data.read("#" + json.dumps({**head, "segments": segments}) + "\n" + rest)
+
+
+def test_segment_that_is_not_in_the_header(text):
+    first, rest = text.split("\n", 1)
+    head = json.loads(first.lstrip("# "))
+    with pytest.raises(ValueError, match="not in the header"):
+        data.read("#" + json.dumps({**head, "segments": head["segments"][:2]}) + "\n" + rest)
 
 
 def test_hub_overflow_is_found(text):

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import __version__
 
-KEYS = (("motor", "model"), ("motor", "gearRatio"), ("motor", "ticksPerRev"), ("limits", "maxPower"))
+KEYS = (("motor", "model"), ("motor", "motorRatio"), ("motor", "gearRatio"), ("motor", "ticksPerRev"), ("limits", "maxPower"))
 
 
 def _write(path, data):
@@ -24,6 +24,16 @@ class Store:
     def __init__(self, root="runs"):
         self.root = Path(root)
         self.raw = self.root / "raw"
+
+    def ready(self):
+        # a robot test must not run if its log cannot be saved.
+        probe = self.raw / ".probe"
+        try:
+            self.raw.mkdir(parents=True, exist_ok=True)
+            probe.write_bytes(b"")
+            probe.unlink()
+        except OSError as e:
+            raise ValueError(f"cannot save in {self.root.resolve()}: {e.strerror}. Use a different folder: mosso --runs <folder>") from None
 
     def add_raw(self, name, text):
         if not re.fullmatch(r"[\w.-]+\.csv", name) or name.startswith("."):
@@ -114,8 +124,9 @@ def compare(results):
     warnings = []
     for r in results[1:]:
         for a, b in KEYS:
-            if r["config"][a][b] != base["config"][a][b]:
-                warnings.append(f"{r['id']}: {a}.{b} is {r['config'][a][b]}, not {base['config'][a][b]}")
+            x, y = (z["config"][a].get(b) for z in (r, base))
+            if x != y:
+                warnings.append(f"{r['id']}: {a}.{b} is {x}, not {y}")
         a, b = (len(x["config"]["hardware"]["motors"]) for x in (r, base))
         if a != b:
             warnings.append(f"{r['id']}: the number of motors is {a}, not {b}")

@@ -1,4 +1,7 @@
 import json
+import socket
+import subprocess
+import sys
 import threading
 import time
 
@@ -222,6 +225,39 @@ def test_setup_can_replace_a_damaged_robot_config(robot, tmp_path):
 def test_long_shooting_test_is_rejected_at_the_start(tmp_path):
     with pytest.raises(ValueError, match="300 s"):
         AutoTune(Store(tmp_path), None, speeds=[2000, 2500, 3000], shoot_seconds=110)
+
+
+@pytest.mark.parametrize("seconds", [150, 0, -5, float("nan")])
+def test_wrong_shooting_time_is_rejected_at_the_start(tmp_path, seconds):
+    with pytest.raises(ValueError, match="120 s"):
+        AutoTune(Store(tmp_path), None, speeds=[2000], shoot_seconds=seconds)
+
+
+def test_ctrl_c_puts_the_match_config_back(robot, tmp_path):
+    robot.push(tuned())
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    p = subprocess.Popen([sys.executable, "-c", f"""
+import threading, time, _thread
+from mosso import server
+from mosso.store import Store
+make = server.make_server
+def start(*a):
+    s = make(*a)
+    def go():
+        s.app.start_auto({{"clear": True, "effort": "quick"}})
+        while s.app.robot.state()["mode"] != "run": time.sleep(0.1)
+        _thread.interrupt_main()
+    threading.Thread(target=go, daemon=True).start()
+    return s
+server.make_server = start
+server.serve(Store({str(tmp_path / 'runs')!r}), {port}, {robot.url!r}, False)
+"""])
+    assert p.wait(40) == 0
+    time.sleep(0.3)
+    s = robot.state()
+    assert s["mode"] == "idle" and s["message"].endswith("match")
 
 
 def test_setup_keeps_an_own_motor(robot, tmp_path):

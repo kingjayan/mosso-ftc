@@ -64,7 +64,7 @@ class Run:
 def read(source, name=None):
     path = None if isinstance(source, str) and "\n" in source else Path(source)
     text = path.read_text("utf-8") if path else source
-    lines = text.splitlines()
+    lines = text.rstrip().splitlines()
     if not lines or not lines[0].startswith("#{"):
         raise ValueError("the first line must be # and a JSON header. See docs/reference.md")
     try:
@@ -73,8 +73,13 @@ def read(source, name=None):
         raise ValueError(f"the header is not valid JSON: {e}") from None
     if not isinstance(head, dict) or head.get("schema") != 1:
         raise ValueError("this log schema is not supported")
-    if not isinstance(head.get("segments"), list):
+    segments = head.get("segments")
+    if not isinstance(segments, list) or not segments:
         raise ValueError("the header has no segments")
+    for s in segments:
+        if not (isinstance(s, dict) and isinstance(s.get("label"), str) and s.get("kind") in ("power", "velocity", "coast")
+                and all(isinstance(s.get(k), (int, float)) for k in ("from", "to"))):
+            raise ValueError("each segment in the header must have label, kind, from and to. See docs/reference.md")
     names = lines[1].split(",") if len(lines) > 1 else []
     missing = [c for c in REQUIRED if c not in names]
     if missing:
@@ -94,9 +99,11 @@ def read(source, name=None):
         raise TooShort(f"the log has only {len(keep)} complete rows")
     table = np.genfromtxt(io.StringIO("\n".join(keep)), delimiter=",", ndmin=2)
     data = {c: table[:, names.index(c)] if c in names else np.full(len(table), np.nan) for c in COLUMNS}
+    if not np.nanmax(data["seg"], initial=-1) < len(segments):
+        raise ValueError(f"the seg column has a segment that is not in the header. The header has {len(segments)}")
     if declared is not None and declared != len(keep):
         issues.append(Issue("warning", "missing rows", f"the logger wrote {declared} rows, the file has {len(keep)}"))
-    run = Run(name or (path.name if path else head.get("name", "run")), check(head.get("config")), head["segments"], data,
+    run = Run(name or (path.name if path else head.get("name", "run")), check(head.get("config")), segments, data,
               head.get("plan", "custom"), status, issues=issues,
               simulated=bool(head.get("simulated", False)))
     return validate(run)
