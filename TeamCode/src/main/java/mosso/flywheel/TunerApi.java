@@ -14,7 +14,7 @@ import java.util.Arrays;
 
 // routes for the web page. it has no server, so the SDK server or a test server can use it.
 public final class TunerApi {
-    public static final String VERSION = "0.2.2";
+    public static final String VERSION = "0.2.3";
     public static final String[] PATHS = {"/flywheel", "/flywheel/uplot.js", "/flywheel/uplot.css", "/flywheel/ui.js", "/flywheel/ui.css",
             "/flywheel/figtree.woff2", "/flywheel/state",
             "/flywheel/config", "/flywheel/command", "/flywheel/runs", "/flywheel/run"};

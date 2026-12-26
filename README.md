@@ -1,12 +1,12 @@
 # mosso robot project
 
-This is FtcRobotController 12.0.0 with mosso 0.2.2, a flywheel tuner.
+This is FtcRobotController 12.0.0 with mosso 0.2.3, a flywheel tuner.
 
 1. Open this project in Android Studio and install TeamCode on the robot.
 2. Add the flywheel motor to the robot configuration.
 3. Start the OpMode **mosso tuner** and open http://192.168.43.1:8080/flywheel.
 
-On the computer, run `pip install mosso==0.2.2`. The versions are in [MOSSO.md](MOSSO.md).
+On the computer, run `pip install mosso==0.2.3`. The versions are in [MOSSO.md](MOSSO.md).
 
 The text below is from FIRST.
 

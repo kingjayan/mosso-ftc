@@ -125,9 +125,10 @@ public class FlywheelConfig {
         return this;
     }
 
+    boolean hasGains() { return controller == Controller.HUB ? hubP != 0 || hubF != 0 : kP != 0 || kV != 0 || lutRpm.length > 0; }
+
     public FlywheelConfig requireTuned() {
-        boolean empty = controller == Controller.HUB ? hubP == 0 && hubF == 0 : kP == 0 && kV == 0 && lutRpm.length == 0;
-        if (empty) throw new IllegalStateException("the flywheel config has no gains. Run the tuner first");
+        if (!hasGains()) throw new IllegalStateException("the flywheel config has no gains. Run the tuner first");
         return this;
     }
 
@@ -199,7 +200,7 @@ public class FlywheelConfig {
         c.minPower = num(l, "minPower", c.minPower);
         c.maxPower = num(l, "maxPower", c.maxPower);
         c.minVolts = num(l, "minVolts", c.minVolts);
-        c.controller = pick(Controller.class, value(o, "controller", "custom"));
+        c.controller = pick(Controller.class, "controller", value(o, "controller", "custom"));
         JSONObject g = section(o, "gains");
         c.kP = num(g, "kP", c.kP);
         c.kI = num(g, "kI", c.kI);
@@ -207,7 +208,7 @@ public class FlywheelConfig {
         c.iZone = num(g, "iZone", c.iZone);
         c.iMax = num(g, "iMax", c.iMax);
         JSONObject f = section(o, "feedforward");
-        c.feedforward = pick(Feedforward.class, value(f, "mode", "regression"));
+        c.feedforward = pick(Feedforward.class, "feedforward.mode", value(f, "mode", "regression"));
         c.kS = num(f, "kS", c.kS);
         c.kV = num(f, "kV", c.kV);
         c.kA = num(f, "kA", c.kA);
@@ -216,7 +217,7 @@ public class FlywheelConfig {
         c.lutRpm = doubles(t, "rpm");
         c.lutPower = doubles(t, "power");
         JSONObject e = section(o, "filter");
-        c.source = pick(Source.class, value(e, "source", "hub"));
+        c.source = pick(Source.class, "filter.source", value(e, "source", "hub"));
         c.windowS = num(e, "windowS", c.windowS);
         c.velocityTauS = num(e, "velocityTauS", c.velocityTauS);
         c.derivativeTauS = num(e, "derivativeTauS", c.derivativeTauS);
@@ -267,8 +268,9 @@ public class FlywheelConfig {
         throw new IllegalArgumentException("flywheel config: " + key + " must be " + (type == String.class ? "text" : type == Boolean.class ? "true or false" : "a number"));
     }
 
-    private static <E extends Enum<E>> E pick(Class<E> type, String text) {
-        return Enum.valueOf(type, text.toUpperCase(Locale.ROOT));
+    private static <E extends Enum<E>> E pick(Class<E> type, String key, String text) {
+        for (E e : type.getEnumConstants()) if (e.name().equalsIgnoreCase(text)) return e;
+        throw new IllegalArgumentException("flywheel config: " + key + " must be one of " + Arrays.toString(type.getEnumConstants()).toLowerCase(Locale.ROOT));
     }
 
     private static JSONArray array(double[] v) throws JSONException {

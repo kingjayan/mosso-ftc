@@ -27,6 +27,7 @@ public final class FlywheelController {
     private double sinceFast = DROP_TIME;
     private double lostTime;
     private double steadyFrom = Double.NaN;
+    private double askedAt;
     private boolean encoderFault;
     private boolean badSpeed;
     private boolean overspeed;
@@ -194,6 +195,9 @@ public final class FlywheelController {
 
     // call this one time in each loop.
     public boolean atSpeed(double toleranceRpm, double seconds) {
+        // without a call, a drop in the speed is not visible.
+        if (lastT - askedAt > MAX_DT) steadyFrom = Double.NaN;
+        askedAt = lastT;
         if (!atSpeed(toleranceRpm)) steadyFrom = Double.NaN;
         else if (Double.isNaN(steadyFrom)) steadyFrom = lastT;
         return lastT - steadyFrom >= seconds;

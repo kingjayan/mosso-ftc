@@ -245,8 +245,8 @@ class Feed {
     this.reset();
   }
   reset() { this.since = 0; this.t0 = null; this.d = [[], [], [], [], []]; }
-  async spin(rpm) { await this.command({cmd: 'spin', rpm}); this.owner = rpm > 0; }
-  async run(plan, rpm) { await this.command({cmd: 'start', plan, ...(rpm.length ? {rpm} : {})}); this.owner = true; }
+  async spin(rpm) { this.sent = performance.now(); await this.command({cmd: 'spin', rpm}); this.owner = rpm > 0; }
+  async run(plan, rpm) { this.sent = performance.now(); await this.command({cmd: 'start', plan, ...(rpm.length ? {rpm} : {})}); this.owner = true; }
   async stop() { this.owner = false; await this.command({cmd: 'stop'}); }
   last(i) { return this.d[i].at(-1); }
   async poll() {
@@ -262,7 +262,8 @@ class Feed {
         if (n > 0) this.d.forEach(a => a.splice(0, n));
         if (this.owner) {
           if (s.mode == 'spin' || s.mode == 'run') this.command({cmd: 'beat'}).catch(() => {});
-          else if (s.mode == 'fault') this.owner = false;
+          // a later motor start can come from a different device.
+          else if (s.mode == 'fault' || performance.now() - this.sent > 2000) this.owner = false;
         }
       }
     } catch { this.s = null; }

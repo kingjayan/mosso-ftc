@@ -20,6 +20,7 @@ public final class TunerSession {
     private static final double SPIN_TIMEOUT = 2.0;
     private static final double RUN_TIMEOUT = 5.0;
     static final String RESTART = "the robot setup changed. Stop and start the OpMode";
+    private static final String NO_GAINS = "the robot has no gains. Run auto tune first";
 
     private final FlywheelIO io;
     private final HubDriver hub;
@@ -217,6 +218,7 @@ public final class TunerSession {
                 double rpm = cmd.getDouble("rpm");
                 if (rpm > 0 && needsRestart()) throw new IllegalArgumentException(RESTART);
                 if (!(rpm >= 0 && rpm <= config.maxRpm)) throw new IllegalArgumentException("speed is out of limits");
+                if (rpm > 0 && !config.hasGains()) throw new IllegalArgumentException(NO_GAINS);
                 command = rpm;
                 needsBeat = cmd.optBoolean("beat", true);
                 lastBeat = t;
@@ -227,7 +229,9 @@ public final class TunerSession {
             case "start":
                 if (mode == Mode.RUN || saving) throw new IllegalArgumentException("the last run is not complete");
                 if (needsRestart()) throw new IllegalArgumentException(RESTART);
-                plan = Segment.parse(cmd, config);
+                List<Segment> segments = Segment.parse(cmd, config);
+                for (Segment s : segments) if (s.kind == Segment.Kind.VELOCITY && !config.hasGains()) throw new IllegalArgumentException(NO_GAINS);
+                plan = segments;
                 String kind = cmd.optString("plan", "custom");
                 if (!kind.matches("[a-z]{1,20}")) throw new IllegalArgumentException("plan name is not valid");
                 // the hub clock can go back, so an old log can have this name.
@@ -383,7 +387,7 @@ public final class TunerSession {
             }
         }
         return new JSONObject().put("online", true).put("mode", mode.name().toLowerCase(Locale.ROOT)).put("message", message)
-                .put("segment", segmentLabel).put("run", runName).put("lastRun", lastRun).put("saving", saving).put("stopId", stopId)
+                .put("segment", segmentLabel).put("run", runName).put("lastRun", lastRun).put("simulated", io.simulated()).put("saving", saving).put("stopId", stopId)
                 .put("loopMs", Math.round(loopMs * 100) / 100.0).put("next", next).put("rows", rows);
     }
 }
