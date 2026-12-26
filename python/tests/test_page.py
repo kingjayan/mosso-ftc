@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from mosso import config
+from mosso import __version__, config
 from mosso.autotune import AutoTune
 from mosso.server import make_server
 from mosso.store import Store
@@ -166,6 +166,41 @@ def test_long_speed_limit_is_rounded(page, serve):
 class Turning(Weak):
     def state(self, since=0):
         return {**super().state(), "mode": "run", "segment": "shoot 1/2", "next": since + 1, "rows": [[since, 2500, 2500, 0.5, 12.8]]}
+
+
+class Tuned(Weak):
+    def __init__(self):
+        self.mode, self.sent = "idle", []
+
+    def state(self, since=0):
+        return {**super().state(), "version": __version__, "mode": self.mode, "rows": [[since, 0, 0, 0, 12.8]]}
+
+    def config(self):
+        return config.merge(config.DEFAULT, MATCH)
+
+    setup = config
+
+    def command(self, cmd, **k):
+        self.sent.append(cmd)
+        if cmd == "start":
+            self.mode = "run"
+
+
+def test_page_does_not_keep_a_different_device_alive(page, serve):
+    s = serve("http://127.0.0.1:9")
+    r = s.app.robot = Tuned()
+    page.goto(s.url + "/#drive")
+    hold(page, "[data-plan=validate]")
+    page.wait_for_timeout(2500)
+    r.sent.clear()
+    page.wait_for_timeout(500)
+    assert "beat" in r.sent
+    r.mode = "idle"
+    page.wait_for_timeout(500)
+    r.sent.clear()
+    r.mode = "spin"
+    page.wait_for_timeout(500)
+    assert not r.sent
 
 
 def test_shooting_title_while_the_wheel_turns(page, serve):

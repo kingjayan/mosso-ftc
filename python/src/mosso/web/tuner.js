@@ -143,7 +143,7 @@ function drawSpeeds() {
 }
 function addSpeeds() {
   for (const v of list($('speed-in').value)) {
-    if (!(v > 0 && v <= feed.max)) throw Error(`a speed must be from 1 to ${Math.floor(feed.max)} RPM`);
+    if (!(v >= .05 * feed.max && v <= feed.max)) throw Error(`a speed must be from ${Math.ceil(.05 * feed.max)} to ${Math.floor(feed.max)} RPM of the flywheel`);
     if (!speeds.includes(v)) speeds.push(v);
   }
   $('speed-in').value = '';
