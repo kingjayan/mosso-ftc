@@ -1,5 +1,7 @@
+import json
 import os
 import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
@@ -114,6 +116,51 @@ class Offline:
 
     def push(self, c, save=True):
         self.sent = c
+
+
+def test_robot_without_mosso(page, serve):
+    class Page(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(404)
+            self.end_headers()
+            self.wfile.write(b"<html>404</html>")
+
+        def log_message(self, *a):
+            pass
+
+    other = HTTPServer(("127.0.0.1", 0), Page)
+    threading.Thread(target=other.serve_forever, daemon=True).start()
+    page.goto(serve(f"http://127.0.0.1:{other.server_address[1]}").url)
+    page.locator("#s-error").get_by_text("The robot has no mosso code").wait_for()
+    page.get_by_text("install the robot project", exact=True).wait_for()
+    assert page.locator("#setup-early").is_disabled()
+    other.shutdown()
+
+
+def test_tuned_page_shows_the_warnings(page, serve):
+    s = serve("http://127.0.0.1:9")
+    s.app.robot = Weak()
+    d = s.app.store.root / "r1"
+    d.mkdir(parents=True)
+    robust = {"median": {"overshoot": 0.01, "steady_error": 0.01}, "fail_share": 0.4, "score": 1.0}
+    (d / "result.json").write_text(json.dumps({"id": "r1", "config": config.DEFAULT, "data": [], "model": {"confidence": "low"}, "chosen": "a", "measured": None,
+                                               "shooting": [], "candidates": {"a": {"robust": robust}}, "warnings": ["the motor cannot hold 5900 RPM"]}))
+    s.app.auto = AutoTune(s.app.store, s.app.robot)
+    page.goto(s.url)
+    page.locator("#run-title:visible").wait_for()
+    s.app.auto.status.update(done=True, result="r1")
+    page.locator("#t-done").get_by_text("The motor cannot hold 5900 RPM").wait_for()
+
+
+def test_long_speed_limit_is_rounded(page, serve):
+    s = serve("http://127.0.0.1:9")
+    s.app.robot = Weak()
+    s.app.robot.config = s.app.robot.setup = lambda: {**config.new("gobilda-5203-6000", 1.1), "limits": {"maxRpm": 5280.000000000001, "maxPower": 1.0}}
+    page.goto(s.url)
+    page.locator("#b-max", has_text="5280 RPM").wait_for()
+    page.click("#setup-open")
+    page.locator("#setup[open]").wait_for()
+    assert page.locator("#c-max").input_value() == "5280"
 
 
 class Turning(Weak):

@@ -21,6 +21,10 @@ class NoConnection(RobotError):
     pass
 
 
+class NotInstalled(RobotError):
+    pass
+
+
 def _series(version):
     # before 1.0 the middle number breaks. after 1.0 the first.
     m = re.match(r"(\d+)\.(\d+)\.\d+", version or "")
@@ -43,10 +47,10 @@ def check_version(state):
 
 class Robot:
     def __init__(self, url=DEFAULT_URL, timeout=5.0, tries=1):
-        url = url if "://" in url else "http://" + url
-        if urllib.parse.urlparse(url).scheme != "http":
-            raise ValueError("the robot address must use http")
-        self.url = url.rstrip("/")
+        u = urllib.parse.urlparse(url if "://" in url else "http://" + url)
+        if u.scheme != "http" or not u.hostname:
+            raise ValueError("the robot address is not valid. Use an address such as 192.168.43.1")
+        self.url = "http://" + (u.netloc if u.port else u.netloc.rstrip(":") + ":8080")
         self.timeout, self.tries = timeout, tries
         # a proxy cannot reach the robot network.
         self.open = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
@@ -68,6 +72,8 @@ class Robot:
                 return r.read().decode("utf-8")
         except urllib.error.HTTPError as e:
             text = e.read().decode("utf-8", "replace")
+            if e.code == 404 and not text.startswith("{"):
+                raise NotInstalled("the robot has no mosso code. Install the robot project from github.com/kingjayan/mosso-ftc") from None
             with contextlib.suppress(ValueError, KeyError, TypeError):
                 text = json.loads(text)["error"]
             raise RobotError(f"the robot refused: {text}") from None
@@ -94,7 +100,7 @@ class Robot:
         # a damaged config on the robot must not block the setup that corrects it.
         try:
             return self.config()
-        except NoConnection:
+        except (NoConnection, NotInstalled):
             raise
         except (RobotError, ValueError):
             return DEFAULT

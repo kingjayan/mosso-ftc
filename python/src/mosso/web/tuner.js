@@ -90,7 +90,7 @@ function onLive(f, fresh) {
   showBar(f);
   const s = f.s, on = moving(s), auto = S?.auto && !S.auto.done;
   if (fresh) for (const u of [vel, runVel]) if (shown(u)) u.setData([f.d[0], f.d[1], f.d[2]]);
-  if (s && !liveOnce) { liveOnce = true; readConfig().catch(() => { liveOnce = false; }); }
+  if (s && !s.missing && !liveOnce) { liveOnce = true; readConfig().catch(() => { liveOnce = false; }); }
   if (!s) liveOnce = false;
   if (page == 'drive') {
     knob.show(f.last(2) ?? 0, on);
@@ -143,7 +143,7 @@ function drawSpeeds() {
 }
 function addSpeeds() {
   for (const v of list($('speed-in').value)) {
-    if (!(v > 0 && v <= feed.max)) throw Error(`a speed must be from 1 to ${feed.max} RPM`);
+    if (!(v > 0 && v <= feed.max)) throw Error(`a speed must be from 1 to ${Math.floor(feed.max)} RPM`);
     if (!speeds.includes(v)) speeds.push(v);
   }
   $('speed-in').value = '';
@@ -179,8 +179,8 @@ function tune() {
     if (old && page == 'tune') scrollTo(0, 0);
   }
   if (phase == 'connect') {
-    $('setup-early').disabled = !s;
-    $('s-error').hidden = !s?.message?.startsWith('setup error');
+    $('setup-early').disabled = !s || s.missing;
+    $('s-error').hidden = !s?.missing && !s?.message?.startsWith('setup error');
     $('s-error').firstElementChild.textContent = cap(s?.message || ' ');
     for (const [id, ok, n] of [['s-wifi', !!s, 1], ['s-op', !!s?.online, 2]]) {
       $(id).className = ok ? 'ok' : '';
@@ -250,7 +250,7 @@ async function done(a) {
       <div class="row"><button class="key main big" data-again>try again</button>${a.result ? `<a class="key big" href="#result/${q(a.result)}">open the result</a>` : ''}</div>`;
   } else {
     el.innerHTML = `<h1 tabindex="-1">your flywheel is tuned</h1><p class="lead">The gains are on the robot. To use them in your robot code, call <code>Flywheel.load(hardwareMap)</code>.</p><div data-body></div><div class="row"><a class="key main big" href="#result/${q(a.result)}">open the result</a><button class="key big" data-again>tune again</button></div>`;
-    api('result?id=' + q(a.result)).then(r => { el.querySelector('[data-body]').innerHTML = summary(r); }).catch(e => toast(e.message));
+    api('result?id=' + q(a.result)).then(r => { el.querySelector('[data-body]').innerHTML = summary(r) + r.warnings.filter(w => /cannot hold|candidate fails|misses the/.test(w)).map(w => `<p class="note" style="margin-top:12px"><span>${esc(cap(w))}</span></p>`).join(''); }).catch(e => toast(e.message));
   }
   el.querySelector('[data-again]').onclick = () => { dismissed = true; tune(); };
 }
@@ -276,7 +276,7 @@ $('setup-open').onclick = $('setup-early').onclick = act(async () => {
   $('c-motor').innerHTML = (motors[h.motor] ? '' : `<option value="${esc(h.motor)}">${esc(h.motor)}</option>`) + Object.entries(motors).map(([k, m]) => `<option value="${esc(k)}">${esc(m.name)}</option>`).join('');
   $('c-motor').value = h.motor;
   $('c-ratio').value = +h.ratio.toFixed(6);
-  $('c-max').value = h.maxRpm;
+  $('c-max').value = +h.maxRpm.toFixed(1);
   $('c-free').value = +h.freeRpm.toFixed(1);
   $('c-volts').value = h.freeVolts;
   $('c-motors').innerHTML = '';
@@ -298,9 +298,9 @@ $('c-motor').onchange = () => {
   const m = motors[$('c-motor').value], h = readConfig.setup, back = $('c-motor').value == h.motor;
   $('c-free').value = back ? +h.freeRpm.toFixed(1) : m.free_rpm;
   $('c-volts').value = 12;
-  $('c-max').value = setupChanged() ? '' : h.maxRpm;
+  $('c-max').value = setupChanged() ? '' : +h.maxRpm.toFixed(1);
 };
-$('c-ratio').oninput = () => { $('c-max').value = setupChanged() ? '' : readConfig.setup.maxRpm; };
+$('c-ratio').oninput = () => { $('c-max').value = setupChanged() ? '' : +readConfig.setup.maxRpm.toFixed(1); };
 $('c-free').oninput = $('c-volts').oninput = setupChanged;
 $('c-add').onclick = () => { motorRow(); $('c-motors').lastChild.firstChild.focus(); };
 $('setup').firstChild.onsubmit = act(async e => {
