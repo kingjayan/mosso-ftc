@@ -125,6 +125,29 @@ def test_wrong_lists_give_an_example(capsys, args):
     assert "for example" in err and "_" not in err.splitlines()[-1]
 
 
+@pytest.mark.parametrize("args", [("lut", "a.csv", "--range", "1500"), ("serve", "--port", "99999"), ("serve", "--port", "x")])
+def test_wrong_numbers_give_a_clear_error(capsys, args):
+    with pytest.raises(SystemExit):
+        main(list(args))
+    assert "error: argument --" in capsys.readouterr().err
+
+
+def test_runs_folder_after_the_command(tmp_path, capsys):
+    for args in (("--runs", str(tmp_path / "a"), "list"), ("list", "--runs", str(tmp_path / "a"))):
+        (tmp_path / "a/r1").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "a/r1/result.json").write_text(json.dumps({"id": "r1", "config": config.DEFAULT, "data": [], "model": {"confidence": "low"}}))
+        main(list(args))
+        assert "r1" in capsys.readouterr().out
+
+
+def test_external_encoder_needs_its_ticks(tmp_path, capsys):
+    a = ["new", "--encoder", "enc", "--ratio", "2", "-o", str(tmp_path / "f.json")]
+    assert main(a) == 1 and "--encoder-ticks" in capsys.readouterr().err
+    assert main([*a, "--encoder-ticks", "8192", "--encoder-on-flywheel"]) == 0
+    m = config.load(tmp_path / "f.json")["motor"]
+    assert (m["ticksPerRev"], m["gearRatio"], m["motorRatio"]) == (8192, 1, 2)
+
+
 def test_start_as_a_module():
     assert subprocess.run([sys.executable, "-m", "mosso", "--version"], capture_output=True, text=True).stdout.strip() == __version__
 

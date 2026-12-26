@@ -16,6 +16,19 @@ def _floats(text):
         raise argparse.ArgumentTypeError("use numbers with a comma between them, for example 2500,3200") from None
 
 
+def _range(text):
+    v = _floats(text)
+    if len(v) != 2:
+        raise argparse.ArgumentTypeError("use two numbers, for example 1500,4800")
+    return v
+
+
+def _port(text):
+    if not (text.isdecimal() and 0 < int(text) < 65536):
+        raise argparse.ArgumentTypeError("use a number from 1 to 65535")
+    return int(text)
+
+
 def _weights(text):
     try:
         return {k: float(v) for k, v in (p.split("=") for p in text.split(","))}
@@ -53,6 +66,8 @@ def cmd_motors(a, store):
 
 
 def cmd_new(a, store):
+    if a.encoder and not a.encoder_ticks:
+        raise ValueError("an external encoder needs --encoder-ticks, the ticks for each turn of the encoder")
     hw = {"motors": a.names, "reversed": a.reversed or [False] * len(a.names),
           "encoder": a.encoder or "", "encoderReversed": a.encoder_reversed, "brake": False}
     c = config.new(a.motor, a.ratio, a.max_rpm, a.encoder_ticks, a.encoder_on_flywheel, a.free_rpm, a.free_volts, hardware=hw)
@@ -190,6 +205,7 @@ def cmd_robot(a, store):
     elif a.action == "stop":
         robot.stop()
     elif a.action == "run":
+        store.ready()
         if not _confirm(a):
             return 1
         extra = {"rpm": a.speeds} if a.speeds else {}
@@ -255,6 +271,7 @@ def main(argv=None):
     def add(name, fn, text):
         s = sub.add_parser(name, help=text, description=text)
         s.set_defaults(fn=fn)
+        s.add_argument("--runs", default=argparse.SUPPRESS, help="folder for data and results")
         return s
 
     def tuning(s):
@@ -292,7 +309,7 @@ def main(argv=None):
         s.add_argument("--volts", type=float, default=12.0)
         s.add_argument("--exponent", type=float, default=1.0, help="voltage exponent. 0 = ignore voltage")
         if name == "lut":
-            s.add_argument("--range", type=_floats, help="RPM limits, for example 1500,4800")
+            s.add_argument("--range", type=_range, help="RPM limits, for example 1500,4800")
             s.add_argument("--nodes", type=int, default=12)
             s.add_argument("-o", "--out")
     s = add("tune", cmd_tune, "optimize a controller from log files")
@@ -339,7 +356,7 @@ def main(argv=None):
     s.add_argument("--yes", action="store_true", help="do not ask before the start")
     tuning(s)
     s = add("serve", cmd_serve, "start the local web page")
-    s.add_argument("--port", type=int, default=8787)
+    s.add_argument("--port", type=_port, default=8787)
     s.add_argument("--robot", default=os.environ.get("MOSSO_ROBOT") or DEFAULT_URL, help="robot address. MOSSO_ROBOT sets the default")
     s.add_argument("--no-browser", action="store_true")
     a = p.parse_args(argv)
