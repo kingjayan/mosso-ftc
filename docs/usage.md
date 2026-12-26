@@ -175,6 +175,8 @@ Smaller is better for all four. The badge tells you how much to trust them:
 - **simulated robot:** a test with the desktop simulator.
 - **tested on robot:** a test on your robot. Only this shows real performance.
 
+On a speed graph, a small mark shows each time the flywheel is **at speed**. A recording of shots also has a mark for each **shot** and for the time when the speed is **recovered**. Drag across a part of the graph to make it larger. If marks are too close together, some have no name. Double-click to see the full graph again.
+
 Tune again after a change to the flywheel, belt, bearings, motor or ball compression.
 
 ## use it in a match
@@ -198,6 +200,8 @@ Copy [ShooterTeleOp.java](../examples/ShooterTeleOp.java) for a complete OpMode,
 Turn the knob to set a speed, then hold **hold to spin**. The arrow keys turn the knob in steps of 50 RPM, or 5 RPM with Shift.
 
 ![The drive page with the speed knob and a graph](img/drive.png)
+
+Blue is always the speed of the flywheel. The dashed line is the target. There is no target line when the motor is off or in a test that sets the power.
 
 Below the knob, you can run one test or change the gains by hand. **use the previous config** brings back the older gains. Do it again to return.
 

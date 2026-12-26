@@ -1,8 +1,10 @@
-<img src="docs/mosso.svg" alt="mosso" width="260">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/mosso-white.svg"><img src="docs/mosso.svg" alt="mosso" width="200"></picture>
 
-This tool tunes FTC flywheel controllers from robot data using Python for analysis.
+mosso finds the PIDF gains for your FTC flywheel from tests on the robot.
 
-![The tune page, with two shooting speeds and the start button](docs/img/tune.png)
+![The speed knob and the speed graph on the drive page](docs/img/spin.png)
+
+*This picture is from the simulated robot.*
 
 ## quick start
 
