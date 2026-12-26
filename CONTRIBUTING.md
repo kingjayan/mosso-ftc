@@ -34,8 +34,6 @@ cd python && ruff check . && pytest
 - Write the name as mosso. Labels, headings and comments are lowercase. Full sentences and warnings have normal capitals.
 - Use short, lowercase commit messages. Write `fixes #n` for an issue.
 
-`.claude/skills` has the same rules for Claude Code. `/rev` does a full review. `/impl <tasks>` does tasks with all rules loaded.
-
 ## release
 
 1. On `dev`, run `python scripts/set_version.py patch`, `minor` or `major`. It sets the version for the robot and the computer. Commit the change.

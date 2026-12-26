@@ -2,9 +2,9 @@ name: ci
 on:
   push:
     branches-ignore: [robot-controller]
-    paths-ignore: ['**.md', 'docs/**', '.claude/**', '.github/ISSUE_TEMPLATE/**']
+    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   pull_request:
-    paths-ignore: ['**.md', 'docs/**', '.claude/**', '.github/ISSUE_TEMPLATE/**']
+    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
