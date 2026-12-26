@@ -1,5 +1,6 @@
 import io
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -87,8 +88,9 @@ def read(source, name=None):
     status, declared = "incomplete", None
     body = lines[2:]
     if body and body[-1].startswith("#end,"):
-        _, count, status = body.pop().split(",", 2)
-        declared = int(count)
+        end = re.fullmatch(r"#end,(\d+),(.+)", body.pop())
+        if end:
+            declared, status = int(end[1]), end[2]
     issues, keep = [], []
     for i, line in enumerate(body):
         if line.count(",") == len(names) - 1:
@@ -99,7 +101,10 @@ def read(source, name=None):
         raise TooShort(f"the log has only {len(keep)} complete rows")
     table = np.genfromtxt(io.StringIO("\n".join(keep)), delimiter=",", ndmin=2)
     data = {c: table[:, names.index(c)] if c in names else np.full(len(table), np.nan) for c in COLUMNS}
-    if not np.nanmax(data["seg"], initial=-1) < len(segments):
+    last = np.nanmax(data["seg"], initial=-1)
+    if last < 0:
+        raise ValueError("the seg column has no segment numbers")
+    if not last < len(segments):
         raise ValueError(f"the seg column has a segment that is not in the header. The header has {len(segments)}")
     if declared is not None and declared != len(keep):
         issues.append(Issue("warning", "missing rows", f"the logger wrote {declared} rows, the file has {len(keep)}"))
@@ -112,6 +117,14 @@ def read(source, name=None):
 def _spans(mask):
     edge = np.flatnonzero(np.diff(np.concatenate([[0], mask.astype(int), [0]])))
     return edge.reshape(-1, 2)
+
+
+def fill(d, name):
+    # the model needs a number in each row. good is false for these rows.
+    ok = np.isfinite(d[name])
+    if ok.any() and not ok.all():
+        k = np.arange(len(ok))
+        d[name] = np.interp(k, k[ok], d[name][ok])
 
 
 def validate(run):
@@ -131,6 +144,8 @@ def validate(run):
 
     for c in REQUIRED[:3]:
         reject(~np.isfinite(d[c]), "missing value", f"{c} is empty")
+        fill(d, c)
+    t = d["t"]
     dt = np.diff(t, prepend=t[0] - 0.01)
     reject(~(dt > 0), "time", "time does not increase")
     if (~(dt > 0)).mean() > 0.02:
@@ -145,6 +160,8 @@ def validate(run):
 
     v = d["volts"]
     reject(~((v > 6) & (v < 16)), "voltage", "battery voltage is not possible")
+    fill(d, "volts")
+    v = d["volts"]
     if np.nanmedian(v) < 11.5:
         issues.append(Issue("warning", "voltage", f"median battery voltage is only {np.nanmedian(v):.1f} V"))
 

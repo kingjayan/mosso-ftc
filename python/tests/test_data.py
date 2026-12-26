@@ -70,6 +70,28 @@ def test_incomplete_and_broken(text):
             data.read(bad)
 
 
+@pytest.mark.parametrize("end", ["#end,x,ok", "#end,5", "#end,"])
+def test_damaged_last_line(text, end):
+    assert data.read("\n".join([*text.splitlines()[:-1], end])).status == "incomplete"
+
+
+@pytest.mark.parametrize("value", ["", "-1"])
+def test_no_segment_numbers(text, value):
+    with pytest.raises(ValueError, match="no segment numbers"):
+        data.read(edit(text, lambda rows: [[x[0], value, *x[2:]] for x in rows]))
+
+
+@pytest.mark.parametrize("column,value", [("ticks", "inf"), ("ticks", ""), ("volts", ""), ("t", "")])
+def test_one_bad_value_does_not_stop_the_model(text, column, value):
+    def change(rows):
+        rows[500][data.COLUMNS.index(column)] = value
+        return rows
+
+    r = data.read(edit(text, change))
+    assert not r.good[500] and r.usable
+    assert ident.identify([r]).confidence == "high"
+
+
 def test_blank_lines_at_the_end(text):
     assert data.read(text + "\n\n").status == "ok"
 

@@ -105,9 +105,13 @@ class Robot:
         except (RobotError, ValueError):
             return DEFAULT
 
-    def push_result(self, config):
-        self._same_version()
-        self.push(for_robot(config, self.config()))
+    def push_result(self, result):
+        state = self._now()
+        check_version(state)
+        simulated = result.get("simulated") or (result.get("measured") or {}).get("simulated")
+        if simulated and not state.get("simulated"):
+            raise RobotError("this result is from the simulated robot. Do not use it on a real robot. Tune your robot")
+        self.push(for_robot(result["config"], self.config()))
 
     def push(self, config, save=True):
         # save=False tests a config. The match config on the robot does not change.

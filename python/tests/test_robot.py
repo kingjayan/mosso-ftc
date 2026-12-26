@@ -90,7 +90,7 @@ def test_short_shooting_test_keeps_the_gains(robot, tmp_path):
     assert robot.config()["gains"]["kP"] > 0
 
 
-@pytest.mark.parametrize("bad,text", [({"speeds": [9000]}, "from 1 to 5000 RPM"), ({"voltage": "abc"}, "auto, off"), ({"voltage": "4"}, "auto, off"),
+@pytest.mark.parametrize("bad,text", [({"speeds": [9000]}, "from 250 to 5000 RPM"), ({"voltage": "abc"}, "auto, off"), ({"voltage": "4"}, "auto, off"),
                                       ({"presets": ("quick",)}, "preset quick"), ({"weights": {"speed": 2}}, "weights are not valid")])
 def test_wrong_options_stop_auto_tune_before_the_motor(robot, tmp_path, bad, text):
     with pytest.raises(ValueError, match=text):
@@ -145,7 +145,7 @@ def test_old_robot_code_gives_the_version_text(tmp_path, monkeypatch):
     with pytest.raises(RobotError, match="Install mosso .* on the robot"):
         app.setup({"motor": "gobilda-5203-6000", "ratio": 1, "hardware": {"motors": ["a"], "reversed": [False]}})
     with pytest.raises(RobotError, match="Install mosso .* on the robot"):
-        app.robot.push_result(tuned())
+        app.robot.push_result({"config": tuned()})
 
 
 def test_stop_before_a_question_ends_auto_tune(tmp_path):
@@ -207,6 +207,18 @@ def test_old_result_does_not_change_the_robot_setup(robot, tmp_path):
     robot.push(config.new("gobilda-5203-6000", 1.5))
     with pytest.raises(ValueError, match="different motor, ratio"):
         app.post("/api/robot/result", {}, '{"id":"old"}')
+
+
+@pytest.mark.parametrize("result", [{"simulated": True}, {"measured": {"simulated": True}}])
+def test_simulated_result_stays_off_a_real_robot(robot, monkeypatch, result):
+    result["config"] = tuned()
+    robot.push_result(result)
+    assert robot.config()["name"] == "match"
+    state = robot._now
+    monkeypatch.setattr(robot, "_now", lambda: {k: v for k, v in state().items() if k != "simulated"})
+    monkeypatch.setattr(robot, "push", lambda *a: pytest.fail("the robot got the gains"))
+    with pytest.raises(RobotError, match="simulated robot"):
+        robot.push_result(result)
 
 
 def test_setup_can_replace_a_damaged_robot_config(robot, tmp_path):
@@ -295,5 +307,5 @@ def test_second_motor_clears_the_gains(robot, tmp_path):
     c = robot.config()
     assert c["gains"]["kP"] == 0 and c["feedforward"]["kV"] == 0 and c["limits"]["maxRpm"] == 4400 and c["hardware"]["reversed"] == [False, True]
     with pytest.raises(ValueError, match="number of motors"):
-        robot.push_result(one)
+        robot.push_result({"config": one})
     assert app.setup({**b, "hardware": {"motors": ["a", "c"], "reversed": [True, False]}}) == {"cleared": False}

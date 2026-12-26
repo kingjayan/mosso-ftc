@@ -100,6 +100,18 @@ def test_bad_config_is_rejected(bad):
         config.check(bad)
 
 
+@pytest.mark.parametrize("good", json.loads((Path(__file__).parents[2] / "testdata/good_configs.json").read_text()), ids=json.dumps)
+def test_good_config_is_accepted(good):
+    c = config.check(good)
+    assert len(c["hardware"]["motors"]) == len(c["hardware"]["reversed"])
+
+
+def test_very_low_speed_is_an_error():
+    with pytest.raises(ValueError, match="from 250 to 5000 RPM"):
+        pipeline.check_speeds(config.DEFAULT, [50])
+    pipeline.check_speeds(config.DEFAULT, [250, 5000])
+
+
 class FakeRobot(Robot):
     def __init__(self, last):
         super().__init__("http://127.0.0.1:9")

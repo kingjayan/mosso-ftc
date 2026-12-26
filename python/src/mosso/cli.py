@@ -163,7 +163,10 @@ def cmd_list(a, store):
     if a.json:
         print(json.dumps(store.list(), indent=2))
         return
-    for r in store.list():
+    results = store.list()
+    if not results:
+        print(f"no results in {store.root.resolve()}", file=sys.stderr)
+    for r in results:
         print(f"{r['id']:<34} {r['controller']:<7} simulated {r['simulated'] or 0:.3f}  robot {'-' if r['measured'] is None else format(r['measured'], '.3f')}  {r['evidence']}  {r['motor']}")
 
 
@@ -175,11 +178,12 @@ def cmd_delete(a, store):
 
 def cmd_export(a, store):
     c = config.load(a.source) if a.source.endswith(".json") else store.load(a.source)["config"]
-    _write(a.out, export.java(c, a.package, Path(a.out).stem if a.out else "TunedFlywheel") if a.java else json.dumps(c, indent=2))
+    java = a.java or (a.out or "").endswith(".java")
+    _write(a.out, export.java(c, a.package, Path(a.out).stem if a.out else "TunedFlywheel") if java else json.dumps(c, indent=2))
 
 
-def _confirm(a):
-    print("WARNING: the flywheel will turn at high speed. Remove balls and keep clear.")
+def _confirm(a, task="Remove balls and keep clear."):
+    print("WARNING: the flywheel will turn at high speed. " + task)
     return a.yes or input("Type yes to start: ").strip().lower() == "yes"
 
 
@@ -193,20 +197,24 @@ def cmd_robot(a, store):
         if a.item.endswith(".json"):
             robot.push(config.load(a.item))
         else:
-            robot.push_result(store.load(a.item)["config"])
+            robot.push_result(store.load(a.item))
         print("config sent")
     elif a.action == "pull":
         have = set(store.raw_files())
-        for n in [a.item] if a.item else [n for n in robot.runs() if n not in have]:
+        names = [a.item] if a.item else [n for n in robot.runs() if n not in have]
+        if not names:
+            print("no new recordings", file=sys.stderr)
+        for n in names:
             print(store.add_raw(n, robot.fetch(n)))
     elif a.action == "undo":
         robot.undo()
         print("the robot uses its last config again")
     elif a.action == "stop":
         robot.stop()
+        print("stop sent")
     elif a.action == "run":
         store.ready()
-        if not _confirm(a):
+        if not _confirm(a, *(["Keep clear. Feed single balls, 1 s apart or more."] if a.item == "shoot" else [])):
             return 1
         extra = {"rpm": a.speeds} if a.speeds else {}
         name, text = robot.run(a.item, lambda s: _bar(s["segment"], 0), **extra)
@@ -262,7 +270,7 @@ def cmd_serve(a, store):
     serve(store, a.port, a.robot, not a.no_browser)
 
 
-def main(argv=None):
+def parser():
     p = argparse.ArgumentParser(prog="mosso", description="mosso, a flywheel tuner for FTC robots")
     p.add_argument("--version", action="version", version=__version__)
     p.add_argument("--runs", default="runs", help="folder for data and results")
@@ -275,14 +283,14 @@ def main(argv=None):
         return s
 
     def tuning(s):
-        s.add_argument("--controller", choices=("custom", "hub"))
+        s.add_argument("--controller", choices=("custom", "hub"), help="custom runs in the robot code. hub is the PIDF of the hub")
         s.add_argument("--speeds", type=_floats, help="RPM, for example 2500,3200,4000")
         s.add_argument("--weights", type=_weights, help="for example recovery=5,effort=0.5")
-        s.add_argument("--effort", choices=tuple(optimize.EFFORT), default="normal")
+        s.add_argument("--effort", choices=tuple(optimize.EFFORT), default="normal", help="a longer search tries more gains")
         s.add_argument("--ff", choices=("auto", "regression", "lut", "regression_lut"), default="auto", help="feedforward mode")
         s.add_argument("--voltage", default="auto", help="auto, off or an exponent")
         s.add_argument("--presets", default="balanced", help="balanced,fast,smooth")
-        s.add_argument("--name", default="tuned")
+        s.add_argument("--name", default="tuned", help="name of the result")
 
     add("motors", cmd_motors, "show the motor profiles")
     s = add("new", cmd_new, "make a robot config")
@@ -295,70 +303,75 @@ def main(argv=None):
     s.add_argument("--reversed", type=_bools, help="1 or 0 for each motor, for example 1,0")
     s.add_argument("--encoder", help="motor port name of an external encoder")
     s.add_argument("--encoder-ticks", type=float, help="encoder ticks for each turn")
-    s.add_argument("--encoder-on-flywheel", action="store_true")
-    s.add_argument("--encoder-reversed", action="store_true")
-    s.add_argument("-o", "--out", default="flywheel.json")
+    s.add_argument("--encoder-on-flywheel", action="store_true", help="the encoder turns with the flywheel, not with the motor")
+    s.add_argument("--encoder-reversed", action="store_true", help="the encoder counts down in the shooting direction")
+    s.add_argument("-o", "--out", default="flywheel.json", help="file to write. Default: flywheel.json")
     s = add("check", cmd_check, "examine log files")
-    s.add_argument("files", nargs="+")
+    s.add_argument("files", nargs="+", help="CSV log files")
     s = add("ident", cmd_ident, "fit the plant model")
-    s.add_argument("files", nargs="+")
-    s.add_argument("-o", "--out")
+    s.add_argument("files", nargs="+", help="CSV log files")
+    s.add_argument("-o", "--out", help="file to write. Default: show the text")
     for name, fn, text in (("ff", cmd_ff, "fit kS, kV and kA"), ("lut", cmd_lut, "make a feedforward table")):
         s = add(name, fn, text)
-        s.add_argument("files", nargs="+")
-        s.add_argument("--volts", type=float, default=12.0)
+        s.add_argument("files", nargs="+", help="CSV log files")
+        s.add_argument("--volts", type=float, default=12.0, help="battery voltage for the values. Default: 12")
         s.add_argument("--exponent", type=float, default=1.0, help="voltage exponent. 0 = ignore voltage")
         if name == "lut":
             s.add_argument("--range", type=_range, help="RPM limits, for example 1500,4800")
-            s.add_argument("--nodes", type=int, default=12)
-            s.add_argument("-o", "--out")
+            s.add_argument("--nodes", type=int, default=12, help="number of points in the table. Default: 12")
+            s.add_argument("-o", "--out", help="file to write. Default: show the text")
     s = add("tune", cmd_tune, "optimize a controller from log files")
-    s.add_argument("files", nargs="+")
+    s.add_argument("files", nargs="+", help="CSV log files")
     s.add_argument("--config", help="start config. Default: the config in the log")
     s.add_argument("--params", help=f"parameters or groups: {', '.join(optimize.GROUPS)}")
     s.add_argument("--drop", type=float, help="speed loss of one shot, for example 0.12")
-    s.add_argument("--seed", type=int, default=0)
+    s.add_argument("--seed", type=int, default=0, help="number for the random conditions. The same number gives the same result")
     s.add_argument("--previous", help="result id for the comparison in the report")
     tuning(s)
     s = add("validate", cmd_validate, "add physical runs to a result")
-    s.add_argument("id")
-    s.add_argument("files", nargs="+")
+    s.add_argument("id", help="result id from mosso list")
+    s.add_argument("files", nargs="+", help="CSV log files")
     s = add("refine", cmd_refine, "tune again with more data or driver feedback")
-    s.add_argument("id")
-    s.add_argument("files", nargs="*")
-    s.add_argument("--effort", choices=tuple(optimize.EFFORT))
-    s.add_argument("--rating", type=int, choices=range(1, 6))
-    s.add_argument("--tags", help=", ".join(pipeline.TAGS))
-    s.add_argument("--reject", action="store_true")
+    s.add_argument("id", help="result id from mosso list")
+    s.add_argument("files", nargs="*", help="more CSV log files")
+    s.add_argument("--effort", choices=tuple(optimize.EFFORT), help="a longer search tries more gains. Default: the same as before")
+    s.add_argument("--rating", type=int, choices=range(1, 6), help="1 to 5. 5 is good")
+    s.add_argument("--tags", help="problems that you saw: " + ", ".join(pipeline.TAGS))
+    s.add_argument("--reject", action="store_true", help="do not select this version again if there is a different one")
     s = add("compare", cmd_compare, "compare results")
-    s.add_argument("ids", nargs="+")
-    s.add_argument("--json", action="store_true")
+    s.add_argument("ids", nargs="+", help="result ids from mosso list")
+    s.add_argument("--json", action="store_true", help="write JSON")
     s = add("list", cmd_list, "show the saved results")
-    s.add_argument("--json", action="store_true")
+    s.add_argument("--json", action="store_true", help="write JSON")
     s = add("delete", cmd_delete, "delete results or recordings from the computer")
     s.add_argument("ids", nargs="+", help="result id or CSV name")
     s = add("export", cmd_export, "write a config or Java file")
     s.add_argument("source", help="result id or config file")
-    s.add_argument("--java", action="store_true")
-    s.add_argument("--package", default="org.firstinspires.ftc.teamcode")
-    s.add_argument("-o", "--out")
+    s.add_argument("--java", action="store_true", help="write Java. A file name with .java does the same")
+    s.add_argument("--package", default="org.firstinspires.ftc.teamcode", help="Java package of the file")
+    s.add_argument("-o", "--out", help="file to write. Default: show the text")
     s = add("robot", cmd_robot, "talk to the robot")
-    s.add_argument("action", choices=("state", "push", "undo", "pull", "run", "stop"))
+    s.add_argument("action", choices=("state", "push", "undo", "pull", "run", "stop"), help="what to do")
     s.add_argument("item", nargs="?", help="push: id or file. pull: file name. run: characterize, validate, holds or shoot")
-    s.add_argument("--speeds", type=_floats)
+    s.add_argument("--speeds", type=_floats, help="run: RPM, for example 2500,3200")
     s.add_argument("--robot", default=os.environ.get("MOSSO_ROBOT") or DEFAULT_URL, help="robot address. MOSSO_ROBOT sets the default")
     s.add_argument("--yes", action="store_true", help="do not ask before the start")
     s = add("auto", cmd_auto, "do the complete workflow with the robot")
     s.add_argument("--robot", default=os.environ.get("MOSSO_ROBOT") or DEFAULT_URL, help="robot address. MOSSO_ROBOT sets the default")
-    s.add_argument("--no-shooting", action="store_true")
+    s.add_argument("--no-shooting", action="store_true", help="no test with balls")
     s.add_argument("--shoot-seconds", type=float, default=40, help="time at each speed in the shooting test")
     s.add_argument("--max-refine", type=int, default=2, help="maximum number of extra searches")
     s.add_argument("--yes", action="store_true", help="do not ask before the start")
     tuning(s)
     s = add("serve", cmd_serve, "start the local web page")
-    s.add_argument("--port", type=_port, default=8787)
+    s.add_argument("--port", type=_port, default=8787, help="port of the web page. Default: 8787")
     s.add_argument("--robot", default=os.environ.get("MOSSO_ROBOT") or DEFAULT_URL, help="robot address. MOSSO_ROBOT sets the default")
-    s.add_argument("--no-browser", action="store_true")
+    s.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    return p
+
+
+def main(argv=None):
+    p = parser()
     a = p.parse_args(argv)
     if a.command == "robot" and a.action in ("push", "run") and not a.item:
         p.error(f"robot {a.action} needs an item")

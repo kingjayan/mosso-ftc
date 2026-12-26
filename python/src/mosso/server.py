@@ -121,7 +121,7 @@ class App:
             self.robot.push(config.check(b))
             return {"ok": True}
         if path == "/api/robot/result":
-            self.robot.push_result(s.load(b["id"])["config"])
+            self.robot.push_result(s.load(b["id"]))
             return {"ok": True}
         if path == "/api/robot/undo":
             self.robot.undo()

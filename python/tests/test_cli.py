@@ -1,3 +1,4 @@
+import argparse
 import io
 import json
 import subprocess
@@ -7,7 +8,7 @@ import pytest
 from plant import Truth, record, steps
 
 from mosso import __version__, config, export
-from mosso.cli import main
+from mosso.cli import main, parser
 from mosso.store import Store, compare
 
 
@@ -46,6 +47,8 @@ def test_export_and_validate(lab, capsys):
     d, i = lab
     assert run(lab, capsys, "export", i, "--java", "-o", d / "T.java")[0] == 0
     assert "public final class T {" in (d / "T.java").read_text()
+    assert run(lab, capsys, "export", i, "-o", d / "U.java")[0] == 0
+    assert "public final class U {" in (d / "U.java").read_text()
     code, out = run(lab, capsys, "export", i, "--java", "-o", d / "2-left.java")
     assert code == 1 and "class name" in out.err
     c = Store(d / "runs").load(i)["config"]
@@ -148,13 +151,43 @@ def test_external_encoder_needs_its_ticks(tmp_path, capsys):
     assert (m["ticksPerRev"], m["gearRatio"], m["motorRatio"]) == (8192, 1, 2)
 
 
+def test_each_option_has_help():
+    commands = next(a for a in parser()._actions if isinstance(a, argparse._SubParsersAction)).choices
+    assert not [(name, x.dest) for name, c in commands.items() for x in c._actions if not x.help]
+
+
+def test_empty_list_names_the_folder(tmp_path, capsys):
+    assert main(["list", "--runs", str(tmp_path)]) == 0
+    assert f"no results in {tmp_path}" in capsys.readouterr().err
+
+
+def test_shoot_test_does_not_ask_to_remove_balls(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", lambda _: "no")
+    for plan, text in (("shoot", "Feed single balls"), ("validate", "Remove balls")):
+        assert main(["robot", "run", plan, "--runs", str(tmp_path)]) == 1
+        assert text in capsys.readouterr().out
+
+
+def test_damaged_json_names_the_file(tmp_path, capsys):
+    (tmp_path / "f.json").write_text("{")
+    assert main(["export", str(tmp_path / "f.json")]) == 1
+    assert "f.json is not a JSON file" in capsys.readouterr().err
+
+
+def test_log_with_bad_time_is_not_usable(tmp_path, capsys):
+    lines = record(Truth()).splitlines()[:300]
+    (tmp_path / "f.csv").write_text("\n".join(lines[:2] + ["1," + x.split(",", 1)[1] for x in lines[2:]]))
+    assert main(["check", str(tmp_path / "f.csv")]) == 1
+    assert "NOT USABLE" in capsys.readouterr().out
+
+
 def test_start_as_a_module():
     assert subprocess.run([sys.executable, "-m", "mosso", "--version"], capture_output=True, text=True).stdout.strip() == __version__
 
 
 @pytest.mark.parametrize("args,text", [
     (("refine", "ID", "--tags", "sloww"), "tag sloww is not known"), (("tune", "FILE", "--drop", "12"), "shot drop"),
-    (("tune", "FILE", "--speeds", "0,3000"), "from 1 to 5000 RPM"), (("tune", "FILE", "--speeds", "9000"), "from 1 to 5000 RPM"),
+    (("tune", "FILE", "--speeds", "0,3000"), "from 250 to 5000 RPM"), (("tune", "FILE", "--speeds", "9000"), "from 250 to 5000 RPM"),
     (("validate", "nothing", "FILE"), "does not exist"), (("check", "no.csv"), "No such file"),
     (("robot", "state", "--robot", "127.0.0.1:9"), "cannot connect")])
 def test_wrong_input_gives_a_clear_error(lab, capsys, args, text):
@@ -183,11 +216,11 @@ def test_robot_commands(lab, capsys, robot):
     assert json.loads(run(lab, capsys, "robot", "state", *a)[1].out)["online"]
     code, out = run(lab, capsys, "robot", "run", "holds", "--speeds", "2000", "--yes", *a)
     assert code == 0 and "holds.csv" in out.out
-    assert run(lab, capsys, "robot", "pull", *a)[1].out == ""
+    assert "no new recordings" in run(lab, capsys, "robot", "pull", *a)[1].err
     name = robot.runs()[0]
     assert run(lab, capsys, "delete", name)[0] == 0
     assert name in run(lab, capsys, "robot", "pull", *a)[1].out
-    assert run(lab, capsys, "robot", "stop", *a)[0] == 0
+    assert "stop sent" in run(lab, capsys, "robot", "stop", *a)[1].out
 
 
 def test_delete_result(lab, capsys):

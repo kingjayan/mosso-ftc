@@ -151,6 +151,9 @@ def check(c):
     if bad:
         raise ValueError("config: " + "; ".join(bad))
     old = "motorRatio" not in c.get("motor", {})
+    h = c.get("hardware", {})
+    if "motors" in h and "reversed" not in h:
+        c = merge(c, {"hardware": {"reversed": [False] * len(h["motors"])}})
     c = merge(DEFAULT, c)
     if old:
         c["motor"]["motorRatio"] = c["motor"]["gearRatio"]
@@ -175,7 +178,12 @@ def for_robot(c, robot):
 
 
 def load(path):
-    return check(json.loads(Path(path).read_text("utf-8")))
+    text = Path(path).read_bytes()
+    try:
+        c = json.loads(text)
+    except ValueError as e:
+        raise ValueError(f"{path} is not a JSON file: {e}") from None
+    return check(c)
 
 
 def save(c, path):

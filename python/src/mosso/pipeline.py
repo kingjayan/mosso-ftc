@@ -1,5 +1,6 @@
 import contextlib
 import hashlib
+import math
 
 from . import data, evaluate, export, feedforward, ident, lut, optimize, report
 from .config import check, drive
@@ -43,8 +44,10 @@ def check_options(presets, weights, voltage):
 
 
 def check_speeds(c, speeds):
-    if not all(0 < s <= c["limits"]["maxRpm"] for s in speeds):
-        raise ValueError(f"a target speed must be from 1 to {c['limits']['maxRpm']:.0f} RPM")
+    # a very low speed is usually a value in a different unit.
+    top = c["limits"]["maxRpm"]
+    if not all(0.05 * top <= s <= top for s in speeds):
+        raise ValueError(f"a target speed must be from {math.ceil(0.05 * top)} to {top:.0f} RPM of the flywheel")
 
 
 def characterize(runs, vnom=12.0, voltage="auto", nodes=12):
@@ -149,7 +152,7 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
         "baseline": rob[-1], "speeds": speeds, "weights": main, "shot_drop": shot, "model": _clean(model.dict()),
         "regression": ch["regression"].dict() if ch["regression"] else None, "lut": ch["lut"], "points": ch["points"],
         "voltage": ch["voltage"], "optimizer": {k: o[k] for k in ("method", "seed", "effort", "evaluations", "params")},
-        "feedback": list(feedback), "warnings": warnings, "refined_from": refined_from, "data": [_source(r, p) for r, p in zip(runs, paths)],
+        "simulated": runs[0].simulated, "feedback": list(feedback), "warnings": warnings, "refined_from": refined_from, "data": [_source(r, p) for r, p in zip(runs, paths)],
         "shooting": [], "measured": None, "prediction": None, "settings": {"voltage": voltage, "ff_mode": ff_mode, "drop": drop,
         "presets": list(presets), "params": params, "user_weights": weights, "speeds": speeds, "name": name},
     }

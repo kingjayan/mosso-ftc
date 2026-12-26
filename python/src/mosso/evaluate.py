@@ -123,6 +123,6 @@ def prediction(run, model):
 
 def timing(run):
     dt = np.diff(run.t)
-    dt = dt[dt > 0] * 1000
+    dt = dt[dt > 0] * 1000 if (dt > 0).any() else np.zeros(1)
     return {"median_ms": float(np.median(dt)), "p95_ms": float(np.percentile(dt, 95)), "max_ms": float(dt.max()),
             "rows": int(len(run.t))}
