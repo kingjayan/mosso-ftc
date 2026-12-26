@@ -38,6 +38,7 @@ public final class TunerSession {
     private final VelocityEstimator position = new VelocityEstimator(0.03);
 
     private volatile FlywheelConfig config;
+    private FlywheelConfig saved;
     private volatile Mode mode = Mode.IDLE;
     private volatile String message = "ready";
     private volatile String runName = "";
@@ -74,6 +75,7 @@ public final class TunerSession {
         this.dir = dir;
         hardware = config.hardware();
         apply(config.copy());
+        saved = this.config;
     }
 
     private void apply(FlywheelConfig c) {
@@ -86,9 +88,9 @@ public final class TunerSession {
 
     public void post(JSONObject cmd) { commands.add(cmd); }
 
-    public void postConfig(FlywheelConfig c) {
+    public void postConfig(FlywheelConfig c, boolean save) {
         try {
-            commands.add(new JSONObject().put("cmd", "config").put("config", c.toJson()));
+            commands.add(new JSONObject().put("cmd", "config").put("config", c.toJson()).put("save", save));
         } catch (JSONException e) {
             throw new IllegalArgumentException(e);
         }
@@ -115,8 +117,11 @@ public final class TunerSession {
         }
 
         double limit = mode == Mode.RUN ? RUN_TIMEOUT : SPIN_TIMEOUT;
-        if ((mode == Mode.SPIN || mode == Mode.RUN) && needsBeat && t - lastBeat > limit)
+        if ((mode == Mode.SPIN || mode == Mode.RUN) && needsBeat && t - lastBeat > limit) {
             stop("stopped: the computer is not connected");
+            // the computer cannot remove its test gains now.
+            if (config != saved) apply(saved);
+        }
 
         double target = 0;
         double power = 0;
@@ -201,7 +206,10 @@ public final class TunerSession {
                 break;
             case "config":
                 if (mode == Mode.RUN) throw new IllegalArgumentException("a run is active");
-                apply(FlywheelConfig.fromJson(cmd.getJSONObject("config")));
+                FlywheelConfig next = FlywheelConfig.fromJson(cmd.getJSONObject("config"));
+                if (mode == Mode.SPIN && !next.sameDrive(config)) stop("stopped");
+                apply(next);
+                if (cmd.optBoolean("save", true)) saved = next;
                 message = "config applied: " + config.name;
                 break;
             case "spin":

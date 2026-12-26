@@ -208,7 +208,7 @@ function dial(el, change) {
     hand.style.transform = knurl.style.transform = `rotate(${A0 + SWEEP * d.target / d.max}deg)`;
     dots.forEach((m, i) => m.classList.toggle('lit', i / 40 <= d.target / d.max + 1e-6));
     el.setAttribute('aria-valuenow', d.target);
-    el.setAttribute('aria-valuemax', d.max);
+    el.setAttribute('aria-valuemax', Math.round(d.max));
     d.show(d.rpm, d.live);
   }, show(rpm, live) {
     d.rpm = rpm; d.live = live;
@@ -279,13 +279,13 @@ function showBar(f) {
   if (moving(s)) for (const d of document.querySelectorAll('dialog[open]')) d.close();
   roll.set(Math.abs(rpm) > 30 ? rpm / max : 0);
   $('b-lamp').setAttribute('class', 'lamp ' + (!on ? '' : s.mode == 'fault' ? 'bad' : moving(s) || rpm > 60 ? 'run' : 'on'));
-  $('b-title').textContent = !s ? 'robot is not connected' : !on ? 'OpMode is off' : s.mode == 'fault' ? 'motor stopped' : s.mode == 'run' ? 'test active' : s.mode == 'spin' ? 'motor on' : rpm > 60 ? 'flywheel still turns' : 'robot ready';
-  $('b-text').textContent = !s ? 'connect to the robot Wi-Fi' : s.segment || s.message;
+  $('b-title').textContent = !s ? 'robot is not connected' : s.missing ? 'mosso is not on the robot' : !on ? 'OpMode is off' : s.mode == 'fault' ? 'motor stopped' : s.mode == 'run' ? 'test active' : s.mode == 'spin' ? 'motor on' : rpm > 60 ? 'flywheel still turns' : 'robot ready';
+  $('b-text').textContent = !s ? 'connect to the robot Wi-Fi' : s.missing ? 'install the robot project' : s.segment || s.message;
   $('b-rpm').textContent = on ? Math.round(rpm) : '-';
   $('b-now').style.width = Math.max(0, Math.min(100, rpm / max * 100)) + '%';
   $('b-target').hidden = !target;
   $('b-target').style.left = Math.min(100, target / max * 100) + '%';
-  $('b-max').textContent = max + ' RPM';
+  $('b-max').textContent = Math.round(max) + ' RPM';
   $('b-volts').textContent = on && f.last(4) != null ? f.last(4).toFixed(1) + ' V' : '';
 }
 const BAR = `<div class="who" role="status"><svg class="lamp" id="b-lamp" viewBox="-30 -30 60 60" fill="currentColor" aria-hidden="true">${WHEEL}</svg><div><b id="b-title">connecting</b><span id="b-text"></span></div></div>

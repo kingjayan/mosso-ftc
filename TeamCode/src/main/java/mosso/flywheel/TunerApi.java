@@ -14,7 +14,7 @@ import java.util.Arrays;
 
 // routes for the web page. it has no server, so the SDK server or a test server can use it.
 public final class TunerApi {
-    public static final String VERSION = "0.2.1";
+    public static final String VERSION = "0.2.2";
     public static final String[] PATHS = {"/flywheel", "/flywheel/uplot.js", "/flywheel/uplot.css", "/flywheel/ui.js", "/flywheel/ui.css",
             "/flywheel/figtree.woff2", "/flywheel/state",
             "/flywheel/config", "/flywheel/command", "/flywheel/runs", "/flywheel/run"};
@@ -94,7 +94,7 @@ public final class TunerApi {
         boolean save = !"0".equals(param(query, "save", "1"));
         if (!save && s == null) return error(409, "start the mosso tuner OpMode");
         if (save) saveConfig(dir, c);
-        if (s != null) s.postConfig(c);
+        if (s != null) s.postConfig(c, save);
         return json(200, new JSONObject().put("ok", true));
     }
 

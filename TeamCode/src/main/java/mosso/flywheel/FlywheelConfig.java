@@ -6,6 +6,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -80,6 +81,7 @@ public class FlywheelConfig {
             }
         }
         if (motors.length == 0) out.add("motors is empty");
+        if (Arrays.asList(motors).contains("") || new HashSet<>(Arrays.asList(motors)).size() < motors.length) out.add("each motor needs its own name");
         if (reversed.length != motors.length) out.add("reversed must have one value for each motor");
         if (!(ticksPerRev > 0)) out.add("ticksPerRev must be more than 0");
         if (!(gearRatio > 0)) out.add("gearRatio must be more than 0");
@@ -106,6 +108,11 @@ public class FlywheelConfig {
             out.add(e.getMessage());
         }
         return out;
+    }
+
+    // a change here makes the measured speed or the open motors wrong.
+    boolean sameDrive(FlywheelConfig c) {
+        return hardware().equals(c.hardware()) && ticksPerRev == c.ticksPerRev && gearRatio == c.gearRatio && motorRatio == c.motorRatio;
     }
 
     String hardware() {
@@ -165,24 +172,24 @@ public class FlywheelConfig {
         if (schema != SCHEMA) throw new IllegalArgumentException("flywheel config: schema " + schema + " is not supported");
         FlywheelConfig c = new FlywheelConfig();
         checkKeys(o, c.toJson(), "");
-        c.name = o.optString("name", c.name);
+        c.name = value(o, "name", c.name);
         JSONObject h = section(o, "hardware");
         if (h.has("motors")) {
             JSONArray m = h.getJSONArray("motors");
             c.motors = new String[m.length()];
-            for (int i = 0; i < m.length(); i++) c.motors[i] = m.getString(i);
+            for (int i = 0; i < m.length(); i++) c.motors[i] = typed("motors", m.get(i), String.class);
             c.reversed = new boolean[m.length()];
         }
         if (h.has("reversed")) {
             JSONArray r = h.getJSONArray("reversed");
             c.reversed = new boolean[r.length()];
-            for (int i = 0; i < r.length(); i++) c.reversed[i] = r.getBoolean(i);
+            for (int i = 0; i < r.length(); i++) c.reversed[i] = typed("reversed", r.get(i), Boolean.class);
         }
-        c.encoder = h.optString("encoder", c.encoder);
-        c.encoderReversed = h.optBoolean("encoderReversed", c.encoderReversed);
-        c.brake = h.optBoolean("brake", c.brake);
+        c.encoder = value(h, "encoder", c.encoder);
+        c.encoderReversed = value(h, "encoderReversed", c.encoderReversed);
+        c.brake = value(h, "brake", c.brake);
         JSONObject m = section(o, "motor");
-        c.motorModel = m.optString("model", c.motorModel);
+        c.motorModel = value(m, "model", c.motorModel);
         c.ticksPerRev = num(m, "ticksPerRev", c.ticksPerRev);
         c.gearRatio = num(m, "gearRatio", c.gearRatio);
         c.motorRatio = num(m, "motorRatio", c.gearRatio);
@@ -192,7 +199,7 @@ public class FlywheelConfig {
         c.minPower = num(l, "minPower", c.minPower);
         c.maxPower = num(l, "maxPower", c.maxPower);
         c.minVolts = num(l, "minVolts", c.minVolts);
-        c.controller = pick(Controller.class, o.optString("controller", "custom"));
+        c.controller = pick(Controller.class, value(o, "controller", "custom"));
         JSONObject g = section(o, "gains");
         c.kP = num(g, "kP", c.kP);
         c.kI = num(g, "kI", c.kI);
@@ -200,16 +207,16 @@ public class FlywheelConfig {
         c.iZone = num(g, "iZone", c.iZone);
         c.iMax = num(g, "iMax", c.iMax);
         JSONObject f = section(o, "feedforward");
-        c.feedforward = pick(Feedforward.class, f.optString("mode", "regression"));
+        c.feedforward = pick(Feedforward.class, value(f, "mode", "regression"));
         c.kS = num(f, "kS", c.kS);
         c.kV = num(f, "kV", c.kV);
         c.kA = num(f, "kA", c.kA);
         c.maxAccel = num(f, "maxAccel", c.maxAccel);
         JSONObject t = section(o, "lut");
-        c.lutRpm = doubles(t.optJSONArray("rpm"));
-        c.lutPower = doubles(t.optJSONArray("power"));
+        c.lutRpm = doubles(t, "rpm");
+        c.lutPower = doubles(t, "power");
         JSONObject e = section(o, "filter");
-        c.source = pick(Source.class, e.optString("source", "hub"));
+        c.source = pick(Source.class, value(e, "source", "hub"));
         c.windowS = num(e, "windowS", c.windowS);
         c.velocityTauS = num(e, "velocityTauS", c.velocityTauS);
         c.derivativeTauS = num(e, "derivativeTauS", c.derivativeTauS);
@@ -246,7 +253,18 @@ public class FlywheelConfig {
     }
 
     private static double num(JSONObject o, String key, double fallback) throws JSONException {
-        return o.has(key) ? o.getDouble(key) : fallback;
+        return o.has(key) ? typed(key, o.get(key), Number.class).doubleValue() : fallback;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T value(JSONObject o, String key, T fallback) throws JSONException {
+        return o.has(key) ? typed(key, o.get(key), (Class<T>) fallback.getClass()) : fallback;
+    }
+
+    // org.json changes a wrong type without an error.
+    private static <T> T typed(String key, Object v, Class<T> type) {
+        if (type.isInstance(v)) return type.cast(v);
+        throw new IllegalArgumentException("flywheel config: " + key + " must be " + (type == String.class ? "text" : type == Boolean.class ? "true or false" : "a number"));
     }
 
     private static <E extends Enum<E>> E pick(Class<E> type, String text) {
@@ -259,10 +277,11 @@ public class FlywheelConfig {
         return a;
     }
 
-    private static double[] doubles(JSONArray a) throws JSONException {
-        if (a == null) return new double[0];
+    private static double[] doubles(JSONObject o, String key) throws JSONException {
+        if (!o.has(key)) return new double[0];
+        JSONArray a = o.getJSONArray(key);
         double[] v = new double[a.length()];
-        for (int i = 0; i < v.length; i++) v[i] = a.getDouble(i);
+        for (int i = 0; i < v.length; i++) v[i] = typed(key, a.get(i), Number.class).doubleValue();
         return v;
     }
 }
