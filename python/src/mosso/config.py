@@ -63,7 +63,7 @@ def new(model="gobilda-5203-6000", ratio=1.0, max_rpm=None, encoder_ticks=None, 
         "motorRatio": float(ratio),
         "freeRpm": free,
     }
-    c["limits"]["maxRpm"] = float(max_rpm or 0.8 * free)
+    c["limits"]["maxRpm"] = float(max_rpm or round(0.8 * free, 1))
     if c["limits"]["maxRpm"] * tps_per_rpm(c) > 32767:
         c["filter"]["source"] = "position"
     return check(c)
@@ -81,7 +81,7 @@ def problems(c):
         for k, v in o.items():
             if isinstance(v, dict) and k != "meta":
                 walk(v, f"{path}{k}.")
-            elif isinstance(v, float) and not math.isfinite(v):
+            elif any(isinstance(x, float) and not math.isfinite(x) for x in (v if isinstance(v, list) else [v])):
                 out.append(f"{path}{k} is not finite")
 
     walk(c, "")
@@ -90,6 +90,8 @@ def problems(c):
     m, lim, f, lut = c["motor"], c["limits"], c["filter"], c["lut"]
     if len(c["hardware"]["motors"]) != len(c["hardware"]["reversed"]) or not c["hardware"]["motors"]:
         out.append("hardware.reversed must have one value for each motor")
+    if "" in c["hardware"]["motors"] or len(set(c["hardware"]["motors"])) < len(c["hardware"]["motors"]):
+        out.append("each motor needs its own name")
     if not (m["ticksPerRev"] > 0 and m["gearRatio"] > 0 and m["motorRatio"] > 0 and m["freeRpm"] > 0):
         out.append("motor values must be more than 0")
     if not lim["maxRpm"] > 0:

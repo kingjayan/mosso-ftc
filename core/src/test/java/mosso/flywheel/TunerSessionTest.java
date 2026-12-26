@@ -155,13 +155,42 @@ public class TunerSessionTest {
         FlywheelConfig c = new FlywheelConfig();
         c.controller = FlywheelConfig.Controller.HUB;
         c.hubF = 12;
-        s.postConfig(c);
+        s.postConfig(c, true);
         send("{cmd:spin,rpm:5000,beat:false}");
         run(0.1);
         c.maxRpm = 3000;
-        s.postConfig(c);
+        s.postConfig(c, true);
         run(0.1);
         assertEquals(1400, io.hub, 1e-9);
+    }
+
+    @Test
+    public void newRatioOrMotorStopsASpin() throws Exception {
+        for (int i = 0; i < 2; i++) {
+            send("{cmd:spin,rpm:2000,beat:false}");
+            run(0.5);
+            assertTrue(io.power > 0);
+            FlywheelConfig c = s.getConfig().copy();
+            if (i == 0) c.gearRatio = c.motorRatio = 0.5;
+            else c.motors[0] = "other";
+            s.postConfig(c, true);
+            run(0.1);
+            assertEquals(0, io.power, 0);
+            assertEquals(TunerSession.Mode.IDLE, s.getMode());
+        }
+    }
+
+    @Test
+    public void lostComputerBringsBackTheSavedConfig() throws Exception {
+        TunerApi api = new TunerApi(folder.getRoot());
+        String a = s.getConfig().toJson().put("name", "match").toString(), b = a.replace("match", "test");
+        api.handle("POST", "/flywheel/config", null, a, true);
+        api.handle("POST", "/flywheel/config", "save=0", b, true);
+        send("{cmd:start,plan:characterize}");
+        run(4);
+        assertEquals("test", s.getConfig().name);
+        run(2);
+        assertEquals("match", s.getConfig().name);
     }
 
     @Test
@@ -186,7 +215,7 @@ public class TunerSessionTest {
     public void changedHardwareNeedsARestart() throws Exception {
         FlywheelConfig c = s.getConfig().copy();
         c.reversed = new boolean[]{true};
-        s.postConfig(c);
+        s.postConfig(c, true);
         run(0.02);
         assertEquals(409, new TunerApi(folder.getRoot()).handle("POST", "/flywheel/command", null, "{\"cmd\":\"start\",\"plan\":\"validate\"}", true).code);
         send("{cmd:spin,rpm:2000}");
@@ -259,7 +288,7 @@ public class TunerSessionTest {
         FlywheelConfig c = new FlywheelConfig();
         c.controller = FlywheelConfig.Controller.HUB;
         c.hubF = 12;
-        s.postConfig(c);
+        s.postConfig(c, true);
         send("{cmd:spin,rpm:3000,beat:false}");
         run(0.1);
         assertEquals(1400, io.hub, 1e-9);

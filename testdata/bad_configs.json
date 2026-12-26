@@ -19,5 +19,16 @@
   {"lut": {"rpm": [2, 1], "power": [0, 1]}},
   {"hardware": {"motors": ["a", "b"], "reversed": [false]}},
   {"controller": "hub", "limits": {"maxPower": 0.5}},
-  {"controller": "hub", "hardware": {"encoder": "x"}}
+  {"controller": "hub", "hardware": {"encoder": "x"}},
+  {"hardware": {"encoderReversed": 1}},
+  {"hardware": {"brake": "yes"}},
+  {"hardware": {"encoder": 5}},
+  {"hardware": {"motors": [5], "reversed": [false]}},
+  {"hardware": {"motors": ["a"], "reversed": ["false"]}},
+  {"hardware": {"motors": ["a", "a"], "reversed": [false, true]}},
+  {"hardware": {"motors": ["a", ""], "reversed": [false, true]}},
+  {"motor": {"model": 5}},
+  {"gains": {"kP": "0.002"}},
+  {"lut": {"rpm": "x"}},
+  {"name": null}
 ]

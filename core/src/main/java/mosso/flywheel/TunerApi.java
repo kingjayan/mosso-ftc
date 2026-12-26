@@ -94,7 +94,7 @@ public final class TunerApi {
         boolean save = !"0".equals(param(query, "save", "1"));
         if (!save && s == null) return error(409, "start the mosso tuner OpMode");
         if (save) saveConfig(dir, c);
-        if (s != null) s.postConfig(c);
+        if (s != null) s.postConfig(c, save);
         return json(200, new JSONObject().put("ok", true));
     }
 
