@@ -7,7 +7,8 @@ description: Writing rules for the mosso repo and for chat about it. Use before 
 
 | Text | Style |
 |---|---|
-| Chat, issues, commits, comments, skills | Caveman: short, blunt, small words |
+| Chat, issue text, comments, skills | Caveman: short, blunt, small words |
+| Commit messages, issue titles | See `mosso-git` |
 | Docs, UI, CLI output, error text | ASD-STE100 simplified technical English |
 
 # Lowercase
