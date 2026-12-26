@@ -94,7 +94,7 @@ Click **change setup**. If the page cannot find your motor, click **robot setup*
 | flywheel speed limit, RPM | The tuner stays below this flywheel speed. It is a safety limit. Keep the value if you are not sure. |
 | motor top speed, RPM | The speed of the motor shaft at full power without load. The page enters the value from the data sheet. If you measured it, enter your value. |
 | at battery voltage, V | The battery voltage during your measurement. For a data sheet value, use 12. |
-| motors on this flywheel | The name of each motor from the robot configuration, and its direction. Capital letters are important. |
+| motors on this flywheel | The name of each motor from the robot configuration, and its direction. Each motor needs its own name. Capital letters are important. |
 
 Both speeds are in RPM. If you have ticks per second, calculate `RPM = ticks per second x 60 / encoder ticks for each turn`.
 
@@ -105,9 +105,9 @@ Click **send to robot**. Then stop the OpMode and start it again.
 | case | what to do |
 |---|---|
 | Two motors on one flywheel | Click **add second motor**. Two motors that face each other usually need opposite directions: one **forward** and one **reverse**. Use the same motor type for both. If you do not know the directions, set up one motor at a time, hold **hold to start**, look at the flywheel, and click **stop**. |
-| External encoder | `mosso new --encoder <port name> --encoder-ticks <ticks>`, then `mosso robot push flywheel.json`. |
-| Motor that is not in `mosso motors` | `mosso new --motor <your name> --free-rpm <RPM> --encoder-ticks <ticks>`, then `mosso robot push flywheel.json`. |
-| Phone as Robot Controller | Its address is `192.168.49.1`. A Control Hub has `192.168.43.1`. Use `mosso serve --robot 192.168.49.1:8080`, or set the environment variable `MOSSO_ROBOT` to the address. |
+| External encoder | `mosso new --motor <motor> --names <motor names> --ratio <ratio> --encoder <port name> --encoder-ticks <ticks>`, then `mosso robot push flywheel.json`. If the encoder turns with the flywheel and not with the motor, add `--encoder-on-flywheel`. |
+| Motor that is not in `mosso motors` | `mosso new --motor <your name> --names <motor names> --ratio <ratio> --free-rpm <RPM> --encoder-ticks <ticks>`, then `mosso robot push flywheel.json`. |
+| Phone as Robot Controller | Its address is `192.168.49.1`. A Control Hub has `192.168.43.1`. Use `mosso serve --robot 192.168.49.1`, or set the environment variable `MOSSO_ROBOT` to the address. |
 | Two separate flywheels | The robot keeps one config. Tune one flywheel and export it with `mosso export <id> --java -o LeftFlywheel.java`. Then change the setup, tune the other one and export it with a different file name. |
 
 Keep `brake` false. The model uses the free coast of the flywheel.
@@ -149,6 +149,8 @@ Each problem increases its weights in the next search. A low rating makes the pr
 ### when it is complete
 
 ![The page after a tune](img/done.png)
+
+If the page shows a warning, read it before you use the gains.
 
 The gains are now on the robot, in `/sdcard/FIRST/flywheel/flywheel.json`.
 
@@ -253,5 +255,8 @@ On Windows, use `gradlew.bat` in place of `./gradlew`. Do not use gains from the
 | `mosso` is not found | Use `python -m mosso`, or `py -m mosso` on Windows. |
 | They do not work together | The versions are too different. [Update](#update) the part that the message names. |
 | cannot connect | Connect to the robot Wi-Fi and start the tuner OpMode. |
+| the robot has no mosso code | [Install](#on-the-robot) the robot project. |
+| the motor cannot hold ... RPM | The speed is too high for the motor. Use a lower speed or a different ratio. |
+| cannot save in ... | Start `mosso serve` in a folder that you can write to, or add `--runs <folder>`. |
 | the model misses the holdout data | Examine the belt, the hub and the bearings. |
 | The tool does not find the shots | It finds speed losses of 6 to 20 % in simulation. Very small losses are not visible. |

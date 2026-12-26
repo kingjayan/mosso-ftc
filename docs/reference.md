@@ -49,7 +49,7 @@ motor.setPower(controller.update(rpm, volts));
 
 ## auto tune
 
-Auto tune tests gains in memory. It changes the match config on the robot only after it is complete.
+Auto tune tests gains in memory. It changes the match config on the robot only after it is complete. If the computer stops, the robot goes back to the match config.
 
 The robot keeps one older match config. To bring it back, press **use the previous config** in **drive**, or run `mosso robot undo`.
 
@@ -59,7 +59,7 @@ While auto tune is active, you cannot send a setup or gains to the robot.
 
 A tune can use only recordings from one robot setup. It does not accept simulated and real recordings together.
 
-The tool saves data in the folder `runs`, in the folder where you start it. Use `--runs <folder>` for a different place. The first run after installation is about 15 s slower.
+The tool saves data in the folder `runs`, in the folder where you start it. Add `--runs <folder>` to a command for a different place. The first run after installation is about 15 s slower.
 
 The simulation score includes shots and difficult conditions. The robot score includes only speed steps. Do not compare one with the other.
 
@@ -149,7 +149,7 @@ t,seg,target,ref,hub_tps,ticks,vel,power,volts,amps,mark
 | amps | Motor current |
 | mark | Number of shots that the driver marked |
 
-A plan can be 300 s long. A segment has `label`, `kind` (`power`, `velocity` or `coast`), `from`, `to` and `s`. The tool uses the labels `hold`, `down`, `burst`, `coast`, `step`, `ramp` and `shoot`.
+A plan can be 300 s long and a segment 120 s. A segment has `label`, `kind` (`power`, `velocity` or `coast`), `from`, `to` and `s`. The tool uses the labels `hold`, `down`, `burst`, `coast`, `step`, `ramp` and `shoot`.
 
 Hub PIDF logs can validate gains, but they cannot fit the model.
 
