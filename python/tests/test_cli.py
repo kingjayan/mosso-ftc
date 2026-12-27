@@ -125,7 +125,8 @@ def test_wrong_lists_give_an_example(capsys, args):
 
 
 @pytest.mark.parametrize("args", [("lut", "a.csv", "--range", "1500"), ("serve", "--port", "99999"), ("serve", "--port", "x"),
-                                  ("lut", "a.csv", "--volts", "0"), ("ff", "a.csv", "--exponent", "nan"), ("tune", "a.csv", "--seed", "-1")])
+                                  ("lut", "a.csv", "--volts", "0"), ("ff", "a.csv", "--exponent", "nan"), ("tune", "a.csv", "--seed", "-1"),
+                                  ("auto", "--max-refine", "-1")])
 def test_wrong_numbers_give_a_clear_error(capsys, args):
     with pytest.raises(SystemExit):
         main(list(args))
@@ -172,7 +173,8 @@ def test_start_as_a_module():
 
 
 @pytest.mark.parametrize("args,text", [
-    (("refine", "ID", "--tags", "sloww"), "tag sloww is not known"), (("tune", "FILE", "--drop", "12"), "shot drop"),
+    (("refine", "ID", "--tags", "slow, sloww"), "tag sloww is not known"), (("tune", "FILE", "--presets", "fast, slow"), "preset slow is not known"),
+    (("tune", "FILE", "--weights", "dip=1, recovery=-1"), "weight recovery must be a finite number, 0 or more"), (("tune", "FILE", "--drop", "12"), "shot drop"),
     (("tune", "FILE", "--speeds", "0,3000"), "from 250 to 5000 RPM"),
     (("validate", "nothing", "FILE"), "does not exist"), (("check", "no.csv"), "error: no.csv: No such file"), (("check", "BINARY"), "not a text file"),
     (("lut", "FILE", "--nodes", "1"), "2 to 64 points"), (("export", "ID", "--java", "--package", ""), "package name"),

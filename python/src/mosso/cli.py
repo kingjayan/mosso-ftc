@@ -39,7 +39,7 @@ def _between(low, high):
     return number
 
 
-def _seed(text):
+def _whole(text):
     if not text.isdecimal():
         raise argparse.ArgumentTypeError("use a whole number, 0 or more")
     return int(text)
@@ -47,7 +47,7 @@ def _seed(text):
 
 def _weights(text):
     try:
-        return {k: float(v) for k, v in (p.split("=") for p in text.split(","))}
+        return {k.strip(): float(v) for k, v in (p.split("=") for p in text.split(","))}
     except ValueError:
         raise argparse.ArgumentTypeError("use a name and a number, for example recovery=5,effort=0.5") from None
 
@@ -131,7 +131,7 @@ def cmd_lut(a, store):
 
 def _tune_args(a):
     return dict(controller=a.controller, speeds=a.speeds, params=a.params, weights=a.weights, effort=a.effort, ff_mode=a.ff, voltage=a.voltage,
-                drop=a.drop, seed=a.seed, name=a.name, presets=tuple(a.presets.split(",")))
+                drop=a.drop, seed=a.seed, name=a.name, presets=tuple(dict.fromkeys(a.presets)))
 
 
 def _finish(r, store):
@@ -155,7 +155,7 @@ def cmd_refine(a, store):
     fb = []
     if a.rating or a.tags or a.reject:
         r = store.load(a.id)
-        fb = [{"candidate": r["candidates"][r["chosen"]]["name"], "rating": a.rating, "tags": a.tags.split(",") if a.tags else [], "reject": a.reject}]
+        fb = [{"candidate": r["candidates"][r["chosen"]]["name"], "rating": a.rating, "tags": a.tags or [], "reject": a.reject}]
     _finish(pipeline.refine(store, a.id, a.files, fb, _bar, effort=a.effort), store)
 
 
@@ -245,7 +245,7 @@ def cmd_auto(a, store):
         return 1
     robot = Robot(a.robot, tries=4)
     check_version(robot.state(1 << 60))
-    t = AutoTune(store, robot, a.controller or "custom", a.speeds, a.effort, tuple(a.presets.split(",")), not a.no_shooting,
+    t = AutoTune(store, robot, a.controller or "custom", a.speeds, a.effort, tuple(dict.fromkeys(a.presets)), not a.no_shooting,
                  a.shoot_seconds, max_refine=a.max_refine, ff_mode=a.ff, voltage=a.voltage, name=a.name, weights=a.weights)
 
     def ask(kind, text):
@@ -305,7 +305,7 @@ def parser():
         s.add_argument("--effort", choices=tuple(optimize.EFFORT), default="normal", help="a longer search tries more gains")
         s.add_argument("--ff", choices=("auto", "regression", "lut", "regression_lut"), default="auto", help="feedforward mode")
         s.add_argument("--voltage", default="auto", help="auto, off or an exponent")
-        s.add_argument("--presets", default="balanced", help="balanced,fast,smooth")
+        s.add_argument("--presets", type=_names, default="balanced", help="balanced,fast,smooth")
         s.add_argument("--name", default="tuned", help="name of the result")
 
     add("motors", cmd_motors, "show the motor profiles")
@@ -341,7 +341,7 @@ def parser():
     s.add_argument("--config", help="start config. Default: the config in the log")
     s.add_argument("--params", help=f"parameters or groups: {', '.join(optimize.GROUPS)}")
     s.add_argument("--drop", type=float, help="speed loss of one shot, for example 0.12")
-    s.add_argument("--seed", type=_seed, default=0, help="number for the random conditions. The same number gives the same result")
+    s.add_argument("--seed", type=_whole, default=0, help="number for the random conditions. The same number gives the same result")
     s.add_argument("--previous", help="result id for the comparison in the report")
     tuning(s)
     s = add("validate", cmd_validate, "add physical runs to a result")
@@ -352,7 +352,7 @@ def parser():
     s.add_argument("files", nargs="*", help="more CSV log files")
     s.add_argument("--effort", choices=tuple(optimize.EFFORT), help="a longer search tries more gains. Default: the same as before")
     s.add_argument("--rating", type=int, choices=range(1, 6), help="1 to 5. 5 is good")
-    s.add_argument("--tags", help="problems that you saw: " + ", ".join(pipeline.TAGS))
+    s.add_argument("--tags", type=_names, help="problems that you saw: " + ", ".join(pipeline.TAGS))
     s.add_argument("--reject", action="store_true", help="do not select this version again if there is a different one")
     s = add("compare", cmd_compare, "compare results")
     s.add_argument("ids", nargs="+", help="result ids from mosso list")
@@ -376,7 +376,7 @@ def parser():
     s.add_argument("--robot", default=os.environ.get("MOSSO_ROBOT") or DEFAULT_URL, help="robot address. MOSSO_ROBOT sets the default")
     s.add_argument("--no-shooting", action="store_true", help="no test with balls")
     s.add_argument("--shoot-seconds", type=float, default=40, help="time at each speed in the shooting test")
-    s.add_argument("--max-refine", type=int, default=2, help="maximum number of extra searches")
+    s.add_argument("--max-refine", type=_whole, default=2, help="maximum number of extra searches")
     s.add_argument("--yes", action="store_true", help="do not ask before the start")
     tuning(s)
     s = add("serve", cmd_serve, "start the local web page")

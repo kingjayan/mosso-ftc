@@ -91,7 +91,7 @@ def test_short_shooting_test_keeps_the_gains(robot, tmp_path):
 
 
 @pytest.mark.parametrize("bad,text", [({"speeds": [9000]}, "from 250 to 5000 RPM"), ({"voltage": "abc"}, "auto, off"), ({"voltage": "4"}, "auto, off"),
-                                      ({"presets": ("quick",)}, "preset quick"), ({"weights": {"speed": 2}}, "weights are not valid")])
+                                      ({"presets": ("quick",)}, "preset quick"), ({"weights": {"speed": 2}}, "weight speed is not known")])
 def test_wrong_options_stop_auto_tune_before_the_motor(robot, tmp_path, bad, text):
     with pytest.raises(ValueError, match=text):
         auto = AutoTune(Store(tmp_path / "runs"), robot, countdown=0, **bad)

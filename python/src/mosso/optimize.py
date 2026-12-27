@@ -39,9 +39,13 @@ def make_weights(preset="balanced", extra=None):
     if preset not in PRESETS:
         raise ValueError(f"preset {preset} is not known. Use: {', '.join(PRESETS)}")
     w = {**WEIGHTS, **PRESETS[preset], **(extra or {})}
-    bad = set(w) - set(WEIGHTS)
-    if bad or any(not 0 <= v < math.inf for v in w.values()) or not sum(w.values()) > 0:
-        raise ValueError(f"weights are not valid: {sorted(bad) or w}")
+    for k, v in w.items():
+        if k not in WEIGHTS:
+            raise ValueError(f"weight {k} is not known. Use: {', '.join(WEIGHTS)}")
+        if not 0 <= v < math.inf:
+            raise ValueError(f"weight {k} must be a finite number, 0 or more")
+    if not sum(w.values()) > 0:
+        raise ValueError("one weight must be more than 0")
     return w
 
 
