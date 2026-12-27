@@ -10,7 +10,7 @@ mosso finds the PIDF gains for your FTC flywheel from tests on the robot.
 
 You need a robot with a flywheel motor and its encoder cable, Android Studio, and a computer with [Python](https://www.python.org/downloads/) 3.10 or later.
 
-**1. Put mosso on the robot.** Download the [robot project](../../releases/latest/download/mosso-robot.zip). Unzip it, open it in Android Studio and TeamCode install on the robot. If you have your own project, [add mosso to it](docs/usage.md#add-mosso-to-your-own-project).
+**1. Put mosso on the robot.** Download the [robot project](../../releases/latest/download/mosso-robot.zip). Unzip it, open it in Android Studio and install TeamCode on the robot. If you have your own project, [add mosso to it](docs/usage.md#add-mosso-to-your-own-project).
 
 **2. Put mosso on the computer.** Open a terminal and run:
 
