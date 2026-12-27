@@ -128,7 +128,9 @@ def test_bad_input(ask):
     assert ask("POST", "/api/tune", "{")[0] == 400
     assert ask("POST", "/api/tune", '{"files":["none.csv"]}')[0] == 400
     assert ask("POST", "/api/tune", "[]")[0] == 400
-    for path, body in (("auto/start", '"x"'), ("robot/command", "1"), ("auto/start", "[" * 100000), ("tune", '{"files": 5}'), ("validate", "{}")):
+    # the error text changes with the Python version.
+    assert ask("POST", "/api/auto/start", "[" * 100000)[0] == 400
+    for path, body in (("auto/start", '"x"'), ("robot/command", "1"), ("tune", '{"files": 5}'), ("validate", "{}")):
         code, text = ask("POST", "/api/" + path, body)
         assert code == 400 and json.loads(text)["error"].startswith(("send one", "a value"))
     code, text = ask("POST", f"/api/data?name={'x' * 300}.csv", record(Truth()))
