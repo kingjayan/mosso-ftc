@@ -19,7 +19,7 @@ main{max-width:980px;margin:0 auto}
   <div class="two">
     <div class="panel stack"><div id="dial"></div><div class="row" style="justify-content:center"><button class="key main big" id="spin" disabled><span>hold to spin</span></button></div>
       <p class="dim small" style="text-align:center">Turn the knob to set the speed. The motor stops 2&nbsp;s after this page closes.</p></div>
-    <div class="panel stack"><div id="c1"></div><div id="c2"></div></div>
+    <div class="stack open"><div id="c1"></div><div id="c2"></div></div>
   </div>
   <div class="panel stack"><div class="row"><h2>tests</h2><label class="f push" style="grid-auto-flow:column;align-items:center">speeds, RPM<input id="speeds" placeholder="automatic" style="width:150px"></label></div>
     <p class="note"><span>The flywheel turns at high speed. Keep hands, hair and clothing away.</span></p>
@@ -46,7 +46,7 @@ $('bar').innerHTML = BAR;
 $('brand').innerHTML = LOGO;
 settings($('look'));
 const feed = new Feed(n => api('state?since=' + n), c => api('command', c), update, () => 200);
-const vel = chart($('c1'), 'speed, RPM', 'time, s', [['target', '--ref', 1], ['measured', '--s1']], 200), pow = chart($('c2'), 'motor power', 'time, s', [['power', '--s1']], 130);
+const vel = chart($('c1'), 'speed, RPM', 'time, s', [['target', '--ref', 1], ['measured', '--s1']], 260), pow = chart($('c2'), 'motor power', 'time, s', [['power', '--ref']], 130);
 const knob = dial($('dial'), act(async v => { if (feed.s?.mode == 'spin' && feed.owner) await feed.spin(v); }));
 const stop = act(async () => { try { await feed.stop(); } catch (e) { throw Error('Stop failed. Press STOP on the Driver Station. ' + e.message); } toast('stop sent'); });
 $('stop').onclick = stop;
@@ -76,13 +76,13 @@ async function runs() {
 function update(f, fresh) {
   const s = f.s;
   showBar(f);
-  knob.show(f.last(2) ?? 0, moving(s));
+  knob.show(f.last(2) ?? 0, turns(f));
   const ready = s?.online && s.mode != 'run' && !s.saving, tuned = cfg && isTuned(cfg);
   $('spin').disabled = !ready || !tuned;
   $('spin').firstChild.textContent = !s?.online ? 'start the OpMode' : !tuned ? 'enter gains first' : s.mode == 'spin' ? 'hold to restart' : 'hold to spin';
   allow(ready, tuned);
   $('shot-keys').hidden = s?.mode != 'run';
-  if (fresh) { vel.setData([f.d[0], f.d[1], f.d[2]]); pow.setData([f.d[0], f.d[3]]); }
+  if (fresh) { vel.setData([f.d[0], aim(f.d[1]), f.d[2]]); pow.setData([f.d[0], f.d[3]]); }
   if (s?.online && s.lastRun != last) { last = s.lastRun; runs().catch(() => {}); }
 }
 load().catch(e => toast(e.message));

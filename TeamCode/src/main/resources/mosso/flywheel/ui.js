@@ -162,22 +162,78 @@ function segment(el, options, value, change) {
 }
 
 const charts = new Set();
-function chart(el, title, x, series, h = 240) {
+// a live graph gets shorter in a low window, so that all controls stay above the bar.
+const room = (rest, max) => () => innerWidth > 820 ? Math.max(200, Math.min(max, innerHeight - rest)) : max;
+addEventListener('resize', () => { for (const c of charts) c.fit(); });
+// target 0 = motor off or a power test. no target then.
+const aim = a => a.map(v => v || null);
+function spread(ends, gap) {
+  ends.sort((a, b) => Math.abs(a[0] - b[0]) < gap ? a[1] - b[1] : a[0] - b[0]);
+  for (let n = 0; n < 4; n++) for (let k = 1; k < ends.length; k++) {
+    const over = gap - (ends[k][0] - ends[k - 1][0]);
+    if (over > 0) { ends[k - 1][0] -= over / 2; ends[k][0] += over / 2; }
+  }
+}
+function names(u, series) {
+  const c = u.ctx, r = devicePixelRatio, b = u.bbox, [from, to] = u.series[0].idxs, ends = [];
+  if (from == null || u.data[0].length < 2) return;
+  c.save();
+  c.font = `${14 * r}px Figtree`;
+  c.textBaseline = 'middle';
+  c.textAlign = 'left';
+  let edge = 0, named = false;
+  for (const [t, name] of u.marks || []) {
+    const x = u.valToPos(t, 'x', true), i = u.valToIdx(t), w = c.measureText(name).width;
+    if (x < b.left || x > b.left + b.width || u.data[2][i] == null) continue;
+    const y = u.valToPos(Math.max(u.data[1][i] || 0, u.data[2][i]), 'y', true), l = Math.min(b.left + b.width - w, x);
+    c.fillStyle = css('--dim');
+    c.fillRect(x - r / 2, y - 16 * r, r, 10 * r);
+    // a recovery has a name only if its shot has one.
+    named = l >= edge && (named || name != 'recovered');
+    if (!named) continue;
+    edge = l + w + 5 * r;
+    c.fillText(name, l, y - 25 * r);
+  }
+  if (series.length > 1) series.forEach((s, k) => {
+    const d = u.data[k + 1];
+    let i = to;
+    while (i > from && d[i] == null) i--;
+    if (d[i] == null) return;
+    const y = u.valToPos(d[i], 'y', true);
+    if (to - i < 3 || s[3]) ends.push([y, k]);
+    else { c.textAlign = 'right'; c.fillStyle = css('--dim'); c.fillText(s[0], u.valToPos(u.data[0][i], 'x', true), y - 14 * r); c.textAlign = 'left'; }
+  });
+  spread(ends, 18 * r);
+  const x = b.left + b.width + 8 * r;
+  ends.forEach(([y, k]) => {
+    c.fillStyle = css(series[k][1]);
+    c.fillRect(x, y - r, 10 * r, 2 * r);
+    c.fillStyle = css('--ink');
+    c.fillText(series[k][0], x + 15 * r, y);
+  });
+  c.restore();
+}
+function chart(el, title, x, series, h = 240, marks) {
   el.classList.add('chart');
   el.innerHTML = title ? `<h3>${esc(title)}</h3>` : '';
   const box = document.createElement('div');
   el.append(box);
-  const axis = {stroke: () => css('--dim'), font: '13px Figtree', grid: {stroke: () => css('--line'), width: 1}, ticks: {show: false}};
+  const tall = () => typeof h == 'number' ? h : h();
+  const axis = {stroke: () => css('--dim'), font: '14px Figtree', grid: {stroke: () => css('--line'), width: 1}, ticks: {show: false}};
   const u = new uPlot({
-    width: Math.max(240, box.clientWidth), height: h, scales: {x: {time: false}}, legend: {markers: {stroke: (_, i) => i ? `var(${series[i - 1][1] || '--s' + i})` : 'transparent'}}, cursor: {points: {size: 8}},
-    axes: [{...axis, label: x, labelFont: '13px Figtree', labelSize: 20, size: 32}, {...axis, size: 60}],
-    series: [{label: x, value: (_, v) => num(v)}, ...series.map((s, i) => ({
-      label: s[0], stroke: () => css(s[1] || '--s' + (i + 1)), width: 2, dash: s[2] ? [6, 5] : undefined,
-      points: {show: !!s[3], size: 8, fill: () => css('--card')}, paths: s[3] ? () => null : undefined, value: (_, v) => num(v)
+    width: Math.max(240, box.clientWidth), height: tall(), scales: {x: {time: false}, y: series[0][0] == 'target' ? {range: {min: {pad: 0, soft: 0, mode: 1}, max: {pad: .1}}} : {}},
+    padding: [marks ? 34 : 8, series.length > 1 ? 30 + 8 * Math.max(...series.map(s => s[0].length)) : 12, 0, 0],
+    legend: {markers: {width: 0, fill: (_, i) => i ? `var(${series[i - 1][1]})` : 'transparent'}}, cursor: {points: {size: 8}},
+    hooks: {draw: [u => names(u, series)], setCursor: [u => el.classList.toggle('hover', u.cursor.idx != null && u.cursor.left >= 0)]},
+    axes: [{...axis, grid: {show: false}, label: x, labelFont: '14px Figtree', labelSize: 22, size: 32}, {...axis, size: 56}],
+    series: [{label: x, value: (_, v) => num(v)}, ...series.map(s => ({
+      label: s[0], stroke: () => css(s[1]), width: 2, dash: s[2] ? [6, 5] : undefined,
+      points: {show: !!s[3], size: 8, fill: () => css('--bg')}, paths: s[3] ? () => null : undefined, value: (_, v) => num(v)
     }))]
   }, [[], ...series.map(() => [])], box);
-  const c = {el, u, fit() { if (box.clientWidth > 50 && box.clientWidth != u.width) u.setSize({width: box.clientWidth, height: h}); }};
+  const c = {el, u, fit() { const width = box.clientWidth, height = tall(); if (width > 50 && (width != u.width || height != u.height)) u.setSize({width, height}); }};
   new ResizeObserver(() => c.fit()).observe(box);
+  u.marks = marks;
   charts.add(c);
   return u;
 }
@@ -234,6 +290,8 @@ function dial(el, change) {
     const n = {ArrowUp: 50, ArrowRight: 50, ArrowDown: -50, ArrowLeft: -50, PageUp: 500, PageDown: -500}[e.key];
     if (n) { e.preventDefault(); if (e.shiftKey) user(d.target + Math.sign(n) * 5, 5); else user(d.target + n); change?.(d.target); }
   };
+  // the bar does not repeat a speed that the dial shows.
+  new IntersectionObserver(e => document.body.classList.toggle('dialed', e.at(-1).intersectionRatio > .99), {threshold: [0, 1], rootMargin: '0px 0px -92px'}).observe(big);
   d.set(2500);
   return d;
 }
@@ -273,6 +331,7 @@ class Feed {
 }
 
 const isTuned = c => c.controller == 'hub' ? c.hub.f || c.hub.p : c.feedforward.kV || c.gains.kP || (c.feedforward.mode != 'regression' && c.lut.power.length);
+const turns = f => moving(f.s) || !!f.s?.online && Math.abs(f.last(2) ?? 0) > 60;
 const moving = s => !!s?.online && (s.mode == 'spin' || s.mode == 'run');
 function showBar(f) {
   const s = f.s, on = s?.online, rpm = on ? f.last(2) ?? 0 : 0, target = on ? f.last(1) ?? 0 : 0, max = f.max || 5000;
