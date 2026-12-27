@@ -2,6 +2,7 @@ name: release
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   workflow_dispatch:
 concurrency: release-${{ github.ref }}
 permissions:
@@ -10,7 +11,11 @@ jobs:
   version:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
+      tested: ${{ steps.tested.outputs.tested }}
       version: ${{ steps.version.outputs.version }}
       new: ${{ steps.version.outputs.new }}
     steps:
@@ -35,6 +40,17 @@ jobs:
             echo "::error::the code changed after $V. Run scripts/set_version.py"
             exit 1
           fi
+      - name: did ci pass on this commit
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq .total_count) || n=0
+          echo "tested=$([ "$n" -gt 0 ] && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
+  tests:
+    needs: version
+    if: needs.version.outputs.tested == 'false'
+    uses: ./.github/workflows/ci.yml
   build:
     needs: version
     if: needs.version.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
@@ -49,8 +65,7 @@ jobs:
         with: {distribution: temurin, java-version: 17}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: {python-version: '3.12'}
-      - run: ./gradlew build :sim:installDist
-      - run: pip install -e 'python[dev]' && playwright install --with-deps chromium && cd python && ruff check . && pytest -q
+      - run: ./gradlew build
       - run: pipx run build --wheel python
       - name: try the wheel in a clean place
         run: |
@@ -81,8 +96,10 @@ jobs:
             out
             notes.md
   pypi:
-    needs: [version, build]
-    if: needs.version.outputs.new == 'true' && github.ref == 'refs/heads/main'
+    needs: [version, tests, build]
+    if: >-
+      !cancelled() && needs.version.outputs.new == 'true' && github.ref == 'refs/heads/main' && needs.build.result == 'success'
+      && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.version.outputs.tested == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -93,6 +110,7 @@ jobs:
       - run: pipx run --spec uv==0.11.32 uv publish --trusted-publishing always --check-url https://pypi.org/simple/ out/*.whl
   github:
     needs: [version, pypi]
+    if: "!cancelled() && needs.pypi.result == 'success'"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
