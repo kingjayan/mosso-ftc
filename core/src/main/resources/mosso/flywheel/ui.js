@@ -93,10 +93,16 @@ addEventListener('pointerdown', e => { if (look.sound && e.target.closest('.key:
 
 let toastTimer;
 function toast(text) {
-  $('toast').textContent = text;
-  $('toast').classList.add('on');
+  const t = $('toast');
+  // in the open window and in the top layer. below it, nobody sees or hears the text.
+  (document.querySelector('dialog[open]') || document.body).append(t);
+  t.popover = 'manual';
+  t.hidePopover?.();
+  t.showPopover?.();
+  t.textContent = text;
+  t.classList.add('on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('toast').classList.remove('on'), 6000);
+  toastTimer = setTimeout(() => t.classList.remove('on'), 6000);
 }
 const act = f => async e => { try { await f(e); } catch (x) { toast(x.message); } };
 

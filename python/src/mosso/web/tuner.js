@@ -372,10 +372,11 @@ $('job-stop').onclick = act(() => api('job/cancel', {}));
 $('d-tune').onclick = () => $('tune-from').showModal();
 $('tune-from').firstChild.onsubmit = act(async e => {
   e.preventDefault();
-  const w = {}, s = list($('t-speeds').value);
+  const w = {}, s = list($('t-speeds').value), drop = +$('t-drop').value;
+  if (drop < 0 || drop > 50) throw Error('the speed loss must be more than 0 and not more than 50 %');
   for (const i of document.querySelectorAll('[data-w]')) if (i.value && i.value != i.defaultValue) w[i.dataset.w] = +i.value;
   await api('tune', {files: picked($('d-list')), controller: $('t-ctl').value, params: $('t-params').value, ff_mode: $('t-ff').value, voltage: $('t-volt').value, speeds: s.length ? s : null,
-    drop: +$('t-drop').value / 100, effort: $('t-effort').value, name: $('t-name').value || 'tuned', weights: Object.keys(w).length ? w : null, presets: ['balanced', 'fast', 'smooth']});
+    drop: drop / 100, effort: $('t-effort').value, name: $('t-name').value || 'tuned', weights: Object.keys(w).length ? w : null, presets: ['balanced', 'fast', 'smooth']});
   waiting = true;
   $('tune-from').close();
 });
@@ -464,7 +465,7 @@ async function openResult(id, my) {
     drawn = true;
     const ps = r.points, l = r.lut, f = r.config.feedforward, x = [...new Set([...(l ? l.rpm : []), ...ps.map(p => p.rpm)])].sort((a, b) => a - b);
     const at = v => { if (!l || v < l.rpm[0] || v > l.rpm.at(-1)) return null; let i = 0; while (i < l.rpm.length - 2 && v > l.rpm[i + 1]) i++; return l.power[i] + (v - l.rpm[i]) / (l.rpm[i + 1] - l.rpm[i]) * (l.power[i + 1] - l.power[i]); };
-    chart($('r-lut'), 'feedforward power at 12 V', 'speed, RPM', [['measured', '--s2', 0, 1], ['kS + kV', '--ref'], ['table', '--s3', 1]]).setData([x, x.map(v => ps.find(p => p.rpm == v)?.power ?? null), x.map(v => f.kS + f.kV * v), x.map(at)]);
+    chart($('r-lut'), `feedforward power at ${num(r.config.voltage.nominal)} V`, 'speed, RPM', [['measured', '--s2', 0, 1], ['kS + kV', '--ref'], ['table', '--s3', 1]]).setData([x, x.map(v => ps.find(p => p.rpm == v)?.power ?? null), x.map(v => f.kS + f.kV * v), x.map(at)]);
     const k = Math.max(...r.candidates.map(c => c.history.length));
     chart($('r-conv'), 'search cost', 'generation', r.candidates.map((c, i) => [c.name, ['--ref', '--s2', '--s3'][i % 3], i > 2])).setData([[...Array(k).keys()], ...r.candidates.map(c => [...c.history, ...Array(k - c.history.length).fill(null)])]);
     $('r-rep').textContent = await (await fetch(`/api/file?id=${q(id)}&name=report.txt&show=1`)).text();

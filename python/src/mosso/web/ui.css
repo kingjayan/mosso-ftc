@@ -178,8 +178,9 @@ pre{margin:0;overflow:auto;max-height:480px;font:14px/1.55 ui-monospace,Menlo,Co
 .bar .out span{font-size:14px;color:var(--dim);white-space:nowrap}
 .bar .stop{min-width:112px;min-height:56px}
 
-#toast{position:fixed;z-index:60;left:50%;bottom:112px;transform:translate(-50%,24px) scale(.96);opacity:0;pointer-events:none;transition:transform .4s var(--spring),opacity .2s;background:var(--cap);color:var(--cap-ink);padding:14px 22px;border-radius:var(--r-m);max-width:min(560px,calc(100vw - 32px));box-shadow:var(--float)}
+#toast{position:fixed;z-index:60;inset:auto auto 112px 50%;margin:0;border:0;overflow:visible;transform:translate(-50%,24px) scale(.96);opacity:0;pointer-events:none;transition:transform .4s var(--spring),opacity .2s;background:var(--cap);color:var(--cap-ink);padding:14px 22px;border-radius:var(--r-m);max-width:min(560px,calc(100vw - 32px));box-shadow:var(--float)}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+@starting-style{#toast.on{opacity:0;transform:translate(-50%,24px) scale(.96)}}
 
 dialog{color:inherit;border:0;padding:32px;width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 40px);border-radius:var(--r-l);background:var(--card);box-shadow:var(--float)}
 dialog[open]{animation:rise .34s var(--out)}

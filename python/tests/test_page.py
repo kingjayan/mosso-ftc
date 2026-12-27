@@ -152,6 +152,33 @@ def test_tuned_page_shows_the_warnings(page, serve):
     page.locator("#t-done").get_by_text("The motor cannot hold 5900 RPM").wait_for()
 
 
+def test_error_is_above_an_open_window(page, serve):
+    s = serve("http://127.0.0.1:9")
+    s.app.robot = Tuned()
+    page.goto(s.url)
+    page.click("#setup-open")
+    page.fill("#c-motors input", "")
+    page.click("#c-send")
+    page.get_by_text("enter a motor name").wait_for()
+    page.wait_for_timeout(600)
+    assert page.locator("#toast").evaluate("""e => {
+        e.style.pointerEvents = 'auto';
+        const b = e.getBoundingClientRect();
+        return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) == e;
+    }""")
+
+
+def test_speed_loss_is_checked_in_percent(page, serve):
+    s = serve("http://127.0.0.1:9")
+    page.goto(s.url + "/#recordings")
+    page.evaluate("document.querySelector('#tune-from').showModal()")
+    page.locator("#tune-from summary").click()
+    page.fill("#t-drop", "60")
+    page.click("#t-go")
+    page.get_by_text("not more than 50 %").wait_for()
+    assert page.locator("#tune-from[open]").count() == 1
+
+
 def test_long_speed_limit_is_rounded(page, serve):
     s = serve("http://127.0.0.1:9")
     s.app.robot = Weak()
