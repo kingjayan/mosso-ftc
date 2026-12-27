@@ -44,7 +44,7 @@ def text(r):
              f"Error with the line: {t['line_rms']:.4f} power. Error with the LUT (cross-validation): {t['cv_rms']:.4f}",
              "The LUT is " + ("in use" if f["mode"] != "regression" else "not in use") + ". Data: result.json")
     vx = r.get("voltage", {})
-    part("VOLTAGE", f"Power x (12 / volts)^{v['exponent']:.2f}" if v["exponent"] else "Compensation is off", f"Source: {vx.get('reason', 'user')}")
+    part("VOLTAGE", f"Power x ({v['nominal']:g} / volts)^{v['exponent']:.2f}" if v["exponent"] else "Compensation is off", f"Source: {vx.get('reason', 'user')}")
     part("PLANT MODEL", f"Holdout error: {_v(m['holdout_pct'], '.2f')} % of top speed. Fit error {m['fit_rms']:.1f} RPM, encoder noise {m['noise_rms']:.1f} RPM",
          f"a {p['a']:.5g} RPM/s/V   ke {p['ke']:.5g} V/RPM   friction {p['c0']:.4g} + {p['c1']:.4g} w + {p['c2']:.4g} w^2 RPM/s",
          f"Braking share {p['brake']:.2f}   battery sag {p['sag']:.3f}   read jitter {m['jitter'] * 1000:.2f} ms",

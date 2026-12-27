@@ -50,6 +50,11 @@ def test_report_without_a_rating(result):
     assert "rating -  slow" in report.text({**r, "feedback": [{"candidate": "fast", "rating": None, "tags": ["slow"]}]})
 
 
+def test_report_shows_the_nominal_voltage(result):
+    r = result[1]
+    assert "Power x (13 / volts)" in report.text({**r, "config": config.merge(r["config"], {"voltage": {"nominal": 13.0, "exponent": 1.0}})})
+
+
 def test_brake_data_is_rejected(tmp_path):
     p = tmp_path / "b.csv"
     p.write_text(record(Truth(), c=config.merge(config.DEFAULT, {"hardware": {"brake": True}})))

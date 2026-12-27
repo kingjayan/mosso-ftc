@@ -73,7 +73,7 @@ The button **send to robot** and the command `mosso robot push <id>` send the ga
 ```
 error    = reference - velocity
 ff       = kS + kV * reference + kA * reference_acceleration
-power    = (12 / volts)^exponent * (ff + kP * error + integral + kD * (reference_acceleration - acceleration))
+power    = (nominal / volts)^exponent * (ff + kP * error + integral + kD * (reference_acceleration - acceleration))
 integral = integral + kI * error * dt
 ```
 
@@ -88,6 +88,7 @@ integral = integral + kI * error * dt
 | iZone | RPM | The integral clears outside this error. 0 = no limit |
 | iMax | power | |
 | maxAccel | RPM/s | 0 = no speed profile |
+| nominal | V | Battery voltage for the feedforward values. Default: 12 |
 | windowS, velocityTauS, derivativeTauS | s | A larger value gives less noise and more delay. |
 | gearRatio | turns / turn | Flywheel turns for each encoder turn |
 | motorRatio | turns / turn | Flywheel turns for each motor turn |
