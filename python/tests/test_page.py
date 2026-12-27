@@ -268,6 +268,30 @@ def test_escape_stops_auto_tune_while_the_motor_is_off(page, serve):
     assert s.app.auto._stop
 
 
+def test_escape_after_the_connection_drops(page, serve):
+    s = serve("http://127.0.0.1:9")
+    page.goto(s.url + "/#drive")
+    page.wait_for_function("document.querySelector('#b-title').textContent == 'robot is not connected'")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    assert page.locator("#toast").text_content() == ""
+    page.evaluate("feed.sent = performance.now()")
+    page.keyboard.press("Escape")
+    page.get_by_text("Press STOP on the Driver Station").wait_for()
+
+
+def test_bar_does_not_flicker_when_the_program_stops(page, serve):
+    s = serve("http://127.0.0.1:9")
+    page.goto(s.url + "/#drive")
+    page.route("**/api/**", lambda r: r.abort())
+    text = "start it again: mosso serve"
+    page.get_by_text(text, exact=True).wait_for()
+    page.evaluate("new MutationObserver(() => (window.seen ??= []).push($('b-text').textContent)).observe($('b-text'), {childList: true})")
+    page.wait_for_timeout(2000)
+    assert set(page.evaluate("window.seen || []")) <= {text}
+    assert page.locator("#b-text").text_content() == text
+
+
 def test_wrong_motor_name_can_be_corrected(page, serve):
     s = serve("http://127.0.0.1:9")
     s.app.robot = Offline()

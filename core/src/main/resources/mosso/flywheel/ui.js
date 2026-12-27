@@ -324,7 +324,7 @@ class Feed {
           else if (s.mode == 'fault' || performance.now() - this.sent > 2000) this.owner = false;
         }
       }
-    } catch { this.s = null; }
+    } catch (e) { this.s = null; this.dead = e.dead; }
     try { this.update(this, fresh); } catch (e) { console.error(e); }
     setTimeout(() => this.poll(), this.pause());
   }
@@ -333,14 +333,16 @@ class Feed {
 const isTuned = c => c.controller == 'hub' ? c.hub.f || c.hub.p : c.feedforward.kV || c.gains.kP || (c.feedforward.mode != 'regression' && c.lut.power.length);
 const turns = f => moving(f.s) || !!f.s?.online && Math.abs(f.last(2) ?? 0) > 60;
 const moving = s => !!s?.online && (s.mode == 'spin' || s.mode == 'run');
+// with no connection, a motor that this page started can still turn.
+const risky = f => moving(f.s) || (!f.s && !!f.sent);
 function showBar(f) {
   const s = f.s, on = s?.online, rpm = on ? f.last(2) ?? 0 : 0, target = on ? f.last(1) ?? 0 : 0, max = f.max || 5000;
   // a dialog covers the Stop button, so it closes when the motor turns.
   if (moving(s)) for (const d of document.querySelectorAll('dialog[open]')) d.close();
   roll.set(Math.abs(rpm) > 30 ? rpm / max : 0);
   $('b-lamp').setAttribute('class', 'lamp ' + (!on ? '' : s.mode == 'fault' ? 'bad' : moving(s) || rpm > 60 ? 'run' : 'on'));
-  $('b-title').textContent = !s ? 'robot is not connected' : s.missing ? 'mosso is not on the robot' : !on ? 'OpMode is off' : s.mode == 'fault' ? 'motor stopped' : s.mode == 'run' ? 'test active' : s.mode == 'spin' ? 'motor on' : rpm > 60 ? 'flywheel still turns' : 'robot ready';
-  $('b-text').textContent = !s ? 'connect to the robot Wi-Fi' : s.missing ? 'install the robot project' : s.segment || s.message;
+  $('b-title').textContent = f.dead && !s ? 'mosso does not run' : !s ? 'robot is not connected' : s.missing ? 'mosso is not on the robot' : !on ? 'OpMode is off' : s.mode == 'fault' ? 'motor stopped' : s.mode == 'run' ? 'test active' : s.mode == 'spin' ? 'motor on' : rpm > 60 ? 'flywheel still turns' : 'robot ready';
+  $('b-text').textContent = f.dead && !s ? 'start it again: mosso serve' : !s ? 'connect to the robot Wi-Fi' : s.missing ? 'install the robot project' : s.segment || s.message;
   $('b-rpm').textContent = on ? Math.round(rpm) : '-';
   $('b-now').style.width = Math.max(0, Math.min(100, rpm / max * 100)) + '%';
   $('b-target').hidden = !target;

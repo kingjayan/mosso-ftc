@@ -1,7 +1,7 @@
 async function api(path, body, raw) {
   const o = body === undefined ? {} : {method: 'POST', headers: {'X-Flywheel': '1'}, body: raw ? body : JSON.stringify(body)};
   let r;
-  try { r = await fetch('/api/' + path, o); } catch { throw Error('The tuner program does not run. Start it again: mosso serve'); }
+  try { r = await fetch('/api/' + path, o); } catch { throw Object.assign(Error('The tuner program does not run. Start it again: mosso serve'), {dead: true}); }
   const j = await r.json();
   if (!r.ok) throw Error(j.error || r.status);
   return j;
@@ -81,7 +81,7 @@ const stop = act(async () => {
   toast('stop sent');
 });
 $('stop').onclick = stop;
-addEventListener('keydown', e => { if (e.key == 'Escape' && (moving(feed.s) || phase == 'run')) stop(); });
+addEventListener('keydown', e => { if (e.key == 'Escape' && (risky(feed) || phase == 'run')) stop(); });
 
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 const driveStats = (e, p, l) => { $('l-stats').innerHTML = stat('error, RPM', e) + stat('power, %', p) + stat('loop time, ms', l); };
@@ -522,7 +522,7 @@ async function status() {
   tune();
 }
 async function loop() {
-  try { await status(); } catch (e) { $('b-title').textContent = 'the tuner program does not run'; $('b-text').textContent = 'start it again: mosso serve'; }
+  try { await status(); } catch { /* the bar shows it. */ }
   setTimeout(loop, 600);
 }
 status().catch(() => {}).then(() => { route(); recent().catch(() => {}); feed.poll(); loop(); });
