@@ -62,9 +62,16 @@ class Run:
         return (p[b] - p[a]) / np.maximum(t[b] - t[a], 1e-6) / self.tps
 
 
+def load_text(path):
+    try:
+        return path.read_text("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError(f"{path.name} is not a text file. Use a CSV log from the robot") from None
+
+
 def read(source, name=None):
     path = None if isinstance(source, str) and "\n" in source else Path(source)
-    text = path.read_text("utf-8") if path else source
+    text = load_text(path) if path else source
     lines = text.rstrip().splitlines()
     if not lines or not lines[0].startswith("#{"):
         raise ValueError("the first line must be # and a JSON header. See docs/reference.md")

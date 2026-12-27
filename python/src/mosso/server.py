@@ -55,7 +55,7 @@ class App:
             except Cancelled:
                 pass
             except Exception as e:
-                job["error"] = str(e) or type(e).__name__
+                job["error"] = config.plain(e) or type(e).__name__
             job["done"] = True
 
         threading.Thread(target=work, daemon=True).start()
@@ -112,6 +112,8 @@ class App:
             data.read(body if "\n" in body else body + "\n", q["name"])
             return {"name": self.store.add_raw(q["name"], body).name}
         b = json.loads(body or "{}")
+        if not isinstance(b, dict):
+            raise ValueError("send one JSON object")
         s = self.store
         if path in ("/api/robot/url", "/api/robot/config", "/api/robot/result", "/api/robot/setup", "/api/robot/undo") and self.auto_active():
             raise ValueError("auto tune controls the robot")
@@ -266,8 +268,10 @@ def handler(app, port):
                 raise
             except RobotError as e:
                 self.reply(502, {"error": str(e)})
-            except (ValueError, KeyError, TypeError, OSError) as e:
-                self.reply(400, {"error": f"{e}" if isinstance(e, ValueError) else f"{type(e).__name__}: {e}"})
+            except (ValueError, OSError) as e:
+                self.reply(400, {"error": config.plain(e)})
+            except (LookupError, TypeError, AttributeError, ArithmeticError, RecursionError) as e:
+                self.reply(400, {"error": f"a value is missing or not correct ({type(e).__name__}: {e})"})
             except Exception as e:
                 self.reply(500, {"error": f"{type(e).__name__}: {e}"})
 

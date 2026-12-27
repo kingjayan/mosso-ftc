@@ -5,6 +5,7 @@ import pytest
 from plant import Truth, record, steps
 
 from mosso import __version__, config, data, pipeline, report
+from mosso import store as store_module
 from mosso.autotune import AutoTune
 from mosso.robot import Robot, RobotError
 from mosso.store import Store, compare
@@ -70,7 +71,32 @@ def test_damaged_result_does_not_hide_the_others(result):
     d = store.root / "20260101-000000-x"
     d.mkdir()
     (d / "result.json").write_text('{"id": "20')
+    odd = store.root / "20260102-000000-y"
+    odd.mkdir()
+    (odd / "result.json").write_text(json.dumps({**r, "id": odd.name, "chosen": 99}))
     assert [x["id"] for x in store.list()] == [r["id"]]
+    with pytest.raises(ValueError, match="is damaged"):
+        store.load(d.name)
+    store.delete("result", d.name)
+    store.delete("result", odd.name)
+    assert not d.exists() and not odd.exists()
+
+
+def test_failed_save_leaves_no_part_file(tmp_path, monkeypatch):
+    def full(a, b):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(store_module.os, "replace", full)
+    with pytest.raises(OSError):
+        Store(tmp_path).add_raw("a.csv", "x")
+    assert not list((tmp_path / "raw").iterdir())
+
+
+def test_same_file_counts_one_time(tmp_path):
+    f = tmp_path / "a.csv"
+    f.write_text(record(Truth()))
+    r = pipeline.tune(Store(tmp_path / "runs"), [f, f], effort="quick")
+    assert [d["name"] for d in r["data"]] == ["a.csv"]
 
 
 def test_delete(tmp_path):
@@ -154,8 +180,8 @@ def test_robot_address_forms(text, url):
 
 
 def test_bad_robot_address():
-    for text in ("https://192.168.43.1", "http://", "robot:x"):
-        with pytest.raises(ValueError):
+    for text in ("https://192.168.43.1", "http://", "robot:x", "robot:99999", "x y", "http://[::1", ""):
+        with pytest.raises(ValueError, match="robot address"):
             Robot(text)
 
 

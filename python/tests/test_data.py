@@ -138,6 +138,14 @@ def test_moments_of_a_shot_run():
     assert m[1][0] == pytest.approx(4.0, abs=0.1) and m[3][0] == pytest.approx(6.0, abs=0.1)
 
 
+def test_shots_without_the_mark_column():
+    seg = [dict(label="shoot", kind="velocity", **{"from": 2500.0, "to": 2500.0}, s=8.0)]
+    text = record(Truth(), seg, tuned(), plan="shoot", shots=[(4.0, 0.10)])
+    head, names, rest = text.split("\n", 2)
+    s = evaluate.shooting(data.read("\n".join([head, names.replace("mark", "other"), rest])))[0]
+    assert s["shots"] == 1 and s["marked"] == 0
+
+
 def test_power_test_has_no_moments():
     assert evaluate.moments(data.read(record(Truth()))) == []
 

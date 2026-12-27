@@ -8,7 +8,7 @@ import urllib.parse
 import urllib.request
 
 from . import __version__
-from .config import DEFAULT, check, for_robot
+from .config import DEFAULT, check, for_robot, plain
 
 DEFAULT_URL = "http://192.168.43.1:8080"
 
@@ -47,10 +47,14 @@ def check_version(state):
 
 class Robot:
     def __init__(self, url=DEFAULT_URL, timeout=5.0, tries=1):
-        u = urllib.parse.urlparse(url if "://" in url else "http://" + url)
-        if u.scheme != "http" or not u.hostname:
+        try:
+            u = urllib.parse.urlparse(url if "://" in url else "http://" + url)
+            ok, port = u.scheme == "http" and u.hostname and not re.search(r"[^!-~]", u.netloc), u.port
+        except ValueError:
+            ok = False
+        if not ok:
             raise ValueError("the robot address is not valid. Use an address such as 192.168.43.1")
-        self.url = "http://" + (u.netloc if u.port else u.netloc.rstrip(":") + ":8080")
+        self.url = "http://" + (u.netloc if port else u.netloc.rstrip(":") + ":8080")
         self.timeout, self.tries = timeout, tries
         # a proxy cannot reach the robot network.
         self.open = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
@@ -78,7 +82,8 @@ class Robot:
                 text = json.loads(text)["error"]
             raise RobotError(f"the robot refused: {text}") from None
         except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
-            raise NoConnection(f"cannot connect to {self.url}: {getattr(e, 'reason', e)}") from None
+            reason = getattr(e, "reason", e)
+            raise NoConnection(f"cannot connect to {self.url}: {plain(reason) if isinstance(reason, Exception) else reason}") from None
 
     def state(self, since=0):
         return json.loads(self._call(f"/state?since={int(since)}"))

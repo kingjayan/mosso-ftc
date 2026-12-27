@@ -3,7 +3,7 @@ import threading
 import time
 
 from . import data, evaluate, ident, lut, pipeline
-from .config import merge
+from .config import merge, plain
 
 
 class Cancelled(RuntimeError):
@@ -95,7 +95,7 @@ class AutoTune:
         except (Cancelled, KeyboardInterrupt) as e:
             self.status["error"] = str(e) or "stopped by the user"
         except Exception as e:
-            self.status["error"] = f"{type(e).__name__}: {e}" if not isinstance(e, (ValueError, RuntimeError)) else str(e)
+            self.status["error"] = f"{type(e).__name__}: {e}" if not isinstance(e, (ValueError, RuntimeError, OSError)) else plain(e)
         if self.status["error"]:
             try:
                 self.robot.stop()

@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 import pytest
+from plant import Truth, record
 
 from mosso import __version__
 from mosso.server import make_server
@@ -127,6 +128,11 @@ def test_bad_input(ask):
     assert ask("POST", "/api/tune", "{")[0] == 400
     assert ask("POST", "/api/tune", '{"files":["none.csv"]}')[0] == 400
     assert ask("POST", "/api/tune", "[]")[0] == 400
+    for path, body in (("auto/start", '"x"'), ("robot/command", "1"), ("auto/start", "[" * 100000), ("tune", '{"files": 5}'), ("validate", "{}")):
+        code, text = ask("POST", "/api/" + path, body)
+        assert code == 400 and json.loads(text)["error"].startswith(("send one", "a value"))
+    code, text = ask("POST", f"/api/data?name={'x' * 300}.csv", record(Truth()))
+    assert code == 400 and "short name" in json.loads(text)["error"]
 
 
 def test_closed_page_prints_no_traceback(ask, capfd):

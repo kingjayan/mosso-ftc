@@ -32,6 +32,7 @@ def find_shots(t, smooth, w, goal, min_drop):
 def shooting(run):
     out = []
     speed, smooth = run.velocity(0.06), run.velocity(0.1)
+    mark = np.nan_to_num(run.data["mark"])
     for i, s in enumerate(run.segments):
         r = run.rows(i)
         if s["label"] != "shoot" or len(r) < 100:
@@ -47,7 +48,7 @@ def shooting(run):
         shots = find_shots(t[near[0]:], q, w[near[0]:], goal, limit)
         done = [x for x in shots if x["recovery"] is not None]
         rec = [x["recovery"] for x in done]
-        out.append({"rpm": goal, "min_drop": limit, "shots": len(shots), "marked": int(np.nanmax(run.data["mark"][r]) - np.nanmin(run.data["mark"][r])),
+        out.append({"rpm": goal, "min_drop": limit, "shots": len(shots), "marked": int(np.ptp(mark[r])),
                     "drop": float(np.median([x["drop"] for x in shots])) if shots else None,
                     "drop_std": float(np.std([x["drop"] for x in shots])) if len(shots) > 1 else None,
                     "recovery": float(np.median(rec)) if rec else None,

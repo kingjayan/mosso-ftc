@@ -86,7 +86,7 @@ def tune(store, paths, controller=None, speeds=None, params=None, presets=("bala
          refined_from=None):
     say = progress or (lambda *a: None)
     check_options(presets, weights, voltage)
-    paths = [store.import_file(p) for p in paths]
+    paths = list(dict.fromkeys(store.import_file(p) for p in paths))
     runs = load_runs(paths)
     if any(r.config["hardware"]["brake"] for r in runs):
         raise ValueError("the data has brake = true. Coast data is then not free motion. Set hardware.brake to false and record again")

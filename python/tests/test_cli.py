@@ -128,7 +128,8 @@ def test_wrong_lists_give_an_example(capsys, args):
     assert "for example" in err and "_" not in err.splitlines()[-1]
 
 
-@pytest.mark.parametrize("args", [("lut", "a.csv", "--range", "1500"), ("serve", "--port", "99999"), ("serve", "--port", "x")])
+@pytest.mark.parametrize("args", [("lut", "a.csv", "--range", "1500"), ("serve", "--port", "99999"), ("serve", "--port", "x"),
+                                  ("lut", "a.csv", "--volts", "0"), ("ff", "a.csv", "--exponent", "nan"), ("tune", "a.csv", "--seed", "-1")])
 def test_wrong_numbers_give_a_clear_error(capsys, args):
     with pytest.raises(SystemExit):
         main(list(args))
@@ -188,11 +189,14 @@ def test_start_as_a_module():
 @pytest.mark.parametrize("args,text", [
     (("refine", "ID", "--tags", "sloww"), "tag sloww is not known"), (("tune", "FILE", "--drop", "12"), "shot drop"),
     (("tune", "FILE", "--speeds", "0,3000"), "from 250 to 5000 RPM"), (("tune", "FILE", "--speeds", "9000"), "from 250 to 5000 RPM"),
-    (("validate", "nothing", "FILE"), "does not exist"), (("check", "no.csv"), "No such file"),
+    (("validate", "nothing", "FILE"), "does not exist"), (("check", "no.csv"), "error: no.csv: No such file"), (("check", "BINARY"), "not a text file"),
+    (("lut", "FILE", "--nodes", "1"), "2 to 64 points"), (("export", "ID", "--java", "--package", ""), "package name"),
+    (("export", "ID", "--java", "--package", "a b;"), "package name"),
     (("robot", "state", "--robot", "127.0.0.1:9"), "cannot connect")])
 def test_wrong_input_gives_a_clear_error(lab, capsys, args, text):
     d, i = lab
-    code, out = run(lab, capsys, *({"ID": i, "FILE": d / "a.csv"}.get(a, a) for a in args))
+    (d / "b.csv").write_bytes(bytes(range(256)))
+    code, out = run(lab, capsys, *({"ID": i, "FILE": d / "a.csv", "BINARY": d / "b.csv"}.get(a, a) for a in args))
     assert code == 1 and text in out.err and "Traceback" not in out.err
 
 

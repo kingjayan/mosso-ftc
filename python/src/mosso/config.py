@@ -74,6 +74,13 @@ def tps_per_rpm(c):
     return m["ticksPerRev"] / m["gearRatio"] / 60.0
 
 
+def plain(e):
+    # an OSError has a number and Python words in its text.
+    if not isinstance(e, OSError) or not e.strerror:
+        return str(e)
+    return f"{e.filename}: {e.strerror}" if e.filename else e.strerror
+
+
 def problems(c):
     out = []
 

@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from . import __version__
+from .data import load_text
 
 KEYS = (("motor", "model"), ("motor", "motorRatio"), ("motor", "gearRatio"), ("motor", "ticksPerRev"), ("limits", "maxPower"))
 
@@ -15,8 +16,12 @@ KEYS = (("motor", "model"), ("motor", "motorRatio"), ("motor", "gearRatio"), ("m
 def _write(path, data):
     # a crash cannot leave a part of a file.
     part = path.with_name(path.name + ".part")
-    part.write_bytes(data.encode() if isinstance(data, str) else data)
-    os.replace(part, path)
+    try:
+        part.write_bytes(data.encode() if isinstance(data, str) else data)
+        os.replace(part, path)
+    except OSError:
+        part.unlink(missing_ok=True)
+        raise
 
 
 class Store:
@@ -36,8 +41,8 @@ class Store:
             raise ValueError(f"cannot save in {self.root.resolve()}: {e.strerror}. Use a different folder: mosso --runs <folder>") from None
 
     def add_raw(self, name, text):
-        if not re.fullmatch(r"[\w.-]+\.csv", name) or name.startswith("."):
-            raise ValueError(f"file name {name} is not valid")
+        if not re.fullmatch(r"[\w.-]+\.csv", name) or name.startswith(".") or len(name.encode()) > 200:
+            raise ValueError(f"file name {name[:60]} is not valid. Use a short name with letters, numbers, - and _, and .csv at the end")
         self.raw.mkdir(parents=True, exist_ok=True)
         path = self.raw / name
         data = text.encode()
@@ -50,7 +55,7 @@ class Store:
         path = Path(path)
         if path.resolve().parent == self.raw.resolve():
             return path
-        return self.add_raw(re.sub(r"[^\w.-]", "_", path.name), path.read_text("utf-8"))
+        return self.add_raw(re.sub(r"[^\w.-]", "_", path.name), load_text(path))
 
     def raw_files(self):
         return sorted(p.name for p in self.raw.glob("*.csv"))
@@ -78,15 +83,20 @@ class Store:
         _write(d / "result.json", json.dumps(result, indent=1, allow_nan=False) + "\n")
         return d
 
-    def load(self, run_id):
+    def _folder(self, run_id):
         if not re.fullmatch(r"[\w-]+", run_id) or not (self.root / run_id / "result.json").is_file():
             raise ValueError(f"result {run_id} does not exist")
-        return json.loads((self.root / run_id / "result.json").read_text("utf-8"))
+        return self.root / run_id
+
+    def load(self, run_id):
+        try:
+            return json.loads((self._folder(run_id) / "result.json").read_bytes())
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise ValueError(f"result {run_id} is damaged. To delete it, use mosso delete {run_id}") from None
 
     def delete(self, kind, name):
         if kind == "result":
-            self.load(name)
-            shutil.rmtree(self.root / name)
+            shutil.rmtree(self._folder(name))
             return
         path = self.raw_path(name)
         used = [r["id"] for r in self._results() if name in [d["name"] for d in r["data"]]]
@@ -111,11 +121,18 @@ class Store:
     def list(self):
         out = []
         for r in self._results():
-            out.append({"id": r["id"], "name": r["config"]["name"], "controller": r["config"]["controller"],
-                        "simulated": r["candidates"][r["chosen"]]["robust"]["score"] if r.get("candidates") else None,
-                        "measured": (r.get("measured") or {}).get("score"), "evidence": r["config"].get("meta", {}).get("evidence", "simulation"), "confidence": r["model"]["confidence"],
-                        "motor": r["config"]["motor"]["model"]})
+            try:
+                out.append(self._row(r))
+            except (LookupError, TypeError, AttributeError):
+                print(f"warning: result {r['id']} is damaged", file=sys.stderr)
         return out
+
+    @staticmethod
+    def _row(r):
+        return {"id": r["id"], "name": r["config"]["name"], "controller": r["config"]["controller"],
+                "simulated": r["candidates"][r["chosen"]]["robust"]["score"] if r.get("candidates") else None,
+                "measured": (r.get("measured") or {}).get("score"), "evidence": r["config"].get("meta", {}).get("evidence", "simulation"), "confidence": r["model"]["confidence"],
+                "motor": r["config"]["motor"]["model"]}
 
 
 def compare(results):
