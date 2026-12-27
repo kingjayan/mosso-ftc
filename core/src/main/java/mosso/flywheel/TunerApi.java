@@ -152,6 +152,9 @@ public final class TunerApi {
             out.write(data);
             // teams cut the power soon after a save.
             out.getFD().sync();
+        } catch (IOException e) {
+            part.delete();
+            throw e;
         }
         File f = new File(dir, name);
         // Windows does not rename over an old file.

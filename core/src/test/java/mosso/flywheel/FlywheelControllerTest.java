@@ -165,6 +165,18 @@ public class FlywheelControllerTest {
     }
 
     @Test
+    public void impossibleSpeedDoesNotStayInTheController() {
+        FlywheelController f = new FlywheelController(config());
+        f.setTargetVelocity(3000);
+        f.update(0, 3000, 12);
+        f.update(1e-9, 1e300, 12);
+        f.update(2e-9, 1e300, 12);
+        f.update(3e-9, 3000, 12);
+        double u = f.update(0.01, 3000, 12);
+        assertTrue("power is " + u, u > 0 && u <= 1);
+    }
+
+    @Test
     public void nanSpeedIsAFaultUntilAGoodValue() {
         FlywheelController f = new FlywheelController(config());
         f.setTargetVelocity(3000);

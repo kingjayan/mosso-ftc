@@ -3,6 +3,7 @@ package mosso.flywheel;
 // power = scale * (ff + kP*e + integral + kD*(refAccel - accel)), then clamped.
 // the controller works in the direction of the target, so gains apply to both directions.
 public final class FlywheelController {
+    private static final double MAX_RPM = 1e6;
     private static final double MAX_DT = 0.25;
     private static final double FAULT_TIME = 1.0;
     private static final double CLEAR_TIME = 0.2;
@@ -73,7 +74,8 @@ public final class FlywheelController {
     public double update(double timeS, double measuredRpm, double volts) {
         double goal = Math.abs(target);
         double raw = sign * measuredRpm;
-        boolean valid = !Double.isNaN(raw) && !Double.isInfinite(raw);
+        // also false for NaN.
+        boolean valid = Math.abs(raw) < MAX_RPM;
         badSpeed = !valid;
         double dt = fresh ? 0 : timeS - lastT;
         if (dt < 0 || dt > MAX_DT) {

@@ -315,6 +315,20 @@ public class TunerSessionTest {
     }
 
     @Test
+    public void failedLogLeavesNoPartFile() throws Exception {
+        java.io.File dir = folder.newFolder("logs");
+        assertTrue(new java.io.File(dir, "a.csv/x").mkdirs());
+        RunLog log = new RunLog();
+        log.begin("a.csv", "holds", new FlywheelConfig(), new java.util.ArrayList<>(), true);
+        try {
+            log.write(dir, "a.csv", "ok");
+            org.junit.Assert.fail();
+        } catch (java.io.IOException e) {
+            assertFalse(new java.io.File(dir, "a.csv.part").exists());
+        }
+    }
+
+    @Test
     public void webPageIsInTheJar() {
         for (String name : new String[]{"uplot.js", "uplot.css", "ui.js", "ui.css", "figtree.woff2"})
             assertEquals(name, 200, new TunerApi(folder.getRoot()).handle("GET", "/flywheel/" + name, null, "", false).code);
