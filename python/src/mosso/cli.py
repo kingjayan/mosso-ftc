@@ -1,4 +1,5 @@
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -26,6 +27,21 @@ def _range(text):
 def _port(text):
     if not (text.isdecimal() and 0 < int(text) < 65536):
         raise argparse.ArgumentTypeError("use a number from 1 to 65535")
+    return int(text)
+
+
+def _between(low, high):
+    def number(text):
+        with contextlib.suppress(ValueError):
+            if low <= float(text) <= high:
+                return float(text)
+        raise argparse.ArgumentTypeError(f"use a number from {low} to {high}")
+    return number
+
+
+def _seed(text):
+    if not text.isdecimal():
+        raise argparse.ArgumentTypeError("use a whole number, 0 or more")
     return int(text)
 
 
@@ -314,8 +330,8 @@ def parser():
     for name, fn, text in (("ff", cmd_ff, "fit kS, kV and kA"), ("lut", cmd_lut, "make a feedforward table")):
         s = add(name, fn, text)
         s.add_argument("files", nargs="+", help="CSV log files")
-        s.add_argument("--volts", type=float, default=12.0, help="battery voltage for the values. Default: 12")
-        s.add_argument("--exponent", type=float, default=1.0, help="voltage exponent. 0 = ignore voltage")
+        s.add_argument("--volts", type=_between(6, 16), default=12.0, help="battery voltage for the values. Default: 12")
+        s.add_argument("--exponent", type=_between(0, 1.5), default=1.0, help="voltage exponent. 0 = ignore voltage")
         if name == "lut":
             s.add_argument("--range", type=_range, help="RPM limits, for example 1500,4800")
             s.add_argument("--nodes", type=int, default=12, help="number of points in the table. Default: 12")
@@ -325,7 +341,7 @@ def parser():
     s.add_argument("--config", help="start config. Default: the config in the log")
     s.add_argument("--params", help=f"parameters or groups: {', '.join(optimize.GROUPS)}")
     s.add_argument("--drop", type=float, help="speed loss of one shot, for example 0.12")
-    s.add_argument("--seed", type=int, default=0, help="number for the random conditions. The same number gives the same result")
+    s.add_argument("--seed", type=_seed, default=0, help="number for the random conditions. The same number gives the same result")
     s.add_argument("--previous", help="result id for the comparison in the report")
     tuning(s)
     s = add("validate", cmd_validate, "add physical runs to a result")
@@ -378,7 +394,7 @@ def main(argv=None):
     try:
         return a.fn(a, Store(a.runs)) or 0
     except (ValueError, RobotError, OSError) as e:
-        print(f"error: {e}", file=sys.stderr)
+        print(f"error: {config.plain(e)}", file=sys.stderr)
         return 1
     except EOFError:
         print("error: there is no keyboard input. Use --yes, and --no-shooting for auto", file=sys.stderr)

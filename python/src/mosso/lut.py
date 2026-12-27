@@ -17,7 +17,7 @@ def build(points, line, lo, hi, nodes=12):
     # smooth correction to the line kS + kV*rpm. with no local data it goes back to the line.
     # the result has linear interpolation on the robot, so it cannot oscillate between nodes.
     if not (0 <= lo < hi) or not 2 <= nodes <= 64:
-        raise ValueError("lut limits are not valid")
+        raise ValueError("the LUT needs a range from a low to a high speed, and 2 to 64 points")
     x = np.array([p["rpm"] for p in points])
     y = np.array([p["power"] for p in points])
     s = np.array([max(p["sem"], 0.002) for p in points])

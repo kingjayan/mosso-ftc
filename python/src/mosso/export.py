@@ -12,6 +12,8 @@ def _n(v):
 def java(c, package="org.firstinspires.ftc.teamcode", name="TunedFlywheel"):
     if not re.fullmatch(r"[A-Za-z_]\w*", name, re.ASCII):
         raise ValueError(f"{name} cannot be a Java class name. Use a file name such as LeftFlywheel.java")
+    if not re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*", package, re.ASCII):
+        raise ValueError(f"{package or 'empty text'} cannot be a Java package name. Use a name such as org.firstinspires.ftc.teamcode")
     c = check(c)
     h, m, l, g, f, t, e, v, b = (c[k] for k in ("hardware", "motor", "limits", "gains", "feedforward", "lut", "filter", "voltage", "hub"))
     lines = [
