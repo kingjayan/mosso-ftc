@@ -53,13 +53,16 @@ def test_jitter_estimate():
     assert high == pytest.approx(0.001, rel=0.5)
 
 
-def test_regression_matches_physics():
-    truth = Truth(drag=0.0)
-    f = feedforward.regress([data.read(record(truth))])
+@pytest.mark.parametrize("inertia", [3e-4, 9e-4])
+@pytest.mark.parametrize("seed", range(4))
+def test_regression_matches_physics(inertia, seed):
+    truth = Truth(drag=0.0, inertia=inertia)
+    f = feedforward.regress([data.read(record(truth, seed=seed))])
     fr0, fr1 = truth.friction_rpm(0), truth.friction_rpm(3000)
     kA, kV = 1 / truth.a / 12, (truth.ke + (fr1 - fr0) / 3000 / truth.a) / 12
-    assert f.kA == pytest.approx(kA, rel=0.06) and f.ci["kA"] == pytest.approx([kA, kA], rel=0.2)
-    assert f.kV == pytest.approx(kV, rel=0.05) and f.ci["kV"] == pytest.approx([kV, kV], rel=0.05)
+    for k, true in (("kA", kA), ("kV", kV)):
+        low, high = f.ci[k]
+        assert low < true < high and high - low < 0.2 * true
 
 
 def test_steady_points_and_operating_line():

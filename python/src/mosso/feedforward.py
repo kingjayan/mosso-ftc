@@ -18,7 +18,6 @@ class Fit:
     windows: int
     outliers: int
     warnings: list = field(default_factory=list)
-    split: dict = field(default_factory=dict)
 
     def dict(self):
         return asdict(self)
@@ -70,16 +69,22 @@ def regress(runs, vnom=12.0, exponent=1.0, seed=0):
         w[:, 3] += 1000 * k
         parts.append(w)
     d = np.vstack(parts) if parts else np.zeros((0, 4))
-    # braking below back-EMF does not obey the linear equation, so it is reported separately.
-    drive = d[:, 1] > -0.02 * max(1.0, np.abs(d[:, 1]).max()) if len(d) else np.zeros(0, bool)
-    if drive.sum() < 20:
-        raise ValueError(f"only {int(drive.sum())} usable windows. Run the characterize plan again")
-    x = d[drive]
-    if np.ptp(x[:, 0]) < 0.15 * runs[0].config["limits"]["maxRpm"]:
-        raise ValueError("the speed range is too small for a regression")
-    k, res = _solve(x)
-    if k is None:
-        raise ValueError("the regression gives a negative kA. Examine the data")
+    # braking below back-EMF does not obey the linear equation.
+    floor = -0.02 * max(1.0, np.abs(d[:, 1]).max()) if len(d) else 0.0
+    drive = d[:, 1] > floor
+    for _ in range(6):
+        if drive.sum() < 20:
+            raise ValueError(f"only {int(drive.sum())} usable windows. Run the characterize plan again")
+        x = d[drive]
+        if np.ptp(x[:, 0]) < 0.15 * runs[0].config["limits"]["maxRpm"]:
+            raise ValueError("the speed range is too small for a regression")
+        k, res = _solve(x)
+        if k is None:
+            raise ValueError("the regression gives a negative kA. Examine the data")
+        # measured acceleration has noise. a selection with it makes kA too large, so use the fit.
+        old, drive = drive, (d[:, 2] - k[0] - k[1] * d[:, 0]) / k[2] > floor
+        if (drive == old).all():
+            break
     sigma = 1.4826 * np.median(np.abs(res)) + 1e-9
     keep = np.abs(res) < 5 * sigma
     if 20 <= keep.sum() < len(x):
@@ -89,30 +94,19 @@ def regress(runs, vnom=12.0, exponent=1.0, seed=0):
     err = x[:, 2] - pred
     # block bootstrap, because windows in one segment are correlated.
     rng = np.random.default_rng(seed)
-    blocks = np.unique(x[:, 3] * 100 + np.arange(len(x)) // 6)
     ids = x[:, 3] * 100 + np.arange(len(x)) // 6
-    boots = []
-    for _ in range(200):
-        pick = np.concatenate([np.flatnonzero(ids == b) for b in rng.choice(blocks, len(blocks))])
-        a = np.column_stack([x[pick, 2], -np.ones(len(pick)), -x[pick, 0]])
-        s = np.abs(a).max(axis=0) + 1e-12
-        b = np.linalg.lstsq(a / s, x[pick, 1], rcond=None)[0] / s
-        if b[0] > 0:
-            boots.append([b[1] / b[0], b[2] / b[0], 1 / b[0]])
+    blocks = [np.flatnonzero(ids == b) for b in np.unique(ids)]
+    boots = [_solve(x[np.concatenate([blocks[i] for i in rng.integers(0, len(blocks), len(blocks))])])[0] for _ in range(200)]
+    boots = [b for b in boots if b is not None]
     lo, hi = np.percentile(boots, [2.5, 97.5], axis=0)
     warnings = []
     if k[0] < 0:
         warnings.append("kS is negative. The speed range is too small or drag is not linear. Use the LUT")
     if (hi[2] - lo[2]) > 0.5 * k[2]:
         warnings.append("kA has a wide confidence range")
-    split = {}
-    slow = d[d[:, 1] < -0.1 * np.abs(d[:, 1]).max()]
-    if len(slow) >= 3:
-        split["kA_decel"] = float(np.median((slow[:, 2] - k[0] - k[1] * slow[:, 0]) / slow[:, 1]))
-        split["decel_windows"] = int(len(slow))
     return Fit(*map(float, k), ci={n: [float(a), float(b)] for n, a, b in zip(("kS", "kV", "kA"), lo, hi)},
                r2=float(1 - err.var() / x[:, 2].var()), rms_power=float(np.sqrt((err ** 2).mean())), windows=len(x),
-               outliers=int(drive.sum() - len(x)), warnings=warnings, split=split)
+               outliers=int(len(keep) - len(x)), warnings=warnings)
 
 
 def steady(runs, vnom, exponent, kA=0.0):
