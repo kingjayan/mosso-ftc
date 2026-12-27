@@ -153,6 +153,7 @@ public final class TunerSession {
                 power = Double.NaN;
             } else {
                 power = u;
+                hub.release();
                 io.setPower(power);
             }
         } else {

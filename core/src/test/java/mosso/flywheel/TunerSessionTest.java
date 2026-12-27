@@ -185,6 +185,24 @@ public class TunerSessionTest {
     }
 
     @Test
+    public void hubTakesASpinBackFromTheCustomController() throws Exception {
+        FlywheelConfig c = s.getConfig().copy();
+        c.hubF = 12;
+        c.controller = FlywheelConfig.Controller.HUB;
+        s.postConfig(c, true);
+        send("{cmd:spin,rpm:3000,beat:false}");
+        run(0.1);
+        c.controller = FlywheelConfig.Controller.CUSTOM;
+        s.postConfig(c, true);
+        run(0.1);
+        io.hub = Double.NaN;
+        c.controller = FlywheelConfig.Controller.HUB;
+        s.postConfig(c, true);
+        run(0.1);
+        assertEquals(1400, io.hub, 1e-9);
+    }
+
+    @Test
     public void newRatioOrMotorStopsASpin() throws Exception {
         for (int i = 0; i < 2; i++) {
             send("{cmd:spin,rpm:2000,beat:false}");
