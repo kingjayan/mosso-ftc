@@ -224,6 +224,26 @@ def test_speed_shows_one_time_on_drive(page, serve):
     page.locator(".meter").wait_for()
 
 
+def test_short_window_shows_the_speed_and_next_speed(page, serve):
+    s = serve("http://127.0.0.1:9")
+    s.app.robot = Turning()
+    page.set_viewport_size({"width": 1366, "height": 400})
+    page.goto(s.url + "/#drive")
+    page.wait_for_function("vel.data[0].length > 2")
+    page.wait_for_timeout(300)
+    assert page.locator(".meter").is_visible()
+    page.set_viewport_size({"width": 1366, "height": 650})
+    page.locator(".meter").wait_for(state="hidden")
+    end = "e => e.getBoundingClientRect().bottom <= document.querySelector('.bar').getBoundingClientRect().top"
+    assert page.locator("#l-stats").evaluate(end)
+    s.app.auto = AutoTune(s.app.store, s.app.robot)
+    s.app.auto.status.update(step="shoot", detail="shoot 1/2")
+    page.goto(s.url + "/#tune")
+    page.locator("#a-next").wait_for()
+    page.wait_for_timeout(500)
+    assert page.locator("#a-next").evaluate(end) and page.locator("#run-chart").evaluate(end)
+
+
 def test_shooting_title_while_the_wheel_turns(page, serve):
     s = serve("http://127.0.0.1:1")
     s.app.robot = Turning()

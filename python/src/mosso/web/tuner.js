@@ -70,8 +70,8 @@ settings($('look'));
 flick($('toy'));
 const feed = new Feed(n => api('robot/state?since=' + n), c => api('robot/command', c), onLive, () => page == 'drive' || feed.owner || phase == 'run' ? 120 : 700);
 feed.max = 5000;
-const vel = chart($('l-vel'), 'speed, RPM', 'time, s', [['target', '--ref', 1], ['measured', '--s1']], 330);
-const runVel = chart($('run-chart'), 'speed, RPM', 'time, s', [['target', '--ref', 1], ['measured', '--s1']], 320);
+const vel = chart($('l-vel'), 'speed, RPM', 'time, s', [['target', '--ref', 1], ['measured', '--s1']], room(378, 330));
+const runVel = chart($('run-chart'), 'speed, RPM', 'time, s', [['target', '--ref', 1], ['measured', '--s1']], room(440, 320));
 const knob = dial($('dial'), act(async v => { if (feed.s?.mode == 'spin' && feed.owner) await feed.spin(v); }));
 
 const stop = act(async () => {

@@ -162,6 +162,9 @@ function segment(el, options, value, change) {
 }
 
 const charts = new Set();
+// a live graph gets shorter in a low window, so that all controls stay above the bar.
+const room = (rest, max) => () => innerWidth > 820 ? Math.max(200, Math.min(max, innerHeight - rest)) : max;
+addEventListener('resize', () => { for (const c of charts) c.fit(); });
 // target 0 = motor off or a power test. no target then.
 const aim = a => a.map(v => v || null);
 function spread(ends, gap) {
@@ -215,9 +218,10 @@ function chart(el, title, x, series, h = 240, marks) {
   el.innerHTML = title ? `<h3>${esc(title)}</h3>` : '';
   const box = document.createElement('div');
   el.append(box);
+  const tall = () => typeof h == 'number' ? h : h();
   const axis = {stroke: () => css('--dim'), font: '14px Figtree', grid: {stroke: () => css('--line'), width: 1}, ticks: {show: false}};
   const u = new uPlot({
-    width: Math.max(240, box.clientWidth), height: h, scales: {x: {time: false}, y: series[0][0] == 'target' ? {range: {min: {pad: 0, soft: 0, mode: 1}, max: {pad: .1}}} : {}},
+    width: Math.max(240, box.clientWidth), height: tall(), scales: {x: {time: false}, y: series[0][0] == 'target' ? {range: {min: {pad: 0, soft: 0, mode: 1}, max: {pad: .1}}} : {}},
     padding: [marks ? 34 : 8, series.length > 1 ? 30 + 8 * Math.max(...series.map(s => s[0].length)) : 12, 0, 0],
     legend: {markers: {width: 0, fill: (_, i) => i ? `var(${series[i - 1][1]})` : 'transparent'}}, cursor: {points: {size: 8}},
     hooks: {draw: [u => names(u, series)], setCursor: [u => el.classList.toggle('hover', u.cursor.idx != null && u.cursor.left >= 0)]},
@@ -227,7 +231,7 @@ function chart(el, title, x, series, h = 240, marks) {
       points: {show: !!s[3], size: 8, fill: () => css('--bg')}, paths: s[3] ? () => null : undefined, value: (_, v) => num(v)
     }))]
   }, [[], ...series.map(() => [])], box);
-  const c = {el, u, fit() { if (box.clientWidth > 50 && box.clientWidth != u.width) u.setSize({width: box.clientWidth, height: h}); }};
+  const c = {el, u, fit() { const width = box.clientWidth, height = tall(); if (width > 50 && (width != u.width || height != u.height)) u.setSize({width, height}); }};
   new ResizeObserver(() => c.fit()).observe(box);
   u.marks = marks;
   charts.add(c);
@@ -287,7 +291,7 @@ function dial(el, change) {
     if (n) { e.preventDefault(); if (e.shiftKey) user(d.target + Math.sign(n) * 5, 5); else user(d.target + n); change?.(d.target); }
   };
   // the bar does not repeat a speed that the dial shows.
-  new IntersectionObserver(e => document.body.classList.toggle('dialed', e.at(-1).isIntersecting), {threshold: .6}).observe(el);
+  new IntersectionObserver(e => document.body.classList.toggle('dialed', e.at(-1).intersectionRatio > .99), {threshold: [0, 1], rootMargin: '0px 0px -92px'}).observe(big);
   d.set(2500);
   return d;
 }
