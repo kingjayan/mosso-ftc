@@ -71,7 +71,7 @@ def text(r):
         part("MEASURED SHOTS", *[f"{x['rpm']:.0f} RPM   {x['shots']} shots   drop {_v(x['drop'], '.1%')} (sd {_v(x['drop_std'], '.1%')})   "
              f"recovery {_v(x['recovery'], '.3f')} s (sd {_v(x['recovery_std'], '.3f')})   not recovered {x['not_recovered']}" for x in r["shooting"]])
     if r.get("feedback"):
-        part("DRIVER FEEDBACK", *[f"{x['candidate']}: rating {x.get('rating', '-')}  {' '.join(x.get('tags', []))}  {x.get('note', '')}" for x in r["feedback"]])
+        part("DRIVER FEEDBACK", *[f"{x['candidate']}: rating {x.get('rating') or '-'}  {' '.join(x.get('tags', []))}  {x.get('note', '')}" for x in r["feedback"]])
     if r.get("previous"):
         z = r["previous"]
         part("PREVIOUS RUN " + z["id"], f"Measured score {_v(z['measured'])} -> {_v(z['measured_now'])}. Simulated score {_v(z['simulated'])} -> {_v(z['simulated_now'])}",

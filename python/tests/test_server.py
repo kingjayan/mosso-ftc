@@ -1,8 +1,10 @@
 import http.client
 import json
+import socket
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -125,3 +127,20 @@ def test_bad_input(ask):
     assert ask("POST", "/api/tune", "{")[0] == 400
     assert ask("POST", "/api/tune", '{"files":["none.csv"]}')[0] == 400
     assert ask("POST", "/api/tune", "[]")[0] == 400
+
+
+def test_closed_page_prints_no_traceback(ask, capfd):
+    done = threading.Event()
+
+    def late(path, q):
+        time.sleep(0.3)
+        done.set()
+        raise ConnectionResetError
+
+    ask.server.app.get = late
+    c = socket.create_connection(ask.server.server_address)
+    c.sendall(f"GET /api/state HTTP/1.1\r\nHost: 127.0.0.1:{ask.server.server_address[1]}\r\n\r\n".encode())
+    c.close()
+    assert done.wait(5)
+    time.sleep(0.3)
+    assert capfd.readouterr().err == ""

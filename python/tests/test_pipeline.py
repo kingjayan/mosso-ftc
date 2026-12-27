@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from plant import Truth, record, steps
 
-from mosso import __version__, config, data, pipeline
+from mosso import __version__, config, data, pipeline, report
 from mosso.autotune import AutoTune
 from mosso.robot import Robot, RobotError
 from mosso.store import Store, compare
@@ -33,6 +33,20 @@ def test_old_miss_warning_goes_away(result):
     r["warnings"].append(pipeline.MISS + " 9.0 %. Refine with this run")
     store.save(r, "", "")
     assert not any(w.startswith(pipeline.MISS) for w in pipeline.choose(store, r["id"], 1)["warnings"])
+
+
+def test_refine_keeps_the_seed(result, monkeypatch):
+    store, r = result
+    r = store.load(r["id"])
+    r["optimizer"]["seed"] = 5
+    monkeypatch.setattr(store, "load", lambda i: r)
+    monkeypatch.setattr(pipeline, "tune", lambda *a, **k: k)
+    assert pipeline.refine(store, r["id"])["seed"] == 5
+
+
+def test_report_without_a_rating(result):
+    r = result[1]
+    assert "rating -  slow" in report.text({**r, "feedback": [{"candidate": "fast", "rating": None, "tags": ["slow"]}]})
 
 
 def test_brake_data_is_rejected(tmp_path):

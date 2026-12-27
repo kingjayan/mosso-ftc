@@ -238,7 +238,7 @@ def refine(store, run_id, paths=(), feedback=(), progress=None, **changes):
     s = old["settings"]
     args = dict(controller=old["config"]["controller"], speeds=s["speeds"], params=s["params"], presets=tuple(s["presets"]),
                 weights=s["user_weights"], ff_mode=s["ff_mode"], voltage=s["voltage"], drop=s["drop"], name=s["name"],
-                effort=old["optimizer"]["effort"], base=old["config"])
+                effort=old["optimizer"]["effort"], seed=old["optimizer"]["seed"], base=old["config"])
     args.update({k: v for k, v in changes.items() if v is not None})
     return tune(store, files, feedback=old["feedback"] + list(feedback), previous=old, refined_from=run_id, progress=progress, **args)
 

@@ -1,6 +1,7 @@
 import contextlib
 import json
 import os
+import sys
 import threading
 import urllib.parse
 import webbrowser
@@ -261,6 +262,8 @@ def handler(app, port):
                                       None if q.get("show") else q["name"])
                 out = app.get(u.path, q) if method == "GET" else app.post(u.path, q, body)
                 self.reply(200, out) if out is not None else self.reply(404, {"error": "not found"})
+            except ConnectionError:
+                raise
             except RobotError as e:
                 self.reply(502, {"error": str(e)})
             except (ValueError, KeyError, TypeError, OSError) as e:
@@ -280,6 +283,11 @@ def handler(app, port):
 class Server(ThreadingHTTPServer):
     # on Windows this option lets two programs use one port.
     allow_reuse_address = os.name != "nt"
+
+    def handle_error(self, request, client_address):
+        # the browser closed the page before the reply.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
 
 
 def make_server(store, port, robot_url):
