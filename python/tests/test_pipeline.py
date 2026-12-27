@@ -95,7 +95,7 @@ def test_failed_save_leaves_no_part_file(tmp_path, monkeypatch):
 def test_same_file_counts_one_time(tmp_path):
     f = tmp_path / "a.csv"
     f.write_text(record(Truth()))
-    r = pipeline.tune(Store(tmp_path / "runs"), [f, f], effort="quick")
+    r = pipeline.tune(Store(tmp_path / "runs"), [f, f], speeds=[3000], effort="quick", presets=("balanced",))
     assert [d["name"] for d in r["data"]] == ["a.csv"]
 
 
@@ -133,17 +133,46 @@ def test_low_rating_makes_a_tag_count_more():
     assert pipeline.feedback_weights(w, [{"rating": 1, "tags": []}]) == w
 
 
-# the Java test uses the same file.
-@pytest.mark.parametrize("bad", json.loads((Path(__file__).parents[2] / "testdata/bad_configs.json").read_text()), ids=json.dumps)
-def test_bad_config_is_rejected(bad):
-    with pytest.raises(ValueError):
-        config.check(bad)
+def cases(name):
+    # the Java tests use the same files.
+    return json.loads((Path(__file__).parents[2] / "testdata" / name).read_text())
 
 
-@pytest.mark.parametrize("good", json.loads((Path(__file__).parents[2] / "testdata/good_configs.json").read_text()), ids=json.dumps)
-def test_good_config_is_accepted(good):
-    c = config.check(good)
-    assert len(c["hardware"]["motors"]) == len(c["hardware"]["reversed"])
+def test_bad_configs_are_rejected():
+    for bad in cases("bad_configs.json"):
+        try:
+            config.check(bad)
+        except ValueError:
+            continue
+        pytest.fail(f"accepted {bad}")
+
+
+def test_good_configs_keep_their_values():
+    for good in cases("good_configs.json"):
+        c = config.check(good)
+        assert config.merge(c, good) == c
+        assert len(c["hardware"]["motors"]) == len(c["hardware"]["reversed"]) and c["motor"]["motorRatio"] == c["motor"]["gearRatio"]
+
+
+@pytest.mark.parametrize("change,text", [({"schema": 2}, "schema 2"), ({"gains": {"kP": float("nan")}}, "gains.kP is not finite"),
+                                         ({"lut": {"rpm": [1000, float("nan")], "power": [0.2, 0.4]}}, "lut.rpm is not finite"),
+                                         ({"lut": {"rpm": [1000, 2000], "power": [0.2, float("inf")]}}, "lut.power is not finite")])
+def test_config_that_json_cannot_have(change, text):
+    with pytest.raises(ValueError, match=text):
+        config.check(change)
+
+
+def test_encoder_with_many_ticks_uses_its_position():
+    c = config.new("rev-hd-hex-6000", 1.0, encoder_ticks=8192, encoder_on_flywheel=True)
+    assert c["filter"]["source"] == "position" and config.tps_per_rpm(c) == pytest.approx(8192 / 60)
+
+
+@pytest.mark.parametrize("change,text", [({"motor": {"motorRatio": 2.0}}, "motor.motorRatio is 2.0, not 1.0"),
+                                         ({"hardware": {"motors": ["a", "b"]}}, "number of motors is 2, not 1")])
+def test_compare_names_a_different_robot(result, change, text):
+    r = result[1]
+    assert compare([r, r])["same_conditions"]
+    assert text in " ".join(compare([r, config.merge(r, {"config": change})])["warnings"])
 
 
 def test_very_low_speed_is_an_error():
@@ -167,12 +196,6 @@ class FakeRobot(Robot):
         self.sent.append(body["cmd"])
 
 
-@pytest.mark.parametrize("key", ["rpm", "power"])
-def test_nan_in_the_lut_is_rejected(key):
-    with pytest.raises(ValueError, match="not finite"):
-        config.check({"lut": {"rpm": [1000, 2000], "power": [0.2, 0.4], key: [1.0, float("nan")]}})
-
-
 @pytest.mark.parametrize("text,url", [("192.168.49.1", "http://192.168.49.1:8080"), ("http://192.168.43.1:8080/flywheel", "http://192.168.43.1:8080"),
                                       ("robot:9000/", "http://robot:9000"), ("http://127.0.0.1", "http://127.0.0.1:8080")])
 def test_robot_address_forms(text, url):
@@ -183,12 +206,6 @@ def test_bad_robot_address():
     for text in ("https://192.168.43.1", "http://", "robot:x", "robot:99999", "x y", "http://[::1", ""):
         with pytest.raises(ValueError, match="robot address"):
             Robot(text)
-
-
-def test_motor_ratio_is_a_condition(result):
-    store, r = result
-    warnings = compare([r, config.merge(r, {"config": {"motor": {"motorRatio": 2.0}}})])["warnings"]
-    assert "motor.motorRatio is 2.0, not 1.0" in " ".join(warnings)
 
 
 def test_folder_that_cannot_save_is_an_early_error(tmp_path):

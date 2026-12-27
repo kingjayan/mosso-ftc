@@ -57,9 +57,9 @@ def test_regression_matches_physics():
     truth = Truth(drag=0.0)
     f = feedforward.regress([data.read(record(truth))])
     fr0, fr1 = truth.friction_rpm(0), truth.friction_rpm(3000)
-    assert f.kA == pytest.approx(1 / truth.a / 12, rel=0.06)
-    assert f.kV == pytest.approx((truth.ke + (fr1 - fr0) / 3000 / truth.a) / 12, rel=0.05)
-    assert f.ci["kA"][0] < f.kA < f.ci["kA"][1]
+    kA, kV = 1 / truth.a / 12, (truth.ke + (fr1 - fr0) / 3000 / truth.a) / 12
+    assert f.kA == pytest.approx(kA, rel=0.06) and f.ci["kA"] == pytest.approx([kA, kA], rel=0.2)
+    assert f.kV == pytest.approx(kV, rel=0.05) and f.ci["kV"] == pytest.approx([kV, kV], rel=0.05)
 
 
 def test_steady_points_and_operating_line():
@@ -69,16 +69,15 @@ def test_steady_points_and_operating_line():
         need = (truth.ke * p["rpm"] + truth.friction_rpm(p["rpm"]) / truth.a) / 12
         assert p["power"] == pytest.approx(need, abs=0.01)
     kS, kV = feedforward.operating_line(pts)
-    assert kS >= 0 and kV > 0
+    assert max(abs(kS + kV * p["rpm"] - p["power"]) for p in pts) < 0.01
 
 
-@pytest.mark.parametrize("true_exponent", [1.0])
-def test_voltage_exponent_needs_a_real_range(true_exponent):
+def test_voltage_exponent_needs_a_real_range():
     one = [data.read(record(Truth(volts=v), seed=i)) for i, v in enumerate((12.7, 12.7))]
     assert feedforward.voltage_exponent(one)["exponent"] is None
     many = [data.read(record(Truth(volts=v), seed=i)) for i, v in enumerate((11.8, 12.6, 13.4))]
     v = feedforward.voltage_exponent(many)
-    assert v["exponent"] == pytest.approx(true_exponent, abs=0.12)
+    assert v["exponent"] == pytest.approx(1, abs=0.12)
     assert pipeline.characterize(many)["voltage"]["used"] == v["exponent"]
     assert pipeline.characterize(many, voltage="off")["voltage"]["used"] == 0
 
@@ -88,7 +87,7 @@ def points(f, xs, noise=0.0, seed=0):
     return [{"rpm": float(x), "power": float(f(x) + r.normal(0, noise)), "sem": max(noise, 0.001)} for x in xs]
 
 
-def test_lut_follows_a_curve_and_is_monotonic():
+def test_lut_follows_a_curve():
     def f(x):
         return 0.03 + 1.7e-4 * x + 6e-9 * x * x
 
@@ -96,7 +95,6 @@ def test_lut_follows_a_curve_and_is_monotonic():
     line = feedforward.operating_line([{**p} for p in pts])
     t = lut.build(pts, line, 1000, 4500, 10)
     assert t["worth_it"]
-    assert np.all(np.diff(t["power"]) >= 0)
     assert np.abs(np.array(t["power"]) - f(np.array(t["rpm"]))).max() < 0.006
 
 
@@ -109,6 +107,12 @@ def test_lut_does_not_follow_noise_and_gaps():
     assert any(2000 < s < 3300 for s in lut.next_speeds(pts, 1000, 4500))
     with pytest.raises(ValueError):
         lut.build(pts[:2], line, 1000, 4500)
+
+
+def test_lut_power_never_goes_down():
+    pts = points(lambda x: 0.2 + 5e-5 * x + 0.05 * np.sin(x / 400), np.linspace(1000, 4500, 24))
+    t = lut.build(pts, feedforward.operating_line(pts), 1000, 4500, 16)
+    assert np.all(np.diff(t["power"]) >= 0)
 
 
 def test_isotonic():

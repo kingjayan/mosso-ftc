@@ -1,6 +1,5 @@
 import json
 
-import numpy as np
 import pytest
 from plant import Truth, record, steps
 
@@ -176,13 +175,3 @@ def test_rise_time_comes_from_the_encoder():
     first = r.rows(0)
     at = first[0] + int((r.t[first] - r.t[first[0]] < m["steps"][0]["rise_total"]).sum())
     assert speed[at] == pytest.approx(0.97 * 3000, rel=0.02)
-
-
-def test_config_checks():
-    for bad in ({"schema": 2}, {"limits": {"maxPower": 1.5}}, {"gains": {"kP": -1.0}}, {"gains": {"kP": float("nan")}},
-                {"lut": {"rpm": [2, 1], "power": [0, 1]}}, {"feedforward": {"mode": "lut"}}, {"motor": {"ticksPerRev": 8192.0}}):
-        with pytest.raises(ValueError):
-            config.check(bad)
-    c = config.new("rev-hd-hex-6000", 1.0, encoder_ticks=8192, encoder_on_flywheel=True)
-    assert c["filter"]["source"] == "position"
-    assert np.isclose(config.tps_per_rpm(c), 8192 / 60)

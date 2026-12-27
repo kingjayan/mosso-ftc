@@ -86,7 +86,10 @@ def test_bad_paths(ask, path):
 
 
 def test_upload_stays_in_the_data_directory(ask, tmp_path):
-    ask("POST", "/api/data?name=../../out.csv", "t,ticks\n0,0\n")
+    text = record(Truth())
+    assert ask("POST", "/api/data?name=out.csv", text)[0] == 200
+    assert ask.server.app.store.raw_files() == ["out.csv"]
+    assert ask("POST", "/api/data?name=../../out.csv", text)[0] == 400
     assert not (tmp_path.parent / "out.csv").exists()
     assert not (tmp_path.parent.parent / "out.csv").exists()
 

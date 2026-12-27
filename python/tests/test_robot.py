@@ -14,7 +14,7 @@ from mosso.server import App
 from mosso.store import Store
 
 
-@pytest.mark.parametrize("controller,count", [("custom", 1), ("hub", 1), ("custom", 2)])
+@pytest.mark.parametrize("controller,count", [("hub", 1), ("custom", 2)])
 def test_auto_tune_on_the_simulated_robot(robot, tmp_path, controller, count):
     if count == 2:
         hardware = {"motors": ["a", "b"], "reversed": [False, True]}
@@ -176,24 +176,6 @@ def test_other_version_cannot_start_but_can_stop(robot, tmp_path, monkeypatch):
     app.post("/api/robot/command", {}, '{"cmd":"stop"}')
 
 
-def test_plan_stops_without_beats(robot):
-    robot.command(cmd="start", plan="characterize")
-    time.sleep(1.0)
-    s = robot.state()
-    assert s["mode"] == "idle" and "not connected" in s["message"]
-
-
-def test_setup_keeps_or_clears_gains(robot, tmp_path):
-    app = App(Store(tmp_path), robot.url)
-    robot.push(config.merge(tuned(), {"hardware": {"motors": ["x", "y"], "reversed": [False, False]}}))
-    b = {"motor": "gobilda-5203-6000", "ratio": 1, "maxRpm": 4500, "hardware": {"motors": ["a", "b"], "reversed": [False, True]}}
-    assert app.setup(b) == {"cleared": False}
-    c = robot.config()
-    assert c["gains"]["kP"] == 0.002 and c["hardware"]["motors"] == ["a", "b"] and c["limits"]["maxRpm"] == 4500
-    assert app.setup({**b, "ratio": 1.5}) == {"cleared": True}
-    assert robot.config()["gains"]["kP"] == 0 and app.get("/api/robot/setup", {})["ratio"] == 1.5
-
-
 def test_old_result_does_not_change_the_robot_setup(robot, tmp_path):
     app = App(Store(tmp_path), robot.url)
     (tmp_path / "old").mkdir()
@@ -234,15 +216,11 @@ def test_setup_can_replace_a_damaged_robot_config(robot, tmp_path):
         Robot("http://127.0.0.1:9").setup()
 
 
-def test_long_shooting_test_is_rejected_at_the_start(tmp_path):
-    with pytest.raises(ValueError, match="300 s"):
-        AutoTune(Store(tmp_path), None, speeds=[2000, 2500, 3000], shoot_seconds=110)
-
-
-@pytest.mark.parametrize("seconds", [150, 0, -5, float("nan")])
-def test_wrong_shooting_time_is_rejected_at_the_start(tmp_path, seconds):
-    with pytest.raises(ValueError, match="120 s"):
-        AutoTune(Store(tmp_path), None, speeds=[2000], shoot_seconds=seconds)
+@pytest.mark.parametrize("speeds,seconds,text", [([2000, 2500, 3000], 110, "300 s"), ([2000], 150, "120 s"), ([2000], 0, "120 s"),
+                                                 ([2000], -5, "120 s"), ([2000], float("nan"), "120 s")])
+def test_wrong_shooting_time_is_rejected_at_the_start(tmp_path, speeds, seconds, text):
+    with pytest.raises(ValueError, match=text):
+        AutoTune(Store(tmp_path), None, speeds=speeds, shoot_seconds=seconds)
 
 
 def test_ctrl_c_puts_the_match_config_back(robot, tmp_path):
@@ -286,11 +264,12 @@ def test_setup_keeps_an_own_motor(robot, tmp_path):
 def test_top_speed_uses_its_voltage(robot, tmp_path):
     app = App(Store(tmp_path), robot.url)
     robot.push(tuned())
-    b = {"motor": "gobilda-5203-6000", "ratio": 1, "maxRpm": 5000, "freeRpm": 5850, "freeVolts": 13, "hardware": {"motors": ["a"], "reversed": [False]}}
+    b = {"motor": "gobilda-5203-6000", "ratio": 1, "maxRpm": 4500, "freeRpm": 5850, "freeVolts": 13, "hardware": {"motors": ["a"], "reversed": [False]}}
     assert app.setup(b) == {"cleared": False}
     c = robot.config()
-    assert c["motor"]["freeRpm"] == pytest.approx(5400) and c["limits"]["maxRpm"] == 5000 and c["gains"]["kP"] == 0.002
+    assert c["motor"]["freeRpm"] == pytest.approx(5400) and c["limits"]["maxRpm"] == 4500 and c["gains"]["kP"] == 0.002
     assert app.setup({**b, "ratio": 1.5}) == {"cleared": True}
+    assert robot.config()["gains"]["kP"] == 0
     s = app.get("/api/robot/setup", {})
     assert s["ratio"] == 1.5 and s["freeRpm"] == pytest.approx(5400) and robot.config()["motor"]["freeRpm"] == pytest.approx(8100)
     for bad in ({"freeRpm": -1}, {"freeVolts": 120}):

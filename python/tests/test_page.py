@@ -355,7 +355,6 @@ def test_drive_and_library(page, serve, robot, theme, width):
     page.get_by_text("Test active").wait_for()
     page.click("#stop")
     page.locator("[data-plan=characterize]:enabled").wait_for()
-    page.locator("[data-plan=characterize]:enabled").wait_for()
     page.get_by_text("Stop sent").wait_for()
     page.goto(s.url + "/#recordings")
     page.click("#d-pull")
