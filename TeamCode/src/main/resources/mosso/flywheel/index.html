@@ -50,7 +50,7 @@ const vel = chart($('c1'), 'speed, RPM', 'time, s', [['target', '--ref', 1], ['m
 const knob = dial($('dial'), act(async v => { if (feed.s?.mode == 'spin' && feed.owner) await feed.spin(v); }));
 const stop = act(async () => { try { await feed.stop(); } catch (e) { throw Error('Stop failed. Press STOP on the Driver Station. ' + e.message); } toast('stop sent'); });
 $('stop').onclick = stop;
-addEventListener('keydown', e => { if (e.key == 'Escape' && moving(feed.s)) stop(); });
+addEventListener('keydown', e => { if (e.key == 'Escape' && risky(feed)) stop(); });
 hold($('spin'), () => { if (!knob.target) throw Error('set a speed with the knob'); return feed.spin(knob.target); });
 const allow = testList($('tests'), $('speeds'), feed);
 $('mark').onclick = act(() => api('command', {cmd: 'mark'}));

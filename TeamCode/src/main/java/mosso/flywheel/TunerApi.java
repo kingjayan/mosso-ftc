@@ -14,7 +14,7 @@ import java.util.Arrays;
 
 // routes for the web page. it has no server, so the SDK server or a test server can use it.
 public final class TunerApi {
-    public static final String VERSION = "0.2.4";
+    public static final String VERSION = "0.2.5";
     public static final String[] PATHS = {"/flywheel", "/flywheel/uplot.js", "/flywheel/uplot.css", "/flywheel/ui.js", "/flywheel/ui.css",
             "/flywheel/figtree.woff2", "/flywheel/state",
             "/flywheel/config", "/flywheel/command", "/flywheel/runs", "/flywheel/run"};
@@ -152,6 +152,9 @@ public final class TunerApi {
             out.write(data);
             // teams cut the power soon after a save.
             out.getFD().sync();
+        } catch (IOException e) {
+            part.delete();
+            throw e;
         }
         File f = new File(dir, name);
         // Windows does not rename over an old file.

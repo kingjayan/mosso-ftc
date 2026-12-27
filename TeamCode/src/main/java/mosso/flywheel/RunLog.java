@@ -43,6 +43,16 @@ final class RunLog {
     void write(File dir, String name, String status) throws IOException {
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot make " + dir);
         File part = new File(dir, name + ".part");
+        try {
+            writeRows(part, status);
+            if (!part.renameTo(new File(dir, name))) throw new IOException("cannot rename " + part);
+        } finally {
+            // a full disk stays full with it.
+            part.delete();
+        }
+    }
+
+    private void writeRows(File part, String status) throws IOException {
         try (FileOutputStream file = new FileOutputStream(part);
              BufferedWriter w = new BufferedWriter(new OutputStreamWriter(file, "UTF-8"))) {
             w.write("#" + header + "\n");
@@ -64,6 +74,5 @@ final class RunLog {
             w.flush();
             file.getFD().sync();
         }
-        if (!part.renameTo(new File(dir, name))) throw new IOException("cannot rename " + part);
     }
 }
