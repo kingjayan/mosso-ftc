@@ -175,8 +175,9 @@ public class TunerSessionTest {
         c.controller = FlywheelConfig.Controller.HUB;
         c.hubF = 12;
         s.postConfig(c, true);
-        send("{cmd:spin,rpm:5000,beat:false}");
+        send("{cmd:spin,rpm:4500,beat:false}");
         run(0.1);
+        assertEquals(2100, io.hub, 1e-9);
         c.maxRpm = 3000;
         s.postConfig(c, true);
         run(0.1);
@@ -301,17 +302,6 @@ public class TunerSessionTest {
         send("{cmd:spin,rpm:99999}");
         run(0.1);
         assertEquals(0, io.power, 0);
-    }
-
-    @Test
-    public void hubControllerUsesHubVelocity() throws Exception {
-        FlywheelConfig c = new FlywheelConfig();
-        c.controller = FlywheelConfig.Controller.HUB;
-        c.hubF = 12;
-        s.postConfig(c, true);
-        send("{cmd:spin,rpm:3000,beat:false}");
-        run(0.1);
-        assertEquals(1400, io.hub, 1e-9);
     }
 
     @Test

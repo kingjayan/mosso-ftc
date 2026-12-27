@@ -20,6 +20,8 @@
   {"hardware": {"motors": ["a", "b"], "reversed": [false]}},
   {"controller": "hub", "limits": {"maxPower": 0.5}},
   {"controller": "hub", "hardware": {"encoder": "x"}},
+  {"controller": "hub", "hardware": {"encoderReversed": true}},
+  {"motor": {"ticksPerRev": 8192}},
   {"hardware": {"encoderReversed": 1}},
   {"hardware": {"brake": "yes"}},
   {"hardware": {"encoder": 5}},

@@ -1,14 +1,18 @@
 package mosso.flywheel;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.fail;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Arrays;
 
 public class ParityTest {
     @Test
@@ -20,7 +24,7 @@ public class ParityTest {
             } catch (IllegalArgumentException e) {
                 continue;
             }
-            fail(bad.getString(i));
+            fail(bad.get(i).toString());
         }
     }
 
@@ -32,6 +36,45 @@ public class ParityTest {
             assertEquals(c.motors.length, c.reversed.length);
         }
     }
+
+    @Test
+    public void damagedConfigsAreRejected() {
+        for (String s : new String[]{"{", "{}", "{\"schema\":2}"}) {
+            try {
+                FlywheelConfig.fromJson(s);
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            fail(s);
+        }
+    }
+
+    @Test
+    public void eachFieldSurvivesJson() throws Exception {
+        FlywheelConfig c = new FlywheelConfig(), old = new FlywheelConfig();
+        c.name = c.motorModel = c.encoder = "other";
+        c.motors = new String[]{"left", "right"};
+        c.reversed = new boolean[]{false, true};
+        c.encoderReversed = c.brake = true;
+        c.feedforward = FlywheelConfig.Feedforward.LUT;
+        c.source = FlywheelConfig.Source.POSITION;
+        c.lutRpm = new double[]{1, 2};
+        c.lutPower = new double[]{0.1, 0.2};
+        c.meta.put("note", "x");
+        for (Field f : FlywheelConfig.class.getFields()) if (f.getType() == double.class) f.setDouble(c, 0.9 * f.getDouble(c) + 0.01);
+        c.minPower = -0.1;
+        FlywheelConfig copy = c.copy();
+        for (Field f : FlywheelConfig.class.getFields()) {
+            if (Modifier.isStatic(f.getModifiers()) || f.getName().equals("controller")) continue;
+            assertNotEquals(f.getName(), text(f.get(old)), text(f.get(c)));
+            assertEquals(f.getName(), text(f.get(c)), text(f.get(copy)));
+        }
+        c = new FlywheelConfig();
+        c.controller = FlywheelConfig.Controller.HUB;
+        assertEquals(c.controller, c.copy().controller);
+    }
+
+    private static String text(Object o) { return Arrays.deepToString(new Object[]{o}); }
 
     @Test
     public void wrongNameShowsTheRightOnes() {

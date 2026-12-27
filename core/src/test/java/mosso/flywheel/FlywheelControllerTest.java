@@ -3,7 +3,6 @@ package mosso.flywheel;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import org.junit.Test;
 
@@ -190,32 +189,4 @@ public class FlywheelControllerTest {
         assertTrue(f.atSpeed(50));
     }
 
-    @Test
-    public void badConfigsAreRejected() {
-        String[] bad = {"{\"schema\":2}", "{\"schema\":1,\"limits\":{\"maxPower\":2}}", "{\"schema\":1,\"gains\":{\"kP\":-1}}", "{",
-                "{\"schema\":1,\"lut\":{\"rpm\":[2,1],\"power\":[0,1]}}", "{\"schema\":1,\"feedforward\":{\"mode\":\"lut\"}}",
-                "{\"schema\":1,\"motor\":{\"ticksPerRev\":8192}}", "{\"schema\":1,\"controller\":\"magic\"}",
-                "{\"schema\":1,\"gains\":{\"kp\":1}}", "{\"schema\":1,\"controler\":\"hub\"}",
-                "{\"schema\":1,\"controller\":\"hub\",\"limits\":{\"maxPower\":0.5}}",
-                "{\"schema\":1,\"controller\":\"hub\",\"hardware\":{\"encoder\":\"other\"}}",
-                "{\"schema\":1,\"controller\":\"hub\",\"hardware\":{\"encoderReversed\":true}}"};
-        for (String s : bad) {
-            try {
-                FlywheelConfig.fromJson(s);
-            } catch (IllegalArgumentException e) {
-                continue;
-            }
-            fail(s);
-        }
-    }
-
-    @Test
-    public void configSurvivesJson() throws Exception {
-        FlywheelConfig c = config();
-        c.motors = new String[]{"left", "right"};
-        c.reversed = new boolean[]{false, true};
-        c.lutRpm = new double[]{1, 2};
-        c.lutPower = new double[]{0.1, 0.2};
-        assertEquals(c.toJson().toString(), c.copy().toJson().toString());
-    }
 }
